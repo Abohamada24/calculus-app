@@ -2,6 +2,16 @@
 
 All notable changes, newest first. Each version has its own [GitHub release](https://github.com/Abohamada24/calculus-app/releases) with the APK and source zip. Starts at v0.8.
 
+## v0.27
+
+### Scan: stacked fractions, roots and exponents (2D layout)
+- The scanner now reads two-dimensional printed math, not only single lines: stacked and nested fractions, square roots and n-th roots with an index, superscripts and exponents, function names (sin, cos, ln, arcsin, ...). Insert lands in the input as typeset math, e.g. a photo of a stacked fraction becomes ((15-2)/(7))/(x^(n+1)).
+- Measured on 842 generated prints across 6 layout classes at 4 sizes: 842/842 exact. A clean re-render of a large stacked-fraction derivative problem: exact. A real phone photo of the same problem: about 72-74% of characters correct (touching bold glyphs in photos are still hard; not claimed solved).
+- New fonts: the prototype bank now covers 18 math/italic faces plus bold families. Held-out rendered fonts: sans clean 100%, serif 98.9, monospace 100, math-italic 98.3; photographed renders 89-98 depending on face. Script/handwriting-style faces are not supported (under 15%).
+- Crop before reading: drag on the image to read only that region, "Full image" resets. Multi-row images are split into bands with a per-band selector. The panel shows a typeset preview of the corrected text before insertion.
+- Fixed: the scan label no longer leaks raw placeholder text; fused glyphs on fraction bars and fragmented italic digits (a small-size italic 5 splits in two) are recovered; wide radicals are no longer rejected.
+- Tests: tests/scan2d_class.js (842 cases), tools/eval2d.js, tools/gen_layout.py, tools/gen_scanwords.py (function-name prototypes), tests/ui/gscan2d.js. All engine suites unchanged and green (ctrl 376, numfacts 1404, step 1023, laplace 122, trans 28, others).
+
 ## v0.26
 
 ### New: scan an expression from an image (printed text)
