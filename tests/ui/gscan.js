@@ -5,6 +5,7 @@ var cases=['3x+2=11','12*45-7','(x+1)*(x-2)','100-37*2','x/2+3x/4','7.5*2.4','56
 var fonts=['sans-serif','serif','DejaVu Sans','Liberation Serif'];var ok=0,tot=0,bad=[];
 for(var f=0;f<fonts.length;f++)for(var i=0;i<cases.length;i++){scanFromSrc(img(cases[i],fonts[f],44));await W(350);var r=window.__scanlast;tot++;if(r&&r.fix===cases[i])ok++;else if(bad.length<5)bad.push([fonts[f],cases[i],r&&r.fix])}
 out.push([ok>=tot*0.9?'ok scan '+ok+'/'+tot:'FAIL scan '+ok+'/'+tot,bad]);
+out.push([/dimension|بعد/.test(document.getElementById('scanbox').innerText)?'FAIL label leak':'ok label']);
 out.push([/النص المقروء الخام|Raw recognized text/.test(document.getElementById('scanbox').innerText)?'ok raw shown':'FAIL raw label']);
 document.getElementById('scanno').click();
 }catch(e){out.push(['EX',String(e).slice(0,200)])}pre.textContent=JSON.stringify(out);})();
