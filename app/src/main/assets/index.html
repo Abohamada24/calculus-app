@@ -18,7 +18,7 @@ header span{flex:1}header button{background:#fff3;border:0;color:#fff;border-rad
 input,select,textarea{width:100%;font-size:calc(var(--fs) + 1px);padding:9px;margin:3px 0 7px;border:1px solid var(--bd);border-radius:8px;direction:ltr;text-align:left;background:var(--inp);color:var(--tx)}
 input.err{border-color:#d33;background:var(--err)}
 label{font-size:13px;color:var(--mut)}
-.row{display:flex;gap:6px}.row>*{flex:1;min-width:0}
+.row{display:flex;gap:6px}.row.wrap{flex-wrap:wrap}.row.wrap>*{flex:1 1 44%}.qt{overflow-x:auto;overflow-y:hidden;white-space:nowrap;min-height:48px;display:flex;align-items:center}.qt.hide{display:none}#q.qhid{position:absolute;top:0;left:0;width:100%;height:48px;opacity:0;z-index:2}#q.qhid.hide{display:none}.tin::part(virtual-keyboard-toggle),.tin::part(menu-toggle){display:none}.tin{display:block;width:100%;box-sizing:border-box;direction:ltr;font-size:20px;padding:6px 8px;border:1px solid var(--bd,#c5cbe0);border-radius:10px;background:#fff;min-height:44px}.tp{direction:ltr;text-align:center;overflow-x:auto;overflow-y:hidden;padding:8px 0;min-height:2em}.chips button .katex{font-size:1em}.row>*{flex:1;min-width:0}
 .go{width:100%;padding:12px;font-size:18px;background:var(--pri);color:#fff;border:0;border-radius:10px;font-weight:bold}
 .sec{background:#8883;color:var(--tx);border:0;border-radius:8px;padding:8px 12px;font-size:15px}
 .pad{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;direction:ltr;margin:6px 0}
@@ -176,7 +176,7 @@ body.nc{background:var(--bg)}
 <!-- تدريب -->
 <div class="page hide" id="p_prac">
  <div class="card">
-  <div class="row"><button class="sec" onclick="prac('diff')">تدريب اشتقاق</button><button class="sec" onclick="prac('int')">تدريب تكامل</button><button class="sec" onclick="prac('limit')">تدريب نهايات</button><button class="sec" onclick="prac('solve')">تدريب معادلات</button></div>
+  <div class="row wrap"><button class="sec" onclick="prac('diff')">تدريب اشتقاق</button><button class="sec" onclick="prac('int')">تدريب تكامل</button><button class="sec" onclick="prac('limit')">تدريب نهايات</button><button class="sec" onclick="prac('solve')">تدريب معادلات</button></div>
   <div class="row"><select id="plv" aria-label="level"><option value="1">سهل</option><option value="2" selected>متوسط</option><option value="3">صعب</option></select></div>
   <div id="pq" class="tb hide"></div>
   <input id="pa" class="hide" placeholder="اكتب إجابتك">
@@ -205,7 +205,7 @@ body.nc{background:var(--bg)}
  </div>
 </div>
 
-<script src="i18n_data.js"></script><script src="i18n.js"></script><script src="katex/katex.min.js"></script><script src="mathlive/mathlive.min.js"></script>
+<script src="i18n_data.js"></script><script src="i18n.js"></script><script src="ptex.js"></script><script src="katex/katex.min.js"></script><script src="mathlive/mathlive.min.js"></script>
 <script>
 // ---------- جسر الاتصال ----------
 var CB={},NID=1;
@@ -496,7 +496,7 @@ function show(r,el,input,fromHist){LAST=r;if(el=='out_calc'){LIVESHOWN=false;$('
   h+='<div class="row" style="margin:6px 0"><button class="sec" id="cp_'+el+'">نسخ</button><button class="sec" id="cl_'+el+'">نسخ LaTeX</button><button class="sec" id="sh_'+el+'">مشاركة</button><button class="sec" id="fv_'+el+'">⭐</button></div>'}
  c.innerHTML=h;
  if(r.suggest){var sg=$('sg_'+el);r.suggest.forEach(function(s){var b=document.createElement('button');b.textContent=s.l;b.onclick=function(){setE(s.k+' '+s.a);showTab('calc');solve()};sg.appendChild(b)})}
- if(r.result||r.latex){var rs=$('rs_'+el);if(r.latex)tex(r.latex,rs,true);else rs.textContent=dig(r.result);
+ if(r.result||r.latex){var rs=$('rs_'+el);if(r.latex)tex(r.latex,rs,true);else if(/[\u0660-\u0669]/.test(r.result))rs.textContent=dig(r.result);else ptexEl(rs,r.result);
   $('cp_'+el).onclick=function(){cp(r.result||'')};$('cl_'+el).onclick=function(){cp(r.latex||r.result)};
   $('sh_'+el).onclick=function(){sh((input||'')+'\n= '+(r.result||''))};$('fv_'+el).onclick=function(){fav(input,r)}}
  if(r.check){var d=document.createElement('div');d.className='chk';d.textContent='✔ '+r.check;c.appendChild(d)}
@@ -508,9 +508,24 @@ function show(r,el,input,fromHist){LAST=r;if(el=='out_calc'){LIVESHOWN=false;$('
    var hasM=lastM>=0;segs.forEach(function(g,j){if(g.k!='m'&&hasM)return;var e=document.createElement('div');if(g.k=='m'){e.className='mm';var w=document.createElement('span');if(j==lastM)w.className='hl';tex(g.v,w);e.appendChild(w)}else{e.className='tx';var tv=g.v;if(!hasM){var ci=tv.indexOf(':');if(ci>=0&&ci<30)tv=tv.slice(ci+1).trim();e.style.direction='ltr';e.style.textAlign='center'}e.textContent=dig(tv)}d.appendChild(e)});tl.appendChild(d)});
   var shb=document.createElement('button');shb.className='sec';shb.style.margin='8px 0';shb.textContent='مشاركة الحل بالخطوات';shb.onclick=function(){sh((input||'')+'\n\n'+r.steps.map(function(s,i){return (i+1)+'. '+(s.ar||'')+'\n   '+(s.t!=null?s.t:(s.segs||[]).map(function(g){return g.v}).join(' '))}).join('\n')+'\n\n= '+(r.result||''))};c.appendChild(shb);
   if(r.result||r.latex){var rb=document.createElement('div');rb.className='rblock';var rv=document.createElement('div');if(r.latex)tex(r.latex,rv,true);else rv.textContent=r.result;rb.appendChild(rv);c.appendChild(rb)}}
- if(r.ok&&(r.result||r.latex)&&!r.practice){var rp=document.createElement('button');rp.className='sec';rp.style.marginTop='8px';rp.textContent='⚠ الحل غلط؟ بلّغ';rp.onclick=function(){sh('بلاغ عن حل خاطئ\nالمدخل: '+input+'\nالناتج: '+r.result+'\nالنوع: '+(r.kind||'')+'\nالإصدار 0.10')};c.appendChild(rp)}
+ if(r.ok&&(r.result||r.latex)&&!r.practice){var rp=document.createElement('button');rp.className='sec';rp.style.marginTop='8px';rp.textContent='⚠ الحل غلط؟ بلّغ';rp.onclick=function(){sh('بلاغ عن حل خاطئ\nالمدخل: '+input+'\nالناتج: '+r.result+'\nالنوع: '+(r.kind||'')+'\nالإصدار 0.11')};c.appendChild(rp)}
  if(!fromHist&&input)addHist(input,r)}
 function cp(t){if(window.Native&&Native.copy)Native.copy(t);else if(navigator.clipboard)navigator.clipboard.writeText(t)}
+function probTex(el,s){el.innerHTML='';var m=/^([^:]{1,40}):\s*([\s\S]*)$/.exec(s||'');if(m){var l=document.createElement('span');l.textContent=m[1]+': ';el.appendChild(l);var x=document.createElement('span');x.className='tp';x.style.display='block';ptexEl(x,m[2]);el.appendChild(x)}else ptexEl(el,s||'')}
+(function(){var qt=document.createElement('div');qt.id='qt';qt.className='tin qt hide';q.parentNode.insertBefore(qt,q);q.parentNode.style.position='relative';q.classList.add('qhid');
+function qtShow(){if(!TXT){qt.classList.add('hide');return}qt.classList.remove('hide');if(q.value){ptexEl(qt,q.value);qt.style.opacity=1}else{qt.textContent='';qt.style.opacity=1}}
+qt.addEventListener('click',function(){q.focus()});
+var _ot=onType;onType=function(){var r=_ot.apply(this,arguments);try{qtShow()}catch(e){}return r};
+var _st=setTxt;setTxt=function(on){var r=_st.apply(this,arguments);try{qtShow()}catch(e){}return r};
+q.addEventListener('input',qtShow);window.qtShow=qtShow})();
+function pvw(id){var i=$(id);if(!i)return;if(i._mf){return}
+ var m=document.createElement('math-field');m.className='tin';m.setAttribute('math-virtual-keyboard-policy','manual');m.setAttribute('aria-label',i.placeholder||id);i.parentNode.insertBefore(m,i.nextSibling);i.style.display='none';
+ var val=i.value||'',lock=0;
+ Object.defineProperty(i,'value',{get:function(){return val},set:function(v){val=String(v==null?'':v);lock=1;try{m.setValue(ptex(val),{silenceNotifications:true})}catch(e){}lock=0}});
+ m.addEventListener('input',function(){if(lock)return;val=t2e(m.value);i.dispatchEvent(new Event('input'))});
+ m.addEventListener('keydown',function(e){if(e.key=='Enter'){e.preventDefault();var b=i.parentNode.querySelector('button.pri,button:not(.sec)');if(b)b.click()}});
+ var sync=function(){m.style.display=i.classList.contains('hide')?'none':''};sync();new MutationObserver(sync).observe(i,{attributes:true,attributeFilter:['class']});
+ i._mf=m;try{m.setValue(ptex(val),{silenceNotifications:true})}catch(e){}}
 function sh(t){if(window.Native&&Native.share)Native.share(t);else cp(t)}
 function busy(el){$(el).innerHTML='<div class="card spin">⏳ جاري الحساب… <button class="sec" onclick="stopCalc()">⏹ إيقاف</button></div>'}
 function stopCalc(){try{Native.cancel()}catch(e){}}
@@ -527,9 +542,9 @@ var H=JSON.parse(localStorage.getItem('H')||'[]'),histFav=false;
 function saveH(){localStorage.setItem('H',JSON.stringify(H.slice(0,300)))}
 function addHist(i,r){if(!r.ok)return;H=H.filter(function(h){return h.i!=i});H.unshift({i:i,r:(r.result||'').slice(0,120),f:0,t:Date.now()});saveH()}
 function fav(i,r){var h=H.filter(function(x){return x.i==i})[0];if(!h){addHist(i,r);h=H[0]}if(h){h.f=h.f?0:1;saveH();alert(h.f?'اتضافت للمفضلة':'اتشالت من المفضلة')}}
-function histShow(){var s=$('hs').value.toLowerCase(),o=$('hist');o.innerHTML='';H.filter(function(h){return(!histFav||h.f)&&(h.i+h.r).toLowerCase().indexOf(s)>=0}).forEach(function(h){var d=document.createElement('div');d.className='hit';d.innerHTML='<div>'+esc(h.i)+'<br><small>= '+esc(h.r)+'</small></div><button class="sec">↩</button><button class="sec">'+(h.f?'⭐':'☆')+'</button>';d.children[1].onclick=function(){setE(h.i);showTab('calc');solve()};d.children[2].onclick=function(){h.f=h.f?0:1;saveH();histShow()};o.appendChild(d)});if(!o.children.length)o.innerHTML='<p style="color:var(--mut)">لا توجد عناصر</p>'}
+function histShow(){var s=$('hs').value.toLowerCase(),o=$('hist');o.innerHTML='';H.filter(function(h){return(!histFav||h.f)&&(h.i+h.r).toLowerCase().indexOf(s)>=0}).forEach(function(h){var d=document.createElement('div');d.className='hit';d.innerHTML='<div><span class="hi"></span><br><small>= <span class="hr"></span></small></div><button class="sec">↩</button><button class="sec">'+(h.f?'⭐':'☆')+'</button>';ptexEl(d.querySelector('.hi'),h.i);ptexEl(d.querySelector('.hr'),h.r);d.children[1].onclick=function(){setE(h.i);showTab('calc');solve()};d.children[2].onclick=function(){h.f=h.f?0:1;saveH();histShow()};o.appendChild(d)});if(!o.children.length)o.innerHTML='<p style="color:var(--mut)">لا توجد عناصر</p>'}
 // ---------- أمثلة ----------
-['اشتق x^2*sin(x)','∫ x*e^x dx','integral of x^2 من 0 الى 3','lim x->0 sin(x)/x','x^2-5x+6=0','x^2-4>0','x+y=5; x-y=1',"y''-3y'+2y=0",'تايلور e^x','[[1,2],[3,4]]','5 kN * 3 m','f(x)=x^2+1','2,4,6,8','C(10,3)'].forEach(function(e){var b=document.createElement('button');b.textContent=e;b.onclick=function(){setE(e);solve()};$('ex').appendChild(b)});
+['اشتق x^2*sin(x)','∫ x*e^x dx','integral of x^2 من 0 الى 3','lim x->0 sin(x)/x','x^2-5x+6=0','x^2-4>0','x+y=5; x-y=1',"y''-3y'+2y=0",'تايلور e^x','[[1,2],[3,4]]','5 kN * 3 m','f(x)=x^2+1','2,4,6,8','C(10,3)'].forEach(function(e){var b=document.createElement('button');b.setAttribute('aria-label',e);ptexEl(b,e);b.onclick=function(){setE(e);solve()};$('ex').appendChild(b)});
 // ---------- تكامل متعدد ----------
 var MR=[['y','0','x'],['x','0','1']];
 function mrows(){var h='';MR.forEach(function(r,i){h+='<div class="row"><div><label>'+(i==0?'داخلي ':i==1?'خارجي ':'')+'متغير</label><input value="'+esc(r[0])+'" oninput="MR['+i+'][0]=this.value;mprev()"></div><div><label>من</label><input value="'+esc(r[1])+'" oninput="MR['+i+'][1]=this.value;mprev()"></div><div><label>إلى</label><input value="'+esc(r[2])+'" oninput="MR['+i+'][2]=this.value;mprev()"></div></div>'});$('mrows').innerHTML=h;mprev()}
@@ -627,15 +642,16 @@ function runTool(){var t=TOOLS[+$('tsel').value],v=t[2].map(function(f,i){return
  busy('out_tools');call(k,a,b,c,d,function(r){show(r,'out_tools',t[0]+': '+v.join(' | '))})}
 mkTool();
 // ---------- وحدات ----------
-['5 kN * 3 m to N*m','12 V / 3 A','10 m/s * 5 s','50 MPa * 200 mm^2 to kN','100 km/h to m/s','2 kW * 3 h to MJ','5 kN + 3 m'].forEach(function(e){var b=document.createElement('button');b.textContent=e;b.onclick=function(){$('uq').value=e;doUnits()};$('uex').appendChild(b)});
+['5 kN * 3 m to N*m','12 V / 3 A','10 m/s * 5 s','50 MPa * 200 mm^2 to kN','100 km/h to m/s','2 kW * 3 h to MJ','5 kN + 3 m'].forEach(function(e){var b=document.createElement('button');b.setAttribute('aria-label',e);ptexEl(b,e);b.onclick=function(){$('uq').value=e;doUnits()};$('uex').appendChild(b)});
 function doUnits(){busy('out_units');var v=$('uq').value;call('units',v,'','','',function(r){show(r,'out_units',v)})}
 // ---------- مكتبة الصيغ ----------
 var LIB=[['مشتقات','(x^n)\' = n x^(n-1)','derivative power'],['مشتقات','(e^x)\' = e^x','exp'],['مشتقات','(a^x)\' = a^x ln a','exp'],['مشتقات','(ln x)\' = 1/x','log'],['مشتقات','(sin x)\' = cos x','sin'],['مشتقات','(cos x)\' = -sin x','cos'],['مشتقات','(tan x)\' = sec^2 x','tan'],['مشتقات','(cot x)\' = -csc^2 x','cot'],['مشتقات','(sec x)\' = sec x tan x','sec'],['مشتقات','(arcsin x)\' = 1/sqrt(1-x^2)','arcsin'],['مشتقات','(arccos x)\' = -1/sqrt(1-x^2)','arccos'],['مشتقات','(arctan x)\' = 1/(1+x^2)','arctan'],['مشتقات','(sinh x)\' = cosh x','sinh'],['مشتقات','(cosh x)\' = sinh x','cosh'],['قواعد','(uv)\' = u\'v + uv\'','product ضرب'],['قواعد','(u/v)\' = (u\'v - uv\')/v^2','quotient قسمة'],['قواعد','(f(g(x)))\' = f\'(g(x)) g\'(x)','chain السلسلة'],['تكامل','∫ x^n dx = x^(n+1)/(n+1) + C  (n≠-1)','power'],['تكامل','∫ 1/x dx = ln|x| + C','log'],['تكامل','∫ e^x dx = e^x + C','exp'],['تكامل','∫ a^x dx = a^x/ln a + C','exp'],['تكامل','∫ sin x dx = -cos x + C','sin'],['تكامل','∫ cos x dx = sin x + C','cos'],['تكامل','∫ tan x dx = -ln|cos x| + C','tan'],['تكامل','∫ sec^2 x dx = tan x + C','sec'],['تكامل','∫ 1/(1+x^2) dx = arctan x + C','arctan'],['تكامل','∫ 1/sqrt(1-x^2) dx = arcsin x + C','arcsin'],['تكامل','∫ 1/(x^2+a^2) dx = (1/a) arctan(x/a) + C','arctan'],['تكامل','∫ ln x dx = x ln x - x + C','log'],['تكامل','∫ u dv = uv - ∫ v du','by parts بالتجزئة'],['تكامل','∫ sin^2 x dx = x/2 - sin(2x)/4 + C','sin'],['تكامل','∫ cos^2 x dx = x/2 + sin(2x)/4 + C','cos'],['مثلثات','sin^2 x + cos^2 x = 1','identity'],['مثلثات','sin 2x = 2 sin x cos x','double'],['مثلثات','cos 2x = cos^2 x - sin^2 x = 1 - 2 sin^2 x','double'],['مثلثات','sin(a±b) = sin a cos b ± cos a sin b','sum'],['مثلثات','cos(a±b) = cos a cos b ∓ sin a sin b','sum'],['مثلثات','1 + tan^2 x = sec^2 x','identity'],['نهايات','lim sin x / x = 1  (x→0)','limit'],['نهايات','lim (1+1/x)^x = e  (x→∞)','limit'],['نهايات','lim (e^x - 1)/x = 1  (x→0)','limit'],['نهايات','lim (1-cos x)/x^2 = 1/2  (x→0)','limit'],['تايلور','e^x = 1 + x + x^2/2! + x^3/3! + …','series'],['تايلور','sin x = x - x^3/3! + x^5/5! - …','series'],['تايلور','cos x = 1 - x^2/2! + x^4/4! - …','series'],['تايلور','ln(1+x) = x - x^2/2 + x^3/3 - …','series'],['تايلور','1/(1-x) = 1 + x + x^2 + …  (|x|<1)','series'],['لابلاس','L{1} = 1/s','laplace'],['لابلاس','L{t^n} = n!/s^(n+1)','laplace'],['لابلاس','L{e^(at)} = 1/(s-a)','laplace'],['لابلاس','L{sin wt} = w/(s^2+w^2)','laplace'],['لابلاس','L{cos wt} = s/(s^2+w^2)','laplace'],['لابلاس','L{f\'} = sF(s) - f(0)','laplace'],['لابلاس','L{e^(at) f(t)} = F(s-a)','laplace shift'],['إحداثيات','قطبي: x = r cos θ ، y = r sin θ ، dA = r dr dθ','polar'],['إحداثيات','أسطواني: dV = r dz dr dθ','cylindrical'],['إحداثيات','كروي: dV = ρ^2 sin φ dρ dφ dθ','spherical'],['متجهات','div F = ∂P/∂x + ∂Q/∂y + ∂R/∂z','div'],['متجهات','curl F = ∇ × F','curl'],['متجهات','A·B = |A||B| cos θ ، |A×B| = |A||B| sin θ','dot cross'],['ستاتيكا','ΣFx = 0 ، ΣFy = 0 ، ΣM = 0','statics equilibrium اتزان'],['ديناميكا','v = u + at ، s = ut + ½at² ، v² = u² + 2as','suvat kinematics'],['ديناميكا','F = ma ، W = F·d ، KE = ½mv²','dynamics'],['معادلات تفاضلية','y\' + P y = Q → μ = e^(∫P dx)','linear ode'],['معادلات تفاضلية','ay\'\' + by\' + cy = 0 → ar² + br + c = 0','characteristic']];
-function libShow(){var s=$('ls').value.toLowerCase(),o=$('lib');o.innerHTML='';var last='';var _lf=LIB.filter(function(l){return(l[0]+l[1]+l[2]).toLowerCase().indexOf(s)>=0});if(!_lf.length){var _e=document.createElement('div');_e.className='fl';_e.textContent='مفيش نتيجة للبحث ده';o.appendChild(_e)}_lf.forEach(function(l){if(l[0]!=last){last=l[0];var h=document.createElement('b');h.style.color='var(--pri)';h.textContent=l[0];o.appendChild(h)}var d=document.createElement('div');d.className='fl';d.textContent=l[1];o.appendChild(d)})}
+function libShow(){var s=$('ls').value.toLowerCase(),o=$('lib');o.innerHTML='';var last='';var _lf=LIB.filter(function(l){return(l[0]+l[1]+l[2]).toLowerCase().indexOf(s)>=0});if(!_lf.length){var _e=document.createElement('div');_e.className='fl';_e.textContent='مفيش نتيجة للبحث ده';o.appendChild(_e)}_lf.forEach(function(l){if(l[0]!=last){last=l[0];var h=document.createElement('b');h.style.color='var(--pri)';h.textContent=l[0];o.appendChild(h)}var d=document.createElement('div');d.className='fl tp';d.style.textAlign='start';ptexEl(d,l[1]);o.appendChild(d)})}
 // ---------- تدريب ----------
 var PR=null;
-function prac(t){call('practice',t+':'+($('plv')?$('plv').value:'2'),'','','',function(r){PR=r;$('pq').classList.remove('hide');$('pq').textContent=r.problem;$('pa').classList.remove('hide');$('pc').classList.remove('hide');$('pa').value='';$('pr').innerHTML=''})}
+function prac(t){call('practice',t+':'+($('plv')?$('plv').value:'2'),'','','',function(r){PR=r;$('pq').classList.remove('hide');probTex($('pq'),r.problem);pvw('pa');$('pa').classList.remove('hide');$('pc').classList.remove('hide');$('pa').value='';$('pr').innerHTML=''})}
 function pracCheck(){call('check',PR.topic,PR.expr,$('pa').value,'',function(r){$('pr').innerHTML='<div class="res '+(r.correct?'':'bad')+'">'+esc(r.result)+'</div>'})}
+setTimeout(function(){pvw('e1');pvw('e2');pvw('pa')},0);
 function doEquiv(){call('equiv',$('e1').value,$('e2').value,'','',function(r){show(r,'out_eq','')})}
 // ---------- تشغيل ----------
 function boot(){applySet();call('defs',localStorage.getItem('DEFS')||'[]','','','',function(){});showTab('calc')}
