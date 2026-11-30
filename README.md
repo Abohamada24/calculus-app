@@ -9,6 +9,29 @@
 <img alt="ads" src="https://img.shields.io/badge/ads-none-lightgrey">
 </p>
 
+<p align="center">
+<a href="https://github.com/Abohamada24/calculus-app/releases/latest/download/calculus-arm64.apk"><img alt="Download the app (APK)" src="https://img.shields.io/badge/%E2%AC%87%20DOWNLOAD%20THE%20APP-Android%20APK-3ddc84?style=for-the-badge&logoColor=white" height="56"></a>
+</p>
+<p align="center"><sub>Tap the green button. The file downloads straight to your phone. (<a href="../../releases/latest">All versions and notes</a>)</sub></p>
+
+### Install in 4 steps (no GitHub knowledge needed)
+1. On your Android phone, tap the green **DOWNLOAD THE APP** button above. If your browser warns that the file "may be harmful", tap **Download anyway**. The app is safe and has no internet permission.
+2. Open the downloaded file `calculus-arm64.apk` (from the browser's downloads, or the **Files / Downloads** app).
+3. If Android asks, tap **Settings** and turn on **Allow from this source**, then go back and tap **Install**.
+4. Open **d/dx** and type your problem. It works fully offline.
+
+<div dir="rtl" align="right">
+
+### التثبيت في 4 خطوات
+1. من موبايل الأندرويد اضغط الزرار الأخضر **DOWNLOAD THE APP** فوق. لو المتصفح قال إن الملف "ممكن يكون ضار" اضغط **تنزيل على أي حال**. التطبيق آمن ومفيهوش صلاحية إنترنت.
+2. افتح الملف `calculus-arm64.apk` من تنزيلات المتصفح أو من تطبيق **الملفات / Downloads**.
+3. لو أندرويد سأل، اضغط **الإعدادات** وفعّل **السماح من هذا المصدر**، وارجع واضغط **تثبيت**.
+4. افتح **d/dx** واكتب مسألتك. بيشتغل بدون إنترنت.
+
+</div>
+
+> Phone is not Android, or the button says "Not found"? Open the [latest release](../../releases/latest) and download the file ending in `.apk`.
+
 # d/dx: free offline calculus solver for Android
 
 **Type it. Solve it. See every step.** Derivatives, integrals, limits, differential equations and Laplace transforms
@@ -45,7 +68,7 @@ Built for engineering students. A built-in keypad (no system keyboard) enters ma
 | `d/dx (x² sin x)` | product rule steps |
 
 ## Install
-1. Open the [latest release](../../releases/latest) and download `calculus-<version>-arm64.apk`
+1. Open the [latest release](../../releases/latest) and download `calculus-arm64.apk`
    (most modern phones). Releases ship this APK and the source zip.
 2. Allow installs from your browser or file manager when Android asks.
 3. Open **d/dx**. No setup, no sign-in.
