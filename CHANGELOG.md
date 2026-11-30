@@ -2,6 +2,13 @@
 
 All notable changes, newest first. Each version has its own [GitHub release](https://github.com/Abohamada24/calculus-app/releases) with the APK and source zip. Starts at v0.8.
 
+## v0.21
+
+### README: one-tap download
+- The README now starts with a green download button that goes straight to the latest APK, plus a 4-step install guide in English and Arabic for people who do not know GitHub.
+- The APK asset now has a fixed name, `calculus-arm64.apk`, so the button always points to the newest release.
+- App unchanged from v0.20 (version bump only).
+
 ## v0.20
 
 ### New: expandable sub-steps
