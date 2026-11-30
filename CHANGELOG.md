@@ -2,6 +2,18 @@
 
 All notable changes, newest first. Each version has its own [GitHub release](https://github.com/Abohamada24/calculus-app/releases) with the APK and source zip. Starts at v0.8.
 
+## v0.28
+
+### Real steps, trick integrals, trig panel, safer scan
+
+- **Step-by-step**: every indefinite integral now ends with a check by differentiating. Cyclic parts (e^x sin x), roots of quadratics, trig and hyperbolic rules show real lines instead of "restate, then answer". New "show how" button on a step opens small typeset sub-steps: u, du, v for parts; du for substitution; F(b) and F(a) for limits; the derivative check.
+- **Trick integrals** with Arabic steps: 1/(1+tan^n x) on 0..pi/2 (also n = 6000, no overflow), 1/(1+tan x), King property (a+b-x), odd and even functions, x*h(x) reflection, (a sin + b cos)/(c sin + d cos), ln(sin x) and ln(cos x) on 0..pi/2, absolute values split at sign changes. 1/(1+tan x) gives x/2 + (1/2)ln|sin x + cos x| + C.
+- **Keypad**: the TeX key is now "fn" (TeX copy moved to its shift). It opens a panel with sin, cos, tan, cot, sec, csc, their inverses, sinh, cosh, tanh, coth, sech, csch, inverse hyperbolics, ln, log, exp, abs, floor, sqrt. One extra tap each. The engine accepts all of them.
+- **Input fixes**: the "/" key inside an integral, root, power or function now builds a real fraction. The integral key puts the cursor in the integrand (it used to land in the lower limit, which caused the stray "1" and empty limit boxes).
+- **Scan**: explicit "Start scan" button, no auto-scan, work is chunked and a new drag cancels the old scan. Each scan also tries a second binarization threshold and keeps the better read. Computer Modern at small size: LM Roman 8/30 to 17/30, LM Roman 12 9 to 21, LM math italic 9 to 18 exact. Other fonts same or better. Layout corpus 841/849 (was 842).
+- **Not solved / not verified**: the real phone photo still reads at about 71-74% (glyphs fused into one blob). Scan speed was measured in headless Chrome only (about 150 ms, max UI gap 16 ms), not on a phone. Integrals with no closed form still give a numeric value or a message. frac_suite: x sin x/(1+x^2) is non-elementary and fails to solve (same as v0.27).
+- Offline as always: no INTERNET or CAMERA permission.
+
 ## v0.27
 
 ### Scan: stacked fractions, roots and exponents (2D layout)
