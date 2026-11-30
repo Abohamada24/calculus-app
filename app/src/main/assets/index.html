@@ -101,7 +101,7 @@ body.nc{background:var(--bg)}
 <!-- الحاسبة -->
 <div class="page" id="p_calc">
  <div id="disp">
-  <div class="ind"><span id="i_ang">DEG</span><span id="i_cx">CPLX</span><span id="i_sh" style="color:#2a9d6f"></span><span style="flex:1"></span><button class="hb" aria-label="تراجع" id="b_undo" onclick="inUndo()">↶</button><button class="hb" aria-label="إعادة" id="b_redo" onclick="inRedo()">↷</button><button class="hb" aria-label="السجل" onclick="showTab('hist')">🕘</button><button class="hb" aria-label="الوضع الموجه" id="b_guide" onclick="openGuide()">🎓</button><button onclick="openSheet()" id="stepbtn" class="hide">التفاصيل ▲</button></div>
+  <div class="ind"><span id="i_ang">DEG</span><span id="i_cx">CPLX</span><span id="i_sh" style="color:#2a9d6f"></span><span style="flex:1"></span><button class="hb" aria-label="مسح صورة" id="b_scan" onclick="scanOpen()">📷</button><button class="hb" aria-label="تراجع" id="b_undo" onclick="inUndo()">↶</button><button class="hb" aria-label="إعادة" id="b_redo" onclick="inRedo()">↷</button><button class="hb" aria-label="السجل" onclick="showTab('hist')">🕘</button><button class="hb" aria-label="الوضع الموجه" id="b_guide" onclick="openGuide()">🎓</button><button onclick="openSheet()" id="stepbtn" class="hide">التفاصيل ▲</button></div>
   <math-field id="mq" math-virtual-keyboard-policy="manual" inputmode="none" virtualkeyboardmode="manual"></math-field><input id="q" class="hide" inputmode="none" enterkeyhint="done" placeholder="اكتب نص (اشتق x^2 …)" autocomplete="off" autocapitalize="off" spellcheck="false">
   <div class="prev" id="prev"></div><div class="perr" id="perr"></div><div class="chips" id="ac"></div>
   <div id="ansbox"></div>
@@ -206,7 +206,7 @@ body.nc{background:var(--bg)}
  </div>
 </div>
 
-<script src="i18n_data.js"></script><script src="i18n.js"></script><script src="ptex.js"></script><script src="katex/katex.min.js"></script><script src="mathlive/mathlive.min.js"></script>
+<script src="i18n_data.js"></script><script src="i18n.js"></script><script src="scan.js"></script><script src="scanbank.js"></script><script src="ptex.js"></script><script src="katex/katex.min.js"></script><script src="mathlive/mathlive.min.js"></script>
 <script>
 // ---------- جسر الاتصال ----------
 var CB={},NID=1;
@@ -723,4 +723,5 @@ function boot(){applySet();call('defs',localStorage.getItem('DEFS')||'[]','','',
 document.addEventListener('contextmenu',function(e){if(e.target.closest&&e.target.closest('#pad,.opch,.ind'))e.preventDefault()});document.addEventListener('selectstart',function(e){var t=e.target.nodeType==1?e.target:e.target.parentNode;if(t&&t.closest&&t.closest('#pad,.opch,.ind'))e.preventDefault()});
 window.addEventListener('load',function(){setTimeout(boot,50)});
 $('mr+').onclick=function(){DR=Math.min(6,DR+1);$('mrv').textContent=DR};$('mr-').onclick=function(){DR=Math.max(1,DR-1);$('mrv').textContent=DR};$('mc+').onclick=function(){DC=Math.min(6,DC+1);$('mcv').textContent=DC};$('mc-').onclick=function(){DC=Math.max(1,DC-1);$('mcv').textContent=DC};$('mx').onclick=function(){$('mdlg').classList.add('hide')};$('mok').onclick=function(){matIns(DR,DC,false)};$('mvec').onclick=function(){DR=3;DC=1;matDlg()};$('mid').onclick=function(){matIns(DR,DR,true)};
-</script></body></html>
+</script><script src="scanui.js"></script>
+</body></html>
