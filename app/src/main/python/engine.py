@@ -1193,17 +1193,89 @@ def integral(expr, a=None, b=None):
         return dict(ok=True, title="تكامل محدد (عددي)", steps=st, result="≈ " + txt, check="")
     return dict(ok=False, title="تكامل", steps=[], result="مقدرتش أحسب التكامل ده، لا رمزياً ولا عددياً (ممكن يكون متباعد).", check="")
 
+def _gl(n):
+    import math
+    xs = []; ws = []
+    for i in range(1, n + 1):
+        x = math.cos(math.pi * (i - 0.25) / (n + 0.5))
+        for _ in range(100):
+            p0, p1 = 1.0, x
+            for k in range(2, n + 1): p0, p1 = p1, ((2 * k - 1) * x * p1 - (k - 1) * p0) / k
+            dp = n * (x * p1 - p0) / (x * x - 1)
+            dx = p1 / dp; x -= dx
+            if abs(dx) < 1e-15: break
+        xs.append(x); ws.append(2 / ((1 - x * x) * dp * dp))
+    return xs, ws
+
+def _multi_numeric(f, spec):
+    import math
+    n = len(spec)
+    N = 40 if n <= 2 else 28
+    X, W = _gl(N)
+    syms = [sp.Symbol(v) for v, _, _ in spec]
+    allv = sorted(set(syms) | (f.free_symbols), key=str)
+    mods = ['math', 'mpmath']
+    ff = sp.lambdify(allv, f, 'math')
+    bl = [(sp.lambdify(allv, P(lo), 'math'), sp.lambdify(allv, P(hi), 'math')) for _, lo, hi in spec]
+    idx = {str(v): i for i, v in enumerate(allv)}
+    def go(i, env):
+        v = spec[i][0]
+        a = float(bl[i][0](*env)); b = float(bl[i][1](*env))
+        h = (b - a) / 2; m = (a + b) / 2; tot = 0.0; e = list(env); k = idx[v]
+        for x, w in zip(X, W):
+            e[k] = m + h * x
+            tot += w * (ff(*e) if i == 0 else go(i - 1, e))
+        return tot * h
+    return go(n - 1, [0.0] * len(allv))
+
+def _run_limited(fn, secs):
+    """شغّل fn في thread ووقّفه لو عدّى الوقت (نرجع للحساب العددي)."""
+    import threading, ctypes
+    box = {}
+    def w():
+        try: box['r'] = fn()
+        except BaseException as e: box['e'] = e
+    t = threading.Thread(target=w, daemon=True); t.start(); t.join(secs)
+    if t.is_alive():
+        try: ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(t.ident), ctypes.py_object(SystemExit))
+        except Exception: pass
+        t.join(1.0)
+        raise TimeoutError('slow')
+    if 'e' in box: raise box['e']
+    return box['r']
+
 def multi_integral(expr, spec):
     """spec: قائمة [[var, lo, hi], ...] من الداخل للخارج."""
     f = P(expr); st = [f"تكامل متعدد: ∫ {S(f)} ، بنكامل من الداخل للخارج"]
     cur = f
-    for i, (v, lo, hi) in enumerate(spec):
-        V = sp.Symbol(v); L, H = P(lo), P(hi)
-        F = sp.integrate(cur, V)
-        new = sp.simplify(F.subs(V, H) - F.subs(V, L))
-        st.append(f"الخطوة {i+1}: نكامل بالنسبة لـ {v} من {S(L)} إلى {S(H)} (باقي المتغيرات ثوابت) → الدالة الأصلية {S(sp.simplify(F))}")
-        st.append(f"بعد التعويض بالحدود: {S(new)}")
-        cur = new
+    def _sym():
+        nonlocal cur
+        for i, (v, lo, hi) in enumerate(spec):
+            V = sp.Symbol(v); L, H = P(lo), P(hi)
+            F = sp.integrate(cur, V)
+            if F.has(sp.Integral):
+                raise ValueError('nonelem')
+            new = sp.simplify(F.subs(V, H) - F.subs(V, L))
+            if new.has(sp.Integral):
+                raise ValueError('nonelem')
+            if any(type(a).__name__ in ('fresnelc','fresnels','erf','erfi','erfc','Ei','li','Si','Ci','polylog','hyper','meijerg','uppergamma','lowergamma','besselj','airyai') for a in new.atoms(sp.Function)) or new.has(sp.zoo, sp.nan):
+                raise ValueError('special')
+            S(new)
+            st.append(f"الخطوة {i+1}: نكامل بالنسبة لـ {v} من {S(L)} إلى {S(H)} (باقي المتغيرات ثوابت) → الدالة الأصلية {S(sp.simplify(F))}")
+            st.append(f"بعد التعويض بالحدود: {S(new)}")
+            cur = new
+    try:
+        _run_limited(_sym, 3)
+    except Exception:
+        try:
+            val = _multi_numeric(f, spec)
+        except Exception:
+            return dict(ok=False, title="تكامل متعدد", steps=st, result="مقدرتش أحسب التكامل ده، لا رمزياً ولا عددياً.", check="")
+        st.append("الدالة الأصلية مش دالة أولية، فالحساب بالتقريب العددي")
+        r = float(val)
+        txt = f"{r:.8g}"
+        st.append(f"بالتقريب ≈ {txt}")
+        return dict(ok=True, title="تكامل متعدد", steps=st, result="≈ " + txt, check="")
     try: st.append(f"بالتقريب ≈ {float(cur):.6g}")
     except Exception: pass
     return dict(ok=True, title="تكامل متعدد", steps=st, result=S(cur), check="")

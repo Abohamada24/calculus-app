@@ -203,6 +203,23 @@ def seg_step(t):
             merged.append(s_)
     return merged
 
+_ALAB = [
+    (r'^المجال:\s*', 'المجال', 'Domain'), (r'^المدى:\s*', 'المدى', 'Range'),
+    (r'^التقاطع مع محور x:\s*', 'التقاطع مع محور x', 'x-intercepts'), (r'^التقاطع مع محور y:\s*', 'التقاطع مع محور y', 'y-intercept'),
+    (r"^f'' =", 'المشتقة الثانية', 'Second derivative'), (r"^f' =", 'المشتقة الأولى', 'First derivative'),
+    (r'^نقطة حرجة عند\s*', 'نقطة حرجة', 'Critical point'), (r'^نقاط الانعطاف:\s*', 'نقاط الانعطاف', 'Inflection points'),
+    (r"^f'' > 0 \(مقعرة لأعلى\) على:\s*", 'مقعرة لأعلى', 'Concave up'), (r"^f'' < 0 \(مقعرة لأسفل\) على:\s*", 'مقعرة لأسفل', 'Concave down'),
+    (r'^خطوط التقارب:\s*', 'خطوط التقارب', 'Asymptotes'),
+]
+def _alabel(s):
+    s = str(s)
+    for pat, ar, en in _ALAB:
+        m = re.match(pat, s)
+        if m:
+            rest = s[m.end():] if pat.endswith(r'\s*') else s
+            return ar, en, rest
+    return None
+
 def finalize(r, kind, a='', b=''):
     steps = []
     for s in r.get('steps', []) or []:
@@ -210,6 +227,10 @@ def finalize(r, kind, a='', b=''):
             steps.append(s)
         else:
             ar, en = rule_of(s)
+            if kind == 'analyze':
+                lb = _alabel(s)
+                if lb:
+                    steps.append(dict(t=lb[2], ar=lb[0], en=lb[1], segs=[dict(k='t', v=lb[2])])); continue
             steps.append(dict(t=s, ar=ar, en=en, segs=seg_step(s)))
     steps = [s for s in steps if any(g.get('k') == 'm' for g in (s.get('segs') or [])) or re.search(r'[=∫→≈^√′∑]', str(s.get('t', '')))]
     r['steps'] = add_why(steps)
