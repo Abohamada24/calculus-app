@@ -176,7 +176,8 @@ body.nc{background:var(--bg)}
 <!-- تدريب -->
 <div class="page hide" id="p_prac">
  <div class="card">
-  <div class="row"><button class="sec" onclick="prac('diff')">تدريب اشتقاق</button><button class="sec" onclick="prac('int')">تدريب تكامل</button><button class="sec" onclick="prac('limit')">تدريب نهايات</button></div>
+  <div class="row"><button class="sec" onclick="prac('diff')">تدريب اشتقاق</button><button class="sec" onclick="prac('int')">تدريب تكامل</button><button class="sec" onclick="prac('limit')">تدريب نهايات</button><button class="sec" onclick="prac('solve')">تدريب معادلات</button></div>
+  <div class="row"><select id="plv" aria-label="level"><option value="1">سهل</option><option value="2" selected>متوسط</option><option value="3">صعب</option></select></div>
   <div id="pq" class="tb hide"></div>
   <input id="pa" class="hide" placeholder="اكتب إجابتك">
   <button class="go hide" id="pc" onclick="pracCheck()">تحقق من إجابتي</button><div id="pr"></div>
@@ -241,7 +242,7 @@ function udReplay(){var L=udGet(),i=0;(function nx(){if(i>=L.length)return;var t
 function call(kind,a,b,c,d,cb){var id=NID++;var t0=a||'';CB[id]=(kind==='smart'&&/[A-Za-z]\w*\s*\([^)]*\)\s*=|^\s*(?:routine|def|برنامج|روتين)\s|^\s*(?:delete|امسح|احذف)\s/i.test(t0))?function(r){udSave(t0,r);if(cb)cb(r)}:cb;Native.run(id,kind,a||'',b||'',c||'',d||'')}
 setTimeout(udReplay,2500);
 function $(i){return document.getElementById(i)}
-function tex(s,el,disp){try{katex.render(s,el,{throwOnError:true,displayMode:!!disp})}catch(e){el.style.color='inherit';el.style.direction='ltr';el.textContent=s.replace(/\\(left|right)/g,'').replace(/\\cdot/g,'·').replace(/\\[,; ]/g,' ').replace(/\\(frac)\{([^{}]*)\}\{([^{}]*)\}/g,'($2)/($3)').replace(/[{}]/g,'')}}
+function tex(s,el,disp){try{if(s.length>6000)throw 'long';katex.render(s,el,{throwOnError:true,displayMode:!!disp,maxExpand:1000,trust:false})}catch(e){el.style.color='inherit';el.style.direction='ltr';el.textContent=s.replace(/\\(left|right)/g,'').replace(/\\cdot/g,'·').replace(/\\[,; ]/g,' ').replace(/\\(frac)\{([^{}]*)\}\{([^{}]*)\}/g,'($2)/($3)').replace(/[{}]/g,'')}}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function hap(){if(S.hap=='1'&&window.Native&&Native.haptic)try{Native.haptic()}catch(e){}}
 // ---------- الإعدادات ----------
@@ -452,7 +453,7 @@ function ovFill(r){if(!r||!r.pending_ov||r._ovreq)return;r._ovreq=1;var n=r.ov_n
 function setAns(r){LASTR=r;var b=$('ansbox');b.innerHTML='';$('stepbtn').classList.toggle('hide',!(r&&r.ok&&(r.steps&&r.steps.length||r.curves||r.surface||r.region||r.sections)));
  if(!r.ok){b.innerHTML='<div class="aerr">'+esc(r.result||'')+'</div>';return}
  var d=document.createElement('div');d.className='ans';b.appendChild(d);
- if(r.latex&&!(XE&&r.decimal)){tex('= '+r.latex,d,true);(function(){var fs=30;while(fs>16&&b.scrollWidth>b.clientWidth+2){fs-=3;d.style.fontSize=fs+'px'}})();}else d.textContent=dig(XE&&r.decimal?fmtDec(r.decimal):(r.result||''));
+ if(r.rootsTex&&!XE){tex(r.rootsTex,d,true);d.style.cssText='text-align:left;width:auto;font-size:22px;max-height:40vh;overflow:auto';}else if(r.latex&&!(XE&&r.decimal)){tex('= '+r.latex,d,true);(function(){var fs=30;while(fs>16&&b.scrollWidth>b.clientWidth+2){fs-=3;d.style.fontSize=fs+'px'}})();}else d.textContent=dig(XE&&r.decimal?fmtDec(r.decimal):(r.result||''));
  if(r.decimal&&!XE){var x=document.createElement('div');x.className='dec';x.textContent='≈ '+dig(fmtDec(r.decimal));b.appendChild(x)}
  if(!r.result&&!r.latex)b.innerHTML='';ovFill(r)}
 // ---------- إكمال تلقائي + معاينة ----------
@@ -478,7 +479,7 @@ var ICO={'كسور جزئية (apart)':['a/b+c/d','كسور جزئية'],'توح
 function mtile(txt,fn,ic,nm){var b=document.createElement('button');b.className='sec tile';b.setAttribute('aria-label',nm);b.innerHTML='<span class="ic"></span><span class="nm"></span>';b.firstChild.textContent=ic;b.lastChild.textContent=nm;b.onclick=fn;(MG||$('menul')).appendChild(b)}
 function mbtn(txt,fn){var m=ICO[txt]||['•',txt];mtile(txt,function(){$('menu').classList.add('hide');fn()},m[0],m[1])}
 mhead('عمليات على اللي مكتوب في الشاشة');
-[['كسور جزئية (apart)','apart'],['توحيد في كسر واحد (together)','together'],['حلل (factor)','factor'],['فك (expand)','expand'],['بسّط (simplify)','simplify'],['ارسم المنحنى','plot'],['تايلور / ماكلورين','taylor'],['نقط عظمى وصغرى','crit'],['حل المعادلة','solve'],['اشتق','diff'],['كامل','int']].forEach(function(t){mbtn(t[0],function(){if(TXT)setTxt(false);if(t[1]=='diff'||t[1]=='int'){var v=E();if(!v)return;OP=t[1]=='diff'?'diff':'integral';solve();OP='';return}OP=t[1];solve();OP=''})});
+[['كسور جزئية (apart)','apart'],['توحيد في كسر واحد (together)','together'],['حلل (factor)','factor'],['فك (expand)','expand'],['بسّط (simplify)','simplify'],['ارسم المنحنى','plot'],['تايلور / ماكلورين','taylor'],['تحليل الدالة','analyze'],['نقط عظمى وصغرى','crit'],['حل المعادلة','solve'],['اشتق','diff'],['كامل','int']].forEach(function(t){mbtn(t[0],function(){if(TXT)setTxt(false);if(t[1]=='diff'||t[1]=='int'){var v=E();if(!v)return;OP=t[1]=='diff'?'diff':'integral';solve();OP='';return}OP=t[1];solve();OP=''})});
 mhead('لصق');mbtn('📋 صندوق لصق (لو اللصق مش شغال)',function(){pasteBox('ألصق النص هنا (اضغط مطولاً)')});mhead('معادلات تفاضلية');mbtn('📐 حل معادلات تفاضلية (لابلاس وغيرها)',function(){openODE()});mhead('التحويلات (Transforms)');
 [['شاشة التحويلات (لابلاس / فورييه / Z)','laplace'],['تحويل لابلاس 𝓛','laplace'],['معكوس لابلاس 𝓛⁻¹','ilaplace'],['تحويل فورييه 𝓕','ftrans'],['معكوس فورييه','iftrans'],['تحويل Z','ztrans'],['معكوس Z','iztrans']].forEach(function(t){mbtn(t[0],function(){openTrans(t[1])})});[['سلسلة فورييه  𝓕{ }','fourier']].forEach(function(t){mbtn(t[0],function(){if(TXT)setTxt(false);if(t[1]=='@MATDLG')matDlg();else if(t[1]=='@FUNCS')fnDlg();else if(t[1]=='@VARS')varDlg();else insMath(t[1])})});
 mhead('قوالب');
@@ -502,11 +503,11 @@ function show(r,el,input,fromHist){LAST=r;if(el=='out_calc'){LIVESHOWN=false;$('
  if(r.sections){r.sections.forEach(function(s){var d=document.createElement('div');d.className='tb';d.innerHTML='<div style="direction:rtl;font-weight:bold;color:var(--pri);margin-bottom:4px">'+esc(s.title)+'</div><div class="sv" dir="ltr" style="text-align:center;overflow-x:auto;font-size:19px"></div>';var sv=d.querySelector('.sv');if(s.latex)tex(s.latex,sv);else sv.textContent=s.value;c.appendChild(d)})}
  if(r.curves||r.surface||r.region){var cv=document.createElement('canvas');cv.width=700;cv.height=r.surface?600:480;c.appendChild(cv);if(r.surface)draw3d(cv,r.surface);else{draw2d(cv,r);var zb=document.createElement('div');zb.className='row';zb.style.margin='6px 0';[['＋ تكبير',1.5],['－ تصغير',1/1.5],['⟲ أصلي',0]].forEach(function(z){var b=document.createElement('button');b.className='sec';b.textContent=z[0];b.onclick=function(){if(!z[1]){cv.Z=1;cv.PX=null}else cv.Z=Math.max(.05,Math.min(200,(cv.Z||1)*z[1]));draw2d(cv,r)};zb.appendChild(b)});c.appendChild(zb);var dr=null;cv.addEventListener('pointerdown',function(e){dr=[e.clientX,e.clientY]});cv.addEventListener('pointermove',function(e){if(!dr)return;var rc=cv.getBoundingClientRect();var dx=(e.clientX-dr[0])/rc.width,dy=(e.clientY-dr[1])/rc.height;dr=[e.clientX,e.clientY];var sx=(cv._xr||1),sy=(cv._yr||1);cv.PX-=dx*sx;cv.PY+=dy*sy;draw2d(cv,r)});cv.addEventListener('pointerup',function(){dr=null});cv.addEventListener('wheel',function(e){e.preventDefault();cv.Z=Math.max(.05,Math.min(200,(cv.Z||1)*(e.deltaY<0?1.2:1/1.2)));draw2d(cv,r)},{passive:false});cv.style.touchAction='none'}}
  if(r.steps&&r.steps.length&&!exam){var hd=document.createElement('div');hd.className='sc';hd.innerHTML='<h4>الحل خطوة بخطوة</h4>';c.appendChild(hd);var tl=document.createElement('div');tl.className='tl';c.appendChild(tl);
-  r.steps.forEach(function(s,i){var d=document.createElement('div');d.className='ts';var rn=document.createElement('div');rn.className='rn';rn.textContent=(i+1)+') '+(s.ar||'');d.appendChild(rn);
+  r.steps.forEach(function(s,i){var d=document.createElement('div');d.className='ts';var rn=document.createElement('div');rn.className='rn';rn.innerHTML='<bdi dir="ltr">'+(i+1)+'.</bdi> <bdi>'+esc(s.ar||'')+'</bdi>';d.appendChild(rn);
    var segs=s.segs||[{k:'t',v:s.t}];var lastM=-1;segs.forEach(function(g,j){if(g.k=='m')lastM=j});
    var hasM=lastM>=0;segs.forEach(function(g,j){if(g.k!='m'&&hasM)return;var e=document.createElement('div');if(g.k=='m'){e.className='mm';var w=document.createElement('span');if(j==lastM)w.className='hl';tex(g.v,w);e.appendChild(w)}else{e.className='tx';var tv=g.v;if(!hasM){var ci=tv.indexOf(':');if(ci>=0&&ci<30)tv=tv.slice(ci+1).trim();e.style.direction='ltr';e.style.textAlign='center'}e.textContent=dig(tv)}d.appendChild(e)});tl.appendChild(d)});
   if(r.result||r.latex){var rb=document.createElement('div');rb.className='rblock';var rv=document.createElement('div');if(r.latex)tex(r.latex,rv,true);else rv.textContent=r.result;rb.appendChild(rv);c.appendChild(rb)}}
- if(r.ok&&(r.result||r.latex)&&!r.practice){var rp=document.createElement('button');rp.className='sec';rp.style.marginTop='8px';rp.textContent='⚠ الحل غلط؟ بلّغ';rp.onclick=function(){sh('بلاغ عن حل خاطئ\nالمدخل: '+input+'\nالناتج: '+r.result+'\nالنوع: '+(r.kind||'')+'\nالإصدار 0.7')};c.appendChild(rp)}
+ if(r.ok&&(r.result||r.latex)&&!r.practice){var rp=document.createElement('button');rp.className='sec';rp.style.marginTop='8px';rp.textContent='⚠ الحل غلط؟ بلّغ';rp.onclick=function(){sh('بلاغ عن حل خاطئ\nالمدخل: '+input+'\nالناتج: '+r.result+'\nالنوع: '+(r.kind||'')+'\nالإصدار 0.8')};c.appendChild(rp)}
  if(!fromHist&&input)addHist(input,r)}
 function cp(t){if(window.Native&&Native.copy)Native.copy(t);else if(navigator.clipboard)navigator.clipboard.writeText(t)}
 function sh(t){if(window.Native&&Native.share)Native.share(t);else cp(t)}
@@ -587,7 +588,7 @@ var TOOLS=[
 ['نهاية','limit',[['الدالة','(x^2-4)/(x-2)'],['عندما x →','2'],['الاتجاه (اختياري: + أو -)','']]],
 ['تكامل غير محدد/محدد','int',[['الدالة','x^2'],['من (اختياري)',''],['إلى (اختياري)','']]],
 ['مفكوك تايلور','taylor',[['الدالة','e^x'],['حول x =','0'],['عدد الحدود','5']]],
-['نقاط حرجة وقيم عظمى/صغرى','crit',[['الدالة','x^3-3x']]],
+['تحليل الدالة','analyze',[['الدالة','x^3-3x']]],['نقاط حرجة وقيم عظمى/صغرى','crit',[['الدالة','x^3-3x']]],
 ['خط المماس','tangent',[['الدالة','x^2'],['عند x =','1']]],
 ['تدرج (gradient)','grad',[['الدالة','x^2*y'],['المتغيرات','x,y']]],
 ['اشتقاق ضمني','implicit',[['المعادلة','x^2+y^2=25']]],
@@ -632,7 +633,7 @@ var LIB=[['مشتقات','(x^n)\' = n x^(n-1)','derivative power'],['مشتقا�
 function libShow(){var s=$('ls').value.toLowerCase(),o=$('lib');o.innerHTML='';var last='';var _lf=LIB.filter(function(l){return(l[0]+l[1]+l[2]).toLowerCase().indexOf(s)>=0});if(!_lf.length){var _e=document.createElement('div');_e.className='fl';_e.textContent='مفيش نتيجة للبحث ده';o.appendChild(_e)}_lf.forEach(function(l){if(l[0]!=last){last=l[0];var h=document.createElement('b');h.style.color='var(--pri)';h.textContent=l[0];o.appendChild(h)}var d=document.createElement('div');d.className='fl';d.textContent=l[1];o.appendChild(d)})}
 // ---------- تدريب ----------
 var PR=null;
-function prac(t){call('practice',t,'','','',function(r){PR=r;$('pq').classList.remove('hide');$('pq').textContent=r.problem;$('pa').classList.remove('hide');$('pc').classList.remove('hide');$('pa').value='';$('pr').innerHTML=''})}
+function prac(t){call('practice',t+':'+($('plv')?$('plv').value:'2'),'','','',function(r){PR=r;$('pq').classList.remove('hide');$('pq').textContent=r.problem;$('pa').classList.remove('hide');$('pc').classList.remove('hide');$('pa').value='';$('pr').innerHTML=''})}
 function pracCheck(){call('check',PR.topic,PR.expr,$('pa').value,'',function(r){$('pr').innerHTML='<div class="res '+(r.correct?'':'bad')+'">'+esc(r.result)+'</div>'})}
 function doEquiv(){call('equiv',$('e1').value,$('e2').value,'','',function(r){show(r,'out_eq','')})}
 // ---------- تشغيل ----------
