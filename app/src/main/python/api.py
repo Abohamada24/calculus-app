@@ -1,0 +1,1136 @@
+# -*- coding: utf-8 -*-
+"""نقطة الدخول الوحيدة من التطبيق: api.run(kind, a, b, c, d) -> JSON."""
+import json, math, re, threading, time
+import sympy as sp
+import engine as E
+import odes as ODS
+import adv as A
+import trans as TRN
+import units as U
+from engine import x, y, z, t, P, PR, S, same, InputError, norm, SESSION, DEFS
+
+_CACHE = {}
+_LOCK = threading.Lock()
+
+# ------------------------------------------------------------ تسميات القواعد (عربي / إنجليزي)
+RULES = [
+    ('نظرية ذات الحدين', 'نظرية ذات الحدين', 'Binomial theorem'), ('العامل المشترك الأكبر', 'إخراج العامل المشترك', 'Common factor'), ('نبحث عن عددين', 'تحليل ثلاثية الحدود', 'Factor trinomial'),
+    ('اختبار الحد النوني', 'اختبار الحد النوني', 'nth-term test'), ('متسلسلة p', 'متسلسلة p', 'p-series'), ('متسلسلة هندسية', 'متسلسلة هندسية', 'Geometric series'), ('الحد ', 'حد من متسلسلة تايلور', 'Taylor term'),
+    ('cᵢⱼ', 'ضرب صف في عمود', 'Row times column'), ('بالتعويض:', 'التعويض', 'Substitute'), ('نبسّط', 'تبسيط', 'Simplify'), ('نفك الأقواس', 'فك الأقواس', 'Expand'),
+    ('نهاية أساسية', 'نهاية أساسية معروفة', 'Standard limit'), ('المرافق', 'الضرب في المرافق', 'Conjugate'), ('فرق مربعين', 'فرق مربعين', 'Difference of squares'),
+    ('بعد الاختصار', 'الاختصار', 'Simplify'), ('قسمة البسط', 'القسمة على أعلى قوة', 'Divide by highest power'), ('الدرجتان', 'مقارنة الدرجات', 'Compare degrees'),
+    ('درجة البسط', 'مقارنة الدرجات', 'Compare degrees'), ('نشتق:', 'اشتقاق البسط والمقام (لوبيتال)', "L'Hôpital: differentiate"), ('لسه الشكل', 'لوبيتال مرة تانية', "L'Hôpital again"),
+    ('غير معيّن', 'شكل غير معيّن', 'Indeterminate form'), ('إذن:', 'النتيجة', 'Result'), ('تحقق:', 'التحقق بالتعويض', 'Check by substitution'),
+    ('النظرية الأساسية', 'النظرية الأساسية للتكامل', 'Fundamental theorem'), ('عند الحد الأعلى', 'التعويض بالحدود', 'Evaluate at bounds'),
+    ('قيمة مطلقة', 'القيمة المطلقة', 'Absolute value'), ('معادلة مثلثية', 'معادلة مثلثية', 'Trig equation'), ('معادلة أسية', 'معادلة أسية/لوغاريتمية', 'Exp/log equation'),
+    ('نحسبها مباشرة', 'حساب مباشر', 'Direct'), ('النتيجة =', 'النتيجة', 'Result'),
+    ('مشتقة الثابت', 'قاعدة الثابت', 'Constant rule'), ('قاعدة المجموع', 'قاعدة المجموع', 'Sum rule'),
+    ('يطلع بره', 'إخراج الثابت', 'Constant multiple rule'), ('قاعدة الضرب', 'قاعدة الضرب', 'Product rule'),
+    ('قاعدة القسمة', 'قاعدة القسمة', 'Quotient rule'), ('قاعدة القوة', 'قاعدة القوة', 'Power rule'),
+    ('قاعدة السلسلة', 'قاعدة السلسلة', 'Chain rule'), ('(e^u)', 'مشتقة الأسية', 'Exponential rule'),
+    ('(a^u)', 'مشتقة الأسية', 'Exponential rule'), ('(ln u)', 'مشتقة اللوغاريتم', 'Logarithm rule'),
+    ('(sin u)', 'مشتقة مثلثية', 'Trig derivative'), ('(cos u)', 'مشتقة مثلثية', 'Trig derivative'),
+    ('(tan u)', 'مشتقة مثلثية', 'Trig derivative'), ('arc', 'مشتقة معكوس مثلثية', 'Inverse trig derivative'),
+    ('بالتعويض: u', 'التعويض', 'u-substitution'), ('بالتجزيء', 'التكامل بالأجزاء', 'Integration by parts'),
+    ('لوبيتال', 'قاعدة لوبيتال', "L'Hôpital's rule"), ('نحذف العامل', 'حذف العامل المشترك', 'Cancel common factor'),
+    ('نعوض مباشرة', 'التعويض المباشر', 'Direct substitution'), ('نحلل البسط', 'التحليل لعوامل', 'Factoring'),
+    ('المعادلة المميزة', 'المعادلة المميزة', 'Characteristic equation'), ('معامل التكامل', 'معامل التكامل', 'Integrating factor'),
+    ('الشروط الابتدائية', 'الشروط الابتدائية', 'Initial conditions'), ('اختبار النسبة', 'اختبار النسبة', 'Ratio test'),
+    ('منفصلة المتغيرات', 'فصل المتغيرات', 'Separation of variables'), ('المميّز', 'المميّز', 'Discriminant'),
+    ('القانون العام', 'القانون العام', 'Quadratic formula'), ('الاختزال', 'اختزال جاوس', 'Gaussian elimination'),
+    ('det', 'المحدد', 'Determinant'), ('المعادلة المميزة det', 'المعادلة المميزة', 'Characteristic polynomial'),
+    ('Jacobian', 'معامل التحويل', 'Jacobian'), ('نكامل بالنسبة', 'تكامل متكرر', 'Iterated integral'),
+    ('تقاطع', 'نقط التقاطع', 'Intersection points'), ('فحص الأبعاد', 'فحص الأبعاد', 'Dimension check'),
+    ('نحوّل كل وحدة', 'تحويل الوحدات', 'Unit conversion'), ('ننقل كل الحدود', 'نقل الحدود', 'Move terms'),
+    ('نحدد', 'خطوة', 'Step'), ('قاعدة أساسية', 'قاعدة أساسية', 'Basic rule'), ('نقسم التكامل', 'خطية التكامل', 'Linearity'),
+]
+
+def rule_of(step):
+    for key, ar, en in RULES:
+        if key in step:
+            return ar, en
+    return 'خطوة', 'Step'
+
+GIVEN = {
+    'diff': ("f(x) = {a}", "المشتقة f'(x)"), 'int': ("f(x) = {a}", "∫ f(x) dx"), 'limit': ("f(x) = {a} ، x → {b}", "النهاية"),
+    'simplify': ("التعبير {a}", "أبسط صورة"), 'factor': ("{a}", "التحليل لعوامل"), 'apart': ("{a}", "كسور جزئية"), 'together': ("{a}", "كسر واحد"), 'expand': ("{a}", "فك الأقواس"),
+    'solve': ("{a}", "قيم المجهول"), 'taylor': ("f(x) = {a} ، حول x = {b}", "متسلسلة تايلور"), 'ode': ("{a}", "الحل y(x)"),
+    'matrix': ("A = {a}", "العملية المطلوبة"), 'laplace': ("f(t) = {a}", "L{f(t)}"), 'ilaplace': ("F(s) = {a}", "L⁻¹{F(s)}"),
+    'ztrans': ("x[n] = {a}", "Z{x[n]}"), 'iztrans': ("X(z) = {a}", "Z⁻¹{X(z)}"), 'ftrans': ("f(t) = {a}", "F{f}(ω)"), 'iftrans': ("F(ω) = {a}", "F⁻¹{F}(t)"),
+    'units': ("{a}", "الناتج بالوحدة الصحيحة"), 'multi': ("f = {a}", "قيمة التكامل المتعدد"),
+}
+
+def textbook(r, kind, a, b):
+    g, q = GIVEN.get(kind, ("{a}", r.get('title', 'المطلوب')))
+    try:
+        g = g.format(a=a, b=b)
+    except Exception:
+        g = a
+    return dict(given=g, required=q, solution=[s['t'] if isinstance(s, dict) else s for s in r.get('steps', [])], answer=r.get('result', ''))
+
+
+MATHCH = re.compile(r"^[A-Za-z0-9_+\-*/^().·√∞π=<>,|'\[\];:≈→∈∪−×÷!%∫ΔΣ²³⁴ⁿ]+$")
+
+def seg_step(t):
+    """يقسم نص الخطوة إلى أجزاء: نص عربي وأجزاء رياضية (LaTeX)"""
+    _mi = re.match(r'^\s*المطلوب:\s*∫\s*(.+?)\s+d([a-z])(?:\s+من\s+(.+?)\s+إلى\s+(.+?))?\s*$', t)
+    if _mi:
+        try:
+            _lt = fixtex(sp.latex(PR(_mi.group(1))))
+            _lim = ('_{' + fixtex(sp.latex(PR(_mi.group(3)))) + '}^{' + fixtex(sp.latex(PR(_mi.group(4)))) + '}') if _mi.group(3) else ''
+            return [dict(k='m', v=r'\int' + _lim + ' ' + _lt + r'\, d' + _mi.group(2))]
+        except Exception:
+            pass
+    toks = t.split(' ')
+    segs, run = [], []
+    def flush():
+        if not run: return
+        raw = ' '.join(run).strip(' ،,:')
+        run.clear()
+        if not raw: return
+        if '∫' in raw:
+            try:
+                body_ = raw.split('∫', 1)[1].strip()
+                m_ = re.search(r'\s*d([a-z])$', body_)
+                var_ = m_.group(1) if m_ else 'x'
+                if m_: body_ = body_[:m_.start()]
+                segs.append(dict(k='m', v=r'\int ' + fixtex(sp.latex(PR(body_))) + r'\, d' + var_))
+                return
+            except Exception:
+                pass
+        if len(raw) == 1 and not raw.isalnum():
+            segs.append(dict(k='t', v=raw)); return
+        try:
+            parts = re.split(r'(<=|>=|=|≈|→|<|>)', raw)
+            out = []
+            for q_ in parts:
+                if q_ in ('=', '≈', '<', '>'): out.append(q_)
+                elif q_ == '<=': out.append(r'\le ')
+                elif q_ == '>=': out.append(r'\ge ')
+                elif q_ == '→': out.append(r'\to ')
+                elif q_.strip():
+                    _s = q_.strip()
+                    _m1 = re.fullmatch(r'F\((.+?)\)\s*[−-]\s*F\((.+?)\)', _s)
+                    _m2 = re.fullmatch(r'(.+?)\s+(d[uvxyzt])', _s)
+                    if _m1:
+                        out.append('F(' + fixtex(sp.latex(PR(_m1.group(1)))) + ')-F(' + fixtex(sp.latex(PR(_m1.group(2)))) + ')')
+                    elif re.fullmatch(r'-?\d+(\.\d+)?([eE][-+]?\d+)?', _s):
+                        out.append(_s)
+                    elif _m2:
+                        out.append(fixtex(sp.latex(PR(_m2.group(1)))) + ' ' + _m2.group(2))
+                    elif re.search(r'\bd[uvxyzt]\b', q_):
+                        out.append(q_.strip().replace('*', ' ').replace('_u','u').replace('_',' '))
+                    else:
+                        _lx = fixtex(sp.latex(PR(q_.strip())))
+                        if 'NaN' in _lx or 'tilde' in _lx:
+                            _lx = re.sub(r'(\w+|\([^()]*\))\s*/\s*(\w+|\([^()]*\))', r'\\frac{\1}{\2}', q_.strip()).replace('oo', r'\infty').replace('*', r'\cdot ')
+                        out.append(_lx)
+            segs.append(dict(k='m', v=' '.join(out)))
+        except Exception:
+            segs.append(dict(k='t', v=raw))
+    for tk in toks:
+        if tk and MATHCH.match(tk) and not (tk.isalpha() and len(tk) > 2 and tk.lower() not in ('sin','cos','tan','exp','ln','pi','sqrt')):
+            run.append(tk)
+        else:
+            flush()
+            if tk: segs.append(dict(k='t', v=tk))
+    flush()
+    # دمج النصوص المتجاورة
+    merged = []
+    for s_ in segs:
+        if merged and merged[-1]['k'] == 't' and s_['k'] == 't':
+            merged[-1]['v'] += ' ' + s_['v']
+        else:
+            merged.append(s_)
+    return merged
+
+def finalize(r, kind, a='', b=''):
+    steps = []
+    for s in r.get('steps', []) or []:
+        if isinstance(s, dict):
+            steps.append(s)
+        else:
+            ar, en = rule_of(s)
+            steps.append(dict(t=s, ar=ar, en=en, segs=seg_step(s)))
+    steps = [s for s in steps if any(g.get('k') == 'm' for g in (s.get('segs') or [])) or re.search(r'[=∫→≈^√′∑]', str(s.get('t', '')))]
+    r['steps'] = steps
+    res = r.get('result', '')
+    if isinstance(res, str) and res and 'latex' not in r:
+        try:
+            core = res.split('|')[0].split('،')[0].strip()
+            core = re.sub(r'\s*\+\s*C$', '', core)
+            if core.startswith('y = '): core = core[4:]
+            if core.startswith('f(x) ≈ '): core = core[7:]
+            if re.fullmatch(r"[A-Za-z0-9_\s+\-*/^().·√∞π,]+", core) and 'x =' not in core:
+                obj = PR(core)
+                if not obj.free_symbols and (obj.has(sp.E) or obj.has(sp.exp)):
+                    try:
+                        _t = sp.powsimp(sp.expand(obj))
+                        if sp.count_ops(_t) <= sp.count_ops(obj) and not _t.has(sp.zoo):
+                            r['result'] = r['result'].replace(core, S(_t), 1); obj = _t
+                    except Exception:
+                        pass
+                r['latex'] = fixtex(sp.latex(obj))
+                if not obj.free_symbols and not obj.has(sp.zoo):
+                    _n = sp.N(obj, 15)
+                    if _n.is_real and obj.is_Number is False:
+                        r['decimal'] = _decfmt(_n)
+        except Exception:
+            pass
+    r['textbook'] = textbook(r, kind, a, b)
+    return r
+
+# ------------------------------------------------------------ رسم
+def plot_ext(a, lo, hi, opts):
+    a = a.strip()
+    if re.match(r'(?i)^r\s*=', a):
+        f = P(a.split('=', 1)[1])
+        th = sp.Symbol('theta')
+        f = f.subs(t, th) if f.has(t) else f
+        pts = []
+        fn = sp.lambdify(th, f, 'math')
+        try:
+            t0, t1 = float(sp.N(P(str(lo)))), float(sp.N(P(str(hi))))
+            if not t1 > t0: t0, t1 = 0.0, 2 * math.pi
+        except Exception:
+            t0, t1 = 0.0, 2 * math.pi
+        for i in range(721):
+            tv = t0 + (t1 - t0) * i / 720
+            try:
+                rv = float(fn(tv)); pts.append([rv * math.cos(tv), rv * math.sin(tv)])
+            except Exception:
+                pts.append([None, None])
+        return dict(ok=True, title="رسم قطبي r = " + S(f), steps=[], result="", curves=[dict(label="r=" + S(f), points=pts, xy=True)], equal=True)
+    L, H = float(P(str(lo))), float(P(str(hi)))
+    if not H > L: raise InputError('⚠ المدى مقلوب أو صفر')
+    r = E.plot(a, lo, hi)
+    if opts.get('deriv'):
+        f = P(a.split(';')[0])
+        d = sp.diff(f, x)
+        fn = sp.lambdify(x, d, 'math')
+        pts = []
+        for i in range(401):
+            xv = L + (H - L) * i / 400
+            try:
+                v = float(fn(xv)); pts.append([xv, v if abs(v) < 1e6 else None])
+            except Exception:
+                pts.append([xv, None])
+        r['curves'].append(dict(label="f'(x) = " + S(sp.simplify(d)), points=pts, dash=True))
+    if opts.get('shade'):
+        sa, sb = opts['shade']
+        r['shade'] = dict(lo=float(P(str(sa))), hi=float(P(str(sb))), curve=0)
+        f = P(a.split(';')[0])
+        try:
+            val = sp.integrate(f, (x, P(str(sa)), P(str(sb))))
+            r['steps'] = list(r.get('steps', [])) + [f"المساحة المظللة (التكامل المحدد من {sa} إلى {sb}) = {S(sp.simplify(val))} ≈ {float(val):.6g}"]
+        except Exception:
+            pass
+    return r
+
+def plot3d(a, rng):
+    f = P(a)
+    _pp = (rng or '-3,3,-3,3').split(',')
+    if len(_pp) != 4: raise InputError('⚠ المدى ناقص (4 قيم)')
+    xs0, xs1, ys0, ys1 = [float(P(q)) for q in _pp]
+    if not (xs1 > xs0 and ys1 > ys0): raise InputError('⚠ المدى مقلوب أو صفر')
+    n = 28
+    fn = sp.lambdify((x, y), f, 'math')
+    zs = []
+    vals = []
+    for j in range(n + 1):
+        row = []
+        for i in range(n + 1):
+            xv = xs0 + (xs1 - xs0) * i / n; yv = ys0 + (ys1 - ys0) * j / n
+            try:
+                v = float(fn(xv, yv))
+                if math.isnan(v) or math.isinf(v) or abs(v) > 1e6: v = None
+            except Exception:
+                v = None
+            row.append(v); vals.append(v) if v is not None else None
+        zs.append(row)
+    return dict(ok=True, title="سطح z = " + S(f), steps=["اسحب بإصبعك لتدوير السطح"], result="", surface=dict(n=n, x=[xs0, xs1], y=[ys0, ys1], z=zs, zmin=min(vals) if vals else 0, zmax=max(vals) if vals else 1))
+
+def region(spec_json):
+    spec = json.loads(spec_json)
+    (v1, l1, h1), (v2, l2, h2) = spec[0], spec[1]
+    V2 = sp.Symbol(v2)
+    L2, H2 = float(P(l2)), float(P(h2))
+    lo, hi = P(l1), P(h1)
+    fl = sp.lambdify(V2, lo, 'math'); fh = sp.lambdify(V2, hi, 'math')
+    lower, upper = [], []
+    for i in range(101):
+        u = L2 + (H2 - L2) * i / 100
+        lower.append([u, float(fl(u))]); upper.append([u, float(fh(u))])
+    return dict(ok=True, title=f"منطقة التكامل (المحور الأفقي {v2}، الرأسي {v1})", steps=[], result="", region=dict(lower=lower, upper=upper, hx=v2, vy=v1))
+
+# ------------------------------------------------------------ تحليل ذكي للمدخلات
+KW = [
+    ('iztrans', ['معكوس z', 'iztrans', 'inverse z']),
+    ('ztrans', ['ztrans', 'z-transform', 'تحويل z']),
+    ('iftrans', ['ifourier', 'inverse fourier transform', 'معكوس فورييه']),
+    ('ftrans', ['ftrans', 'fourier transform', 'تحويل فورييه']),
+    ('conv', ['convolution', 'التفاف', 'conv']),
+    ('ilaplace', ['معكوس لابلاس', 'ilaplace', 'inverse laplace']),
+    ('fourier', ['فورييه', 'fourier']),
+    ('diff', ['اشتق', 'اشتقاق', 'تفاضل', 'مشتقة', 'مشتقه', 'differentiate', 'derivative', 'diff', 'd/dx']),
+    ('int', ['كامل', 'تكامل', 'integrate', 'integral', 'int', '∫']),
+    ('limit', ['نهاية', 'نهايه', 'lim', 'limit']),
+    ('simplify', ['بسط', 'تبسيط', 'simplify']),
+    ('apart', ['كسور جزئية', 'تفكيك', 'apart', 'partial fractions']),
+    ('together', ['وحد', 'توحيد', 'together']),
+    ('factor', ['حلل', 'تحليل', 'factor']),
+    ('expand', ['فك', 'expand']),
+    ('solve', ['حل', 'solve']),
+    ('plot', ['ارسم', 'رسم', 'plot', 'graph']),
+    ('taylor', ['تايلور', 'ماكلورين', 'taylor', 'maclaurin']),
+    ('crit', ['عظمى', 'صغرى', 'critical']),
+    ('laplace', ['لابلاس', 'laplace']),
+    ('det', ['محدد', 'det', 'determinant']),
+    ('inv', ['معكوس', 'inverse', 'inv']),
+]
+WORDS = [('تربيع', '^2'), ('تكعيب', '^3'), ('أس', '^'), ('اس', '^'), ('جذر', 'sqrt'), ('في', '*'), ('ضرب', '*'), ('زائد', '+'), ('ناقص', '-'), ('على', '/'),
+         ('جيب', 'sin'), ('جا', 'sin'), ('جتا', 'cos'), ('ظل', 'tan'), ('ظا', 'tan'), ('لوغاريتم', 'ln'), ('باي', 'pi'), ('مالانهاية', 'oo'), ('لانهاية', 'oo'),
+         ('يساوي', '='), ('اكبر من', '>'), ('أكبر من', '>'), ('اصغر من', '<'), ('أصغر من', '<'), ('و', ' ')]
+ARABIC = re.compile(r'[\u0600-\u06FF]')
+
+def arabic_to_math(s):
+    # كلمات عربية → رموز، مع الحفاظ على الباقي
+    toks = re.split(r'(\s+)', s)
+    out = []
+    for tk in toks:
+        rep = None
+        for w, m in WORDS:
+            if tk == w:
+                rep = m; break
+        out.append(rep if rep is not None else tk)
+    s2 = ''.join(out)
+    s2 = re.sub(r'\bsin\s*\*?\s*', 'sin ', s2)
+    return s2
+
+def strip_kw(text):
+    s = text.strip().rstrip('؟?')
+    low = s.lower()
+    for kind, words in KW:
+        for w in sorted(words, key=len, reverse=True):
+            if low.startswith(w.lower()) and (len(s) == len(w) or not s[len(w)].isalpha() or ARABIC.match(w[0]) or w in ('∫', 'd/dx')):
+                return kind, s[len(w):].strip(' :')
+    return None, s
+
+def suggestions(expr_text):
+    base = [dict(l='اشتق', k='diff', a=expr_text), dict(l='كامل', k='int', a=expr_text), dict(l='بسّط', k='simplify', a=expr_text),
+            dict(l='حلل', k='factor', a=expr_text), dict(l='ارسم', k='plot', a=expr_text, b='-10', c='10'), dict(l='تايلور', k='taylor', a=expr_text, b='0', c='5'),
+            dict(l='جذور f=0', k='solve', a=expr_text + '=0'), dict(l='عظمى/صغرى', k='crit', a=expr_text)]
+    return base
+
+def E_split_args(t):
+    out, d, cur = [], 0, ''
+    for ch in t:
+        if ch in '([{': d += 1
+        elif ch in ')]}': d -= 1
+        if ch == ',' and d == 0: out.append(cur); cur = ''
+        else: cur += ch
+    out.append(cur)
+    return out
+
+ROUTINES = {}   # name -> (params, steps)
+
+def _rt_clean(res):
+    s = str(res).strip()
+    if re.search(r'^[⚠∄؟⏱]|متباعد|مفيش|تعذّر|مقدرتش', s): return None
+    s = s.split(' ، ')[0]
+    s = re.sub(r'^[A-Za-z]\w*\s*=\s*', '', s)
+    s = s.replace('≈', '').replace(' + C', '').replace('∞', 'oo').replace('·', '*').replace('^', '**') if False else s.replace('≈', '').replace(' + C', '')
+    return s.strip()
+
+def _routine_route(raw):
+    m = re.match(r'^\s*(?:routine|def|دالة_مركبة|برنامج|روتين)\s+([A-Za-z]\w*)\s*\(([^)]*)\)\s*[:=]\s*(.+)$', raw, re.S | re.I)
+    if m:
+        nm = m.group(1)
+        params = [p.strip() for p in m.group(2).split(',') if p.strip()]
+        steps = [q.strip() for q in re.split(r'[;\n]', m.group(3)) if q.strip()]
+        if not params and False: pass
+        if not all(re.fullmatch(r'[A-Za-z]\w*', p) for p in params) or len(params) > 6:
+            raise InputError("⚠ أسماء المتغيرات غلط")
+        if not (1 <= len(steps) <= 10): raise InputError("⚠ الخطوات من 1 لـ 10")
+        if nm in E._safe_globals() or nm in E.FUNCS or nm in E.DEFS or nm.lower() in ('int', 'diff', 'lim', 'solve', 'sum', 'integral', 'routine', 'def'):
+            raise InputError("⚠ الاسم %s محجوز" % nm)
+        return dict(route='routine', args=('def', nm, json.dumps([params, steps], ensure_ascii=False)))
+    m = re.match(r'^\s*([A-Za-z]\w*)\s*\((.*)\)\s*$', raw, re.S)
+    if m and m.group(1) in ROUTINES:
+        return dict(route='routine', args=('call', m.group(1), json.dumps(E_split_args(m.group(2)) if m.group(2).strip() else [], ensure_ascii=False)))
+    m = re.match(r'^\s*(?:delete|امسح|احذف)\s+([A-Za-z]\w*)\s*$', raw, re.I)
+    if m and (m.group(1) in ROUTINES or m.group(1) in E.DEFS):
+        return dict(route='routine', args=('del', m.group(1), '[]'))
+    if re.match(r'^\s*(?:my functions|functions|دوالي|الدوال)\s*$', raw, re.I):
+        return dict(route='routine', args=('list', '', '[]'))
+    return None
+
+def _routine_exec(op, nm, js):
+    if op == 'def':
+        params, steps = json.loads(js)
+        ROUTINES[nm] = (params, steps)
+        st = [f"{nm}({', '.join(params)})"] + [f"{i+1}) {s}" for i, s in enumerate(steps)]
+        return dict(ok=True, title="تم تعريف دالة مركبة", steps=st, result=f"{nm}({', '.join(params)}) ✓", check="")
+    if op == 'del':
+        ROUTINES.pop(nm, None); E.DEFS.pop(nm, None)
+        return dict(ok=True, title="اتمسحت", steps=[], result=f"{nm} اتمسحت", check="")
+    if op == 'list':
+        st = [f"{k}({', '.join(str(q) for q in v[0])}) = {E.S(v[1])}" for k, v in E.DEFS.items()] + [f"{k}({', '.join(v[0])}) : " + " ; ".join(v[1]) for k, v in ROUTINES.items()]
+        return dict(ok=True, title="دوالي", steps=st, result=(" ، ".join(list(E.DEFS) + list(ROUTINES)) or "مفيش دوال متعرفة"), check="")
+    params, steps = ROUTINES[nm]
+    args = json.loads(js)
+    if len(args) != len(params): raise InputError(f"⚠ {nm} محتاجة {len(params)} قيمة")
+    if getattr(_RT_DEPTH, 'n', 0) >= 3: raise InputError("⚠ استدعاءات متداخلة كتير")
+    _RT_DEPTH.n = getattr(_RT_DEPTH, 'n', 0) + 1
+    try:
+        res = []; st = []; t0 = time.time()
+        for i, s in enumerate(steps):
+            if time.time() - t0 > 40: raise InputError("⏱ وقت طويل")
+            for p, ar in zip(params, args):
+                _a = ar.strip(); _a = _a if re.fullmatch(r'-?[\w.]+', _a) and not _a.startswith('-') else '(' + _a + ')'
+                s = re.sub(r'(?<![A-Za-z0-9_])' + re.escape(p) + r'(?![A-Za-z0-9_(])', lambda _m, _a=_a: _a, s)
+            def sub_k(mk):
+                k = int(mk.group(1))
+                if not (1 <= k <= len(res)) or res[k - 1] is None: raise InputError(f"⚠ ${k} مش متاحة (الخطوة {k} لازم تنجح الأول)")
+                return '(' + res[k - 1] + ')' if not re.fullmatch(r'-?[\w.]+', res[k - 1]) else res[k - 1]
+            s = re.sub(r'\$(\d+)', sub_k, s)
+            r = json.loads(run_limited('smart', s, '', '', '', 10))
+            out = str(r.get('result', ''))
+            st.append(f"{i+1}) {s}  ⇒  {out}")
+            if r.get('error') or not r.get('ok', True):
+                raise InputError(f"⚠ الخطوة {i+1} فشلت: {out}")
+            res.append(_rt_clean(out))
+        return dict(ok=True, title=f"{nm}({', '.join(a.strip() for a in args)})", steps=st, result=str(out), check="")
+    finally:
+        _RT_DEPTH.n -= 1
+
+import threading as _th
+_RT_DEPTH = _th.local()
+
+def _partial_route(raw):
+    r = raw.strip().replace('∂', 'd').replace('²', '^2').replace('∇', 'nabla')
+    r = re.sub(r'\s+', ' ', r)
+    # chain: d/dx d/dy f
+    m = re.match(r'^((?:d\s*/\s*d\s*[a-z]\s*)+)(.+)$', r)
+    if m and m.group(1).count('d/d') + m.group(1).count('d /d') >= 1 and len(re.findall(r'd\s*/\s*d\s*[a-z]', m.group(1))) >= 2:
+        vs = re.findall(r'd\s*/\s*d\s*([a-z])', m.group(1))[::-1]
+        return dict(route='partial', args=(m.group(2).strip(), 'seq', ','.join(vs)))
+    # d^2/dxdy , d2/dx dy , d^2/dx^2 , d/dy
+    m = re.match(r'^d\s*\^?\s*(\d*)\s*/\s*((?:d\s*[a-z](?:\^?\d)?\s*)+)(.+)$', r)
+    if m and (m.group(1) or len(re.findall(r'd\s*[a-z]', m.group(2))) >= 2 or '^' in m.group(2) or (m.group(2).strip()[-1:] != 'x')):
+        den = re.findall(r'd\s*([a-z])(?:\^?(\d))?', m.group(2))
+        vs = []
+        for v, p in den: vs += [v] * (int(p) if p else 1)
+        body = m.group(3).strip()
+        if vs and body and not (len(vs) == 1 and vs[0] == 'x' and not m.group(1)):
+            return dict(route='partial', args=(body, 'seq', ','.join(vs)))
+    m = re.match(r'^(?:diff|derivative|differentiate)\s*\((.+)\)\s*$', r, re.I)
+    if m:
+        parts = E_split_args(m.group(1))
+        if len(parts) >= 3 or (len(parts) == 2 and re.fullmatch(r'\s*[a-z]\s*', parts[1])):
+            vs = []
+            for q_ in parts[1:]:
+                q_ = q_.strip()
+                if re.fullmatch(r'\d+', q_) and vs: vs += [vs[-1]] * (int(q_) - 1)
+                elif re.fullmatch(r'[a-z]', q_): vs.append(q_)
+                else: return None
+            if vs == ['x']: return None
+            return dict(route='partial', args=(parts[0].strip(), 'seq', ','.join(vs)))
+    m = re.match(r'^(?:partial|derivative of|مشتقة|اشتق)?\s*(.+?)\s+(?:wrt|w\.r\.t\.?|with respect to|بالنسبة (?:ل|إلى|الى)ـ?)\s*([a-z](?:\s*,?\s*[a-z])*)\s*$', r, re.I)
+    if m:
+        vs = re.findall(r'[a-z]', m.group(2))
+        return dict(route='partial', args=(re.sub(r'^(?:of)\s+', '', m.group(1)).strip(), 'seq', ','.join(vs)))
+    m = re.match(r'^(?:gradient|grad|nabla|تدرج|التدرج)\s*(?:of\s*)?(.+)$', r, re.I)
+    if m: return dict(route='partial', args=(m.group(1).strip('() ') if False else m.group(1).strip(), 'grad', ''))
+    m = re.match(r'^(?:laplacian|laplace operator|nabla\^2|nabla2|لابلاسيان)\s*(?:of\s*)?(.+)$', r, re.I)
+    if m: return dict(route='partial', args=(m.group(1).strip(), 'lap', ''))
+    m = re.match(r'^(?:hessian|هيسيان)\s*(?:of\s*)?(.+)$', r, re.I)
+    if m: return dict(route='partial', args=(m.group(1).strip(), 'hess', ''))
+    return None
+
+def _temp_conv(v, a, b):
+    v = sp.Rational(v)
+    k = {'C': v + sp.Rational(27315, 100), 'K': v, 'F': (v - 32) * 5 / 9 + sp.Rational(27315, 100)}[a]
+    r = {'C': k - sp.Rational(27315, 100), 'K': k, 'F': (k - sp.Rational(27315, 100)) * 9 / 5 + 32}[b]
+    nm = {'C': '°C', 'F': '°F', 'K': 'K'}
+    res = '%s %s' % (S(r), nm[b])
+    return dict(ok=True, title='تحويل حرارة', steps=['%s %s → %s' % (S(v), nm[a], nm[b])], result=res, check='', kind='units')
+
+def smart(text, opts=None):
+    opts = opts or {}
+    raw = text.strip()
+    raw = re.sub(r'(?i)\s+as\s+([A-Za-z]\s*(?:->|→))', r' \1', raw)
+    _o, _c = raw.count('('), raw.count(')')
+    if _o != _c: raise InputError("⚠ الأقواس مش متساوية: %d فتح و %d قفل" % (_o, _c))
+    if re.search(r'__|[`"]|\.\s*[A-Za-z_]', raw): raise InputError("فيه رموز مش مسموحة في المدخل (مثل ' \" أو نقطة قبل حرف). اكتب المعادلة بالصيغة العادية.")
+    # درجات: 30° أو 30 deg
+    if E.SESSION.get('angle') == 'deg' and not getattr(E._TL, 'rad', False):
+        raw = re.sub(r'(?<=[\d)])\s*(?:°|(?<![A-Za-z])deg(?![A-Za-z]))', '', raw)
+    else:
+        raw = re.sub(r'(?<=[\d)])\s*(?:°|(?<![A-Za-z])deg(?![A-Za-z]))', '*(pi/180)', raw)
+    _m2 = re.match(r'(?is)^\s*(second|third|2nd|3rd)\s+derivative\s+(?:of\s+)?(.+)$', raw)
+    if _m2: raw = 'diff ' + _m2.group(2).strip() + (' second' if _m2.group(1).lower() in ('second', '2nd') else ' third')
+    _m2 = re.match(r'(?is)^\s*(\d+(?:\.\d+)?)\s*(?:°\s*)?([FCK])\s+(?:to|in|->|الى|إلى)\s+°?\s*([FCK])\s*$', raw)
+    if _m2 and _m2.group(2) != _m2.group(3): return _temp_conv(_m2.group(1), _m2.group(2), _m2.group(3))
+    _m2 = re.match(r'(?is)^\s*(\d+)\s*(?:nCr|C)\s*(\d+)\s*$', raw)
+    if _m2: return dict(route='comb', args=('C(%s,%s)' % _m2.groups(),))
+    _m2 = re.match(r'(?is)^\s*(\d+)\s*(?:nPr|P)\s*(\d+)\s*$', raw)
+    if _m2: return dict(route='comb', args=('P(%s,%s)' % _m2.groups(),))
+    _m2 = re.match(r'(?is)^\s*(?:mean|average|avg|المتوسط|متوسط)\s+([\d\s.,;\-]+)$', raw)
+    if _m2: return dict(route='stats', args=(_m2.group(1).strip(),))
+    if re.match(r'^\s*[0-9A-Fa-f]+\s*\(\s*\d+\s*\)\s*(to|->|الى|إلى)\s*\d+\s*$', raw):
+        return dict(route='base', args=(raw,))
+    if re.fullmatch(r'[\d\s.]*\d\s*\.\s*\.+\s*\d[\d\s.]*', raw): raise InputError("⚠ نقطتين ورا بعض")
+    if re.fullmatch(r'\s*\d+,\d+\s*[+\-*/^]\s*[\d,]+(?:\s*[+\-*/^]\s*[\d,]+)*\s*', raw) and raw.count(',') == 1:
+        raw = raw.replace(',', '.')
+    _pr = _routine_route(raw) or _partial_route(raw)
+    if _pr: return _pr
+    E._check_words(raw)
+    if '=' not in raw and re.fullmatch(r'\s*\(?\s*d\d?\^?\d?[xyzt]\s*\)?\s*/\s*\(?\s*d[xyzt]\^?\d?\s*\)?\s*', raw): raise InputError("⚠ dy/dx من غير معادلة")
+    if not raw:
+        raise InputError("اكتب المسألة الأول.")
+    # شكل الدالة: integral(f, x) / integral(f, (x, a, b)) / integral(f, x, a, b) / diff(f, x)
+    _fm = re.match(r'(?is)^\s*(integral|int|integrate|diff|derivative|differentiate)\s*\((.*)\)\s*$', raw)
+    if _fm:
+        _args = E_split_args(_fm.group(2))
+        _nm = _fm.group(1).lower()
+        if len(_args) >= 2 and re.fullmatch(r'[A-Za-z]', _args[1].strip().strip('()').split(',')[0].strip() or ''):
+            _v = _args[1].strip()
+            _bd = None
+            if _v.startswith('(') and _v.endswith(')'):
+                _p = E_split_args(_v[1:-1])
+                if len(_p) == 3: _bd = (_p[1], _p[2])
+                _v = _p[0]
+            elif len(_args) == 4: _bd = (_args[2], _args[3])
+            if _nm.startswith('int'):
+                return dict(route='int', args=(_args[0].strip(), _bd[0].strip() if _bd else '', _bd[1].strip() if _bd else ''))
+            if _bd is None and len(_args) == 2:
+                return dict(route='diff', args=(_args[0].strip(), 1))
+    # تعريف دالة
+    d = E.define(raw) if re.match(r"^\s*[A-Za-z]\w*\s*\([^)]*\)\s*=", raw) and not re.search(r"y'", raw) else None
+    if d:
+        name, args, expr = d
+        return dict(ok=True, title="تعريف دالة", steps=[f"تم تعريف {name}({', '.join(map(str, args))}) = {S(expr)}", f"دلوقتي تقدر تكتب {name}(3) أو {name}'(x) أو {name}(x)+1"], result=f"{name}({', '.join(map(str, args))}) = {S(expr)}", check="", kind='define')
+    _ms = re.match(r'^\s*(sum|prod|Σ|Π|مجموع|ضرب)\s*\(\s*(.+?)\s*,\s*([A-Za-z])\s*,\s*([^,]+?)\s*,\s*([^,]+?)\s*\)\s*$', raw, re.I) or \
+          re.match(r'^\s*(sum|prod|Σ|Π|مجموع|ضرب)\s+([A-Za-z])\s*(?:from|=|من)\s*(\S+)\s*(?:to|الى|إلى)\s*(\S+)\s+(?:of\s+)?(.+?)\s*$', raw, re.I)
+    if _ms:
+        g_ = _ms.groups(); _pr = g_[0].lower() in ('prod', 'π', 'ضرب')
+        if '(' in raw[:len(g_[0]) + 3]: return dict(route='series', args=(g_[1], g_[3], g_[4], g_[2], _pr))
+        return dict(route='series', args=(g_[4], g_[2], g_[3], g_[1], _pr))
+    _fv = None
+    _md = re.match(r'^\s*d\s*/\s*d\s*([a-z])(?![A-Za-z0-9])\s*(.*)$', raw, re.S)
+    if _md and _md.group(1) != 'x' and _md.group(2).strip():
+        _fv = _md.group(1); raw = 'diff ' + _md.group(2)
+    kind, rest = strip_kw(raw)
+    s = re.sub(r'(?i)^\s*(of|the)\s+', '', rest)
+    if ARABIC.search(s):
+        s = arabic_to_math(s)
+    # نص عربي: تنظيف كلمات الربط
+    s = re.sub(r'(?<![A-Za-z])(الدالة|دالة|معادلة|المعادلة|التعبير|المقدار|بالنسبة|لـ)(?![A-Za-z])', ' ', s).strip()
+    E.FORCEVAR = _fv
+    if kind == 'int':
+        _dv = re.findall(r'(?<![A-Za-z_])d([a-zA-Z])(?![A-Za-z_(])', s)
+        if _dv:
+            E.FORCEVAR = _dv[-1]
+            s = re.sub(r'(?<![A-Za-z_])d[a-zA-Z](?![A-Za-z_(])', '', s)
+    if kind == 'diff':
+        order = 1
+        if re.search(r'مرتين|ثاني|second', raw): order = 2
+        if re.search(r'ثالث|third', raw): order = 3
+        s = re.sub(r'(مرتين|المرتبة الثانية|الثانية|ثانية|second|الثالثة|ثالثة|third)', '', s).strip()
+        return dict(route='diff', args=(s, order))
+    if kind == 'int':
+        m = re.search(r'(?:من|from)\s*(.+?)\s*(?:الى|إلى|to)\s*(.+)$', s)
+        if m:
+            body = s[:m.start()].strip() or ''
+            return dict(route='int', args=(body, m.group(1).strip(), m.group(2).strip()))
+        m = re.match(r'^(-?[\w.]+)\s+(?:to|الى|إلى)\s+(-?[\w.]+)\s+(.+)$', s)
+        if m and re.match(r'^-?[\d.]+$|^-?(?:pi|oo)$', m.group(1)) and re.match(r'^-?[\d.]+$|^-?(?:pi|oo)$', m.group(2)):
+            return dict(route='int', args=(m.group(3), m.group(1), m.group(2)))
+        m = re.match(r'^_?\(?\s*(-?[\w.]+)\s*\)?\s*\^\s*\(?\s*(-?[\w.]+)\s*\)?\s+(.+)$', s)
+        if m and re.match(r'^[\d\-\w.]+$', m.group(1)):
+            return dict(route='int', args=(m.group(3), m.group(1), m.group(2)))
+        return dict(route='int', args=(s, '', ''))
+    if kind == 'limit':
+        _mm = re.search(r'^\s*\(?\s*([a-z])\s*,\s*([a-z])\s*\)?\s*(?:->|→|=>)\s*\(?\s*([^,()]+(?:\([^()]*\))?[^,()]*?)\s*,\s*([^()]+?(?:\([^()]*\))?[^()]*?)\s*\)?\s+(.+)$', s)
+        if _mm:
+            return dict(route='limit2', args=(_mm.group(5).strip(), _mm.group(1) + _mm.group(2), _mm.group(3), _mm.group(4)))
+    if kind == 'limit':
+        m = re.search(r'([a-z])\s*(?:->|→|=>|تقرب من|تقترب من|تؤول إلى|تؤول الى|عند|=)\s*([^\s]+)\s*(من اليمين|من اليسار)?', s)
+        if m:
+            body = (s[:m.start()] + ' ' + s[m.end():]).strip(' ,:')
+            body = re.sub(r'(عندما|عند|لما|حينما)', '', body).strip()
+            dr = ''
+            _p2 = m.group(2)
+            if m.group(3) is None and len(_p2) > 1 and _p2[-1] in '+-' and re.search(r'[0-9a-z)]$', _p2[:-1]):
+                dr = _p2[-1]; return dict(route='limit', args=(body, _p2[:-1], dr))
+            if m.group(3):
+                dr = '+' if m.group(3) == 'من اليمين' else '-'
+            return dict(route='limit', args=(body, m.group(2), dr))
+        raise InputError("اكتب النهاية زي: lim x->2 (x^2-4)/(x-2)  أو  نهاية (x^2-4)/(x-2) عندما x تقرب من 2")
+    if kind == 'taylor':
+        _m = re.match(r'^(.*\S)\s+(-?\d+(?:\.\d+)?)\s+(\d+)$', s)
+        if _m: return dict(route='taylor', args=(_m.group(1), _m.group(2), str(min(int(_m.group(3)), 30))))
+    if kind in ('apart', 'together', 'conv', 'simplify', 'factor', 'expand', 'plot', 'taylor', 'crit', 'laplace', 'ilaplace', 'fourier', 'ztrans', 'iztrans', 'ftrans', 'iftrans'):
+        return dict(route=kind, args=(s,))
+    if kind == 'solve':
+        return dict(route='solve', args=(s,))
+    if kind in ('det', 'inv'):
+        return dict(route='matrix', args=(kind, s, ''))
+    # بدون كلمة مفتاحية
+    s = rest
+    if ARABIC.search(s):
+        s = arabic_to_math(s)
+    st = s.strip()
+    _ML = r'\[(?:\s*\[[^\[\]]*\]\s*,?)+\s*\]'
+    if (st.startswith('[[') or re.search(_ML, st)) and not re.fullmatch(_ML, st):
+        if re.search(_ML, st):
+            return dict(route='matrix', args=('eval', re.sub(_ML, lambda m_: 'MAT' + m_.group(0), st), ''))
+        raise InputError("⚠ مصفوفة ناقصة")
+    if st.startswith('[['):
+        M = A.parse_matrix(st)
+        return dict(route='matrix', args=('det' if M.is_square else 'rref', st, ''), suggest=[dict(l=n_, k='matrix', a=n_, b=st) for n_ in ('det', 'inv', 'rank', 'rref', 'eig', 'transpose', 'lu', 'qr')])
+    if '=' in st and re.search(ODS._DRE + r'|(?<![A-Za-z])d\d?[xyzt]\s*\)?\s*/', st):
+        st = ODS.diffnorm(st)
+        return dict(route='ode_ivp' if TRN.is_ivp(st) else 'ode', args=(st,) if TRN.is_ivp(st) else (st, ''))
+    if re.search(r"[a-z]'\s*=.*;", st):
+        return dict(route='odesys', args=(st,))
+    if TRN.is_ivp(st) or re.search(r"y'|y''|y'''|y\s*\(x\)'", st) and '=' in st and not re.search(r"[a-z]'\s*=.*;", st):
+        return dict(route='ode_ivp', args=(st,))
+    if re.search(r"y'|y''|y\s*\(x\)'", st) and '=' in st:
+        return dict(route='ode', args=(st, ''))
+    if re.search(r'(?i)^(c|p|ncr|npr)\(\d+\s*,\s*\d+\)$|^\d+!$', st.replace(' ', '')):
+        return dict(route='comb', args=(st,))
+    if re.match(r'^\s*[0-9A-Fa-f]+\s*\(\s*\d+\s*\)\s*(to|->|الى|إلى)\s*\d+\s*$', st):
+        return dict(route='base', args=(st,))
+    if U.looks_like_units(st) and not re.search(r'[xyz]\b', st):
+        return dict(route='units', args=(st,))
+    if ';' in st and not re.search(r'[A-Za-z=<>≤≥]', st): raise InputError('⚠ ; من غير معادلات')
+    if re.search(r'<=|>=|<|>|≤|≥', st) or '=' in st or ';' in st:
+        return dict(route='solve', args=(st,))
+    _ms = re.match(r'(?i)^\s*(?:stats|إحصاء|احصاء)\s+([\d\s.,;\-]+)$', st)
+    if _ms: return dict(route='stats', args=(_ms.group(1).strip(),))
+    if ',' in st and re.fullmatch(r'[\d\s.,\-]+', st):
+        return dict(route='stats', args=(st,))
+    # تعبير عادي
+    obj = P(st)
+    if not obj.free_symbols or obj.free_symbols <= {sp.Symbol('i')}:
+        return dict(route='calc', args=(st,))
+    return dict(route='overview', args=(st,), suggest=suggestions(st))
+
+def calc(text):
+    v = P(text)
+    if sp.Symbol('i') in v.free_symbols and v.free_symbols <= {sp.Symbol('i')}:
+        v = v.subs(sp.Symbol('i'), sp.I)
+    if v.has(sp.I) and not v.free_symbols - {sp.I}:
+        ex = sp.expand(v)
+        if ex.has(sp.Pow) or ex.has(sp.exp):
+            try:
+                ex = ex.replace(lambda e_: e_.is_Pow and not e_.exp.is_Rational, lambda e_: sp.exp(e_.exp * sp.log(e_.base)))
+                ex = sp.simplify(sp.expand_complex(ex))
+            except Exception: pass
+    else: ex = sp.simplify(v)
+    st = [f"نحسب القيمة: {S(v)}"]
+    dec = complex(sp.N(ex, 15))
+    if S(ex) != S(v):
+        st.append(f"القيمة الدقيقة: {S(ex)}")
+    res = S(ex)
+    r = dict(ok=True, title="حساب", steps=st, result=res, check="")
+    _n = sp.N(ex, 15)
+    if _n.is_real and not ex.is_Integer:
+        r['decimal'] = _decfmt(_n)
+    return r
+
+def _powfn(t):
+    pat = re.compile(r'\\(ln|sin|cos|tan|cot|sec|csc|sinh|cosh|tanh)\{\\left\(')
+    pos = 0
+    while True:
+        m = pat.search(t, pos)
+        if not m: return t
+        i = m.end(); depth = 1
+        while i < len(t) and depth:
+            if t.startswith('\\left(', i): depth += 1; i += 6
+            elif t.startswith('\\right)', i):
+                depth -= 1; i += 7
+            else: i += 1
+        if depth: return t
+        inner_end = i - 7
+        if t[i:i+1] == '}' and t[i+1:i+3] == '^{':
+            k = t.find('}', i + 3)
+            if k > 0 and t[i+3:k].isdigit():
+                inner = t[m.end():inner_end].strip()
+                rep = '\\%s^{%s}\\left(%s\\right)' % (m.group(1), t[i+3:k], inner)
+                t = t[:m.start()] + rep + t[k+1:]
+                pos = m.start() + len(rep); continue
+        pos = m.end()
+
+def fixtex(t):
+    t = t.replace('\\log', '\\ln')
+    t = _powfn(t)
+    for a_, b_ in (('acos', 'arccos'), ('asin', 'arcsin'), ('atan', 'arctan'), ('acot', 'arccot'), ('asinh', 'arcsinh'), ('acosh', 'arccosh')):
+        t = t.replace('\\operatorname{%s}' % a_, '\\%s' % b_).replace('\\%s{' % a_, '\\%s{' % b_)
+    return t
+
+def overview(text, quick=False, only=None):
+    f = P(text)
+    secs = []
+    import time as _tm
+    _t0 = _tm.time()
+    if only is None or only == 0 or quick:
+        _sv, _ = E._run_capped(lambda: sp.simplify(f), 0.7 if quick else 2)
+    else:
+        _sv = None
+    SF = f if _sv is None else _sv
+    _cnt = [0]
+    if quick:
+        r = dict(ok=True, title="نظرة شاملة على: " + S(f), steps=[], result=S(SF), check="", sections=[], suggest=suggestions(text), kind='overview', pending_ov=True, ov_arg=text, ov_n=(7 if f.has(x) else 5))
+        try: r['latex'] = fixtex(sp.latex(SF))
+        except Exception: pass
+        return r
+    def add(title, fn):
+        _i = _cnt[0]; _cnt[0] += 1
+        if only is not None and _i != only: return
+        if _tm.time() - _t0 > 7:
+            secs.append(dict(title=title, value="⏱ وقت طويل")); return
+        try:
+            val, _ex = E._run_capped(fn, 1.5)
+            if _ex == 'timeout':
+                secs.append(dict(title=title, value="⏱ وقت طويل")); return
+            if isinstance(_ex, BaseException): return
+            sec = dict(title=title, value=val)
+            try:
+                core = re.sub(r'\s*\+\s*C$', '', str(val))
+                if re.fullmatch(r"[A-Za-z0-9_\s+\-*/^().·√∞π,]+", core):
+                    sec['latex'] = fixtex(sp.latex(PR(core))) + (' + C' if str(val).endswith('+ C') else '')
+            except Exception:
+                pass
+            secs.append(sec)
+        except Exception:
+            pass
+    add("الصورة المبسطة", lambda: S(SF))
+    add("المشتقة", lambda: S(sp.simplify(sp.diff(f, x))) if f.has(x) else S(sp.simplify(sp.diff(f, sorted(f.free_symbols, key=str)[0]))))
+    def integ():
+        F = sp.integrate(f, x if f.has(x) else sorted(f.free_symbols, key=str)[0])
+        if F.has(sp.Integral): raise ValueError
+        return S(sp.simplify(F)) + " + C"
+    add("التكامل غير المحدد", integ)
+    add("الجذور (f = 0)", lambda: " ، ".join(S(q) for q in sp.solve(f, x))[:200] or None)
+    def lim_inf():
+        v = sp.limit(f, x, sp.oo)
+        if v.has(sp.I) or v.has(sp.AccumBounds) or v.has(sp.nan):
+            return "مش موجودة (الدالة مش معرّفة عند ∞)"
+        return S(v)
+    add("النهاية عند ∞", lim_inf)
+    try:
+        from sympy.calculus.util import continuous_domain, function_range
+        fx = f if f.has(x) else None
+        if fx is not None:
+            def dom():
+                D = sp.S.Reals
+                for e in fx.atoms(sp.asin, sp.acos):
+                    D = D.intersect(sp.solveset(sp.Abs(e.args[0]) <= 1, x, sp.S.Reals))
+                for e in fx.atoms(sp.log):
+                    D = D.intersect(sp.solveset(e.args[0] > 0, x, sp.S.Reals))
+                for e in fx.atoms(sp.Pow):
+                    if e.exp.is_Rational and e.exp.q % 2 == 0 and e.exp > 0:
+                        D = D.intersect(sp.solveset(e.base >= 0, x, sp.S.Reals))
+                return S(D.intersect(continuous_domain(fx, x, sp.S.Reals)))
+            add("المجال (Domain)", dom)
+            add("المدى (Range)", lambda: S(function_range(fx, x, continuous_domain(fx, x, sp.S.Reals))))
+    except Exception:
+        pass
+    r = dict(ok=True, title="نظرة شاملة على: " + S(f), steps=[], result=S(SF), check="", sections=secs, suggest=suggestions(text), kind='overview', ov_n=_cnt[0])
+    try:
+        r['latex'] = fixtex(sp.latex(SF))
+    except Exception:
+        pass
+    return r
+
+def preview(text):
+    try:
+        raw = text.strip()
+        if not raw:
+            return dict(ok=True, latex='')
+        try:
+            sm = smart(raw)
+            if sm.get('route') in ('diff', 'int', 'limit', 'simplify', 'apart', 'together', 'factor', 'expand', 'taylor', 'crit', 'laplace'):
+                ex = P(sm['args'][0])
+                lt = fixtex(sp.latex(ex))
+                if sm['route'] == 'limit' and len(sm['args']) > 1:
+                    lt = r'\lim_{x \to ' + sp.latex(P(sm['args'][1])) + '} ' + lt
+                return dict(ok=True, latex=lt)
+        except Exception:
+            pass
+        kind, rest = strip_kw(raw)
+        if kind == 'int':
+            rest = re.split(r'\s+(?:من|from)\s', rest)[0]
+            rest = re.sub(r'\s*d[a-z]\s*$', '', rest.strip())
+        elif kind == 'diff':
+            rest = re.split(r'\s+(?:بالنسبة|wrt)\s', rest)[0]
+        s = arabic_to_math(rest) if ARABIC.search(rest) else rest
+        if '=' in s and not re.search(r'<=|>=', s):
+            parts = [q for q in re.split(r';', s)]
+            ls = []
+            for p_ in parts:
+                if '=' in p_:
+                    l_, r_ = p_.split('=', 1)
+                    ls.append(sp.latex(P(l_)) + '=' + sp.latex(P(r_)))
+                else:
+                    ls.append(sp.latex(P(p_)))
+            return dict(ok=True, latex=r' \;;\; '.join(ls))
+        if s.strip().startswith('[['):
+            return dict(ok=True, latex=sp.latex(A.parse_matrix(s)))
+        if U.looks_like_units(s):
+            return dict(ok=True, latex=r'\text{' + s.replace('_', ' ') + '}')
+        if re.search(r'<=|>=|<|>', s):
+            return dict(ok=True, latex=s.replace('<=', r'\le ').replace('>=', r'\ge '))
+        obj = P(s)
+        return dict(ok=True, latex=fixtex(sp.latex(obj)))
+    except InputError as e:
+        return dict(ok=False, err=str(e))
+    except Exception as e:
+        return dict(ok=False, err=E.explain_error(text, e))
+
+# ------------------------------------------------------------ تنفيذ
+def auto_curves(route, args, r):
+    """رسم تلقائي في صفحة التفاصيل: الدالة (والتكامل/المشتقة/منطقة التظليل) لما تكون دالة في x بس."""
+    if not r.get('ok') or r.get('curves') or route not in ('int', 'diff', 'limit'):
+        return
+    f = P(args[0])
+    if f.free_symbols - {x} or not f.free_symbols:
+        return
+    lo, hi, shade, expr = -6.0, 6.0, None, None
+    if route == 'int':
+        b, c = (args[1] if len(args) > 1 else ''), (args[2] if len(args) > 2 else '')
+        if b and c:
+            try:
+                A_, B_ = float(sp.N(P(str(b)))), float(sp.N(P(str(c))))
+                if math.isfinite(A_) and math.isfinite(B_) and B_ > A_:
+                    w = (B_ - A_) or 1.0
+                    lo, hi, shade = A_ - 0.4 * w, B_ + 0.4 * w, (A_, B_)
+            except Exception:
+                pass
+            expr = str(args[0])
+        else:
+            res = re.sub(r'\s*\+\s*C$', '', str(r.get('result', ''))).replace('·', '*')
+            expr = str(args[0]) + (('; ' + res) if res and len(res) < 200 else '')
+    elif route == 'diff':
+        expr = str(args[0]) + '; ' + str(r.get('result', '')).replace('·', '*') if len(str(r.get('result', ''))) < 200 else str(args[0])
+    else:
+        try:
+            p0 = float(sp.N(P(str(args[2] if len(args) > 2 else args[1]))))
+            if math.isfinite(p0): lo, hi = p0 - 3, p0 + 3
+        except Exception:
+            pass
+        expr = str(args[0])
+    pl = E.plot(expr, lo, hi)
+    cur = pl.get('curves') or []
+    if not cur: return
+    if len(cur) > 1 and route == 'int': cur[1]['dash'] = True
+    r['curves'] = cur
+    if shade: r['shade'] = dict(lo=shade[0], hi=shade[1], curve=0)
+
+
+def _la_route(op, a, b=''):
+    import la
+    def lit(x):
+        x = (x or '').strip()
+        if 'MAT[' in x or 'MATRIX|' in x: return x
+        return 'MAT' + A.MS(A.parse_matrix(x))
+    if op in ('det', 'inv', 'rref', 'rank', 'eig', 'transpose', 'trace', 'lu', 'qr') and not b and 'MAT' not in a:
+        return la.run(op, lit(a))
+    t = lit(a) + ((',' + lit(b)) if b else '')
+    return la.run(op, t)
+
+
+def exec_route(route, args, kind_hint=None):
+    if route == 'diff':
+        return E.derivative(args[0], int(args[1])), 'diff', args[0]
+    if route == 'int':
+        a, b, c = args
+        r = E.integral(a, b or None, c or None)
+        if not r.get('ok') and b:
+            try:
+                f = P(a); v = sp.Integral(f, (x, P(b), P(c))).evalf(15)
+                r = dict(ok=True, title="تكامل محدد (عددي)", steps=r.get('steps', []) + ["الحل الرمزي مش متاح، فبنحسب التكامل عددياً (mpmath)"], result="≈ " + str(v), check="حل تقريبي")
+            except Exception:
+                pass
+        return r, 'int', a
+    if route == 'series':
+        return E.series_sum(*args), 'series', args[0]
+    if route == 'routine':
+        return _routine_exec(*args), 'routine', args[1]
+    if route == 'partial':
+        return E.partial_ops(args[1], args[0], args[2].split(',') if args[2] else None), 'diff', args[0]
+    if route == 'limit2':
+        return E.limit_multi(args[0], (args[1][0], args[1][1]), (args[2], args[3])), 'limit', args[0]
+    if route == 'limit':
+        a, b, c = args
+        return E.limit(a, b, c), 'limit', a
+    if route == 'simplify': return E.simplify(args[0]), 'simplify', args[0]
+    if route == 'apart':
+        import pf; return pf.apart_steps(args[0]), 'apart', args[0]
+    if route == 'together':
+        import pf; return pf.together_steps(args[0]), 'together', args[0]
+    if route == 'factor': return A.factor_expand('factor', args[0]), 'factor', args[0]
+    if route == 'expand': return A.factor_expand('expand', args[0]), 'expand', args[0]
+    if route == 'solve': return A.solve_any(args[0]), 'solve', args[0]
+    if route == 'taylor':
+        n = args[2] if len(args) > 2 else 5
+        return E.taylor(args[0], args[1] if len(args) > 1 else '0', n), 'taylor', args[0]
+    if route == 'crit': return E.critical(args[0]), 'crit', args[0]
+    if route == 'laplace': return TRN.laplace(args[0]), 'laplace', args[0]
+    if route == 'ilaplace': return TRN.ilaplace(args[0]), 'ilaplace', args[0]
+    if route == 'ztrans': return TRN.ztransform(args[0]), 'ztrans', args[0]
+    if route == 'iztrans': return TRN.ztransform(args[0], True), 'iztrans', args[0]
+    if route == 'ftrans': return TRN.ftransform(args[0]), 'ftrans', args[0]
+    if route == 'iftrans': return TRN.ftransform(args[0], True), 'iftrans', args[0]
+    if route == 'fourier': return A.fourier(args[0]), 'fourier', args[0]
+    if route == 'matrix': return _la_route(*args), 'matrix', args[1]
+    if route == 'ode_ivp': return ODS.solve_ode(args[0]), 'ode', args[0]
+    if route == 'odesolve': return ODS.solve_ode(args[0]), 'ode', args[0]
+    if route == 'conv': return TRN.convolution(args[0]), 'laplace', args[0]
+    if route == 'ode': return ODS.solve_ode(args[0] + (', ' + args[1] if len(args) > 1 and args[1] else '')), 'ode', args[0]
+    if route == 'odesys': return ODS.solve_system(args[0]), 'odesys', args[0]
+    if route == 'comb': return A.comb(args[0]), 'comb', args[0]
+    if route == 'base': return A.base_conv(args[0]), 'base', args[0]
+    if route == 'units':
+        try:
+            return U.evaluate(args[0]), 'units', args[0]
+        except U.UnitError as e:
+            raise InputError(str(e))
+    if route == 'stats': return A.stats(args[0]), 'stats', args[0]
+    if route == 'calc': return calc(args[0]), 'calc', args[0]
+    if route == 'overview': return overview(args[0], True), 'overview', args[0]
+    if route == 'ovsec': return overview(args[0], False, int(args[1]) if len(args) > 1 and str(args[1]).isdigit() else None), 'overview', args[0]
+    if route == 'plot':
+        return plot_ext(args[0], args[1] if len(args) > 1 and args[1] else -10, args[2] if len(args) > 2 and args[2] else 10, json.loads(args[3]) if len(args) > 3 and args[3] else {}), 'plot', args[0]
+    raise InputError("عملية غير معروفة")
+
+def _label(msg):
+    m = str(msg or '')
+    if re.search(r'خانة|□', m): return '□ خانة فاضية'
+    if 'الأقواس' in m and 'فاضية' not in m: return '⚠ الأقواس'
+    if re.search(r'محتاجة قيمة', m): return '⚠ ( ) فاضية'
+    if 'ناقصة' in m: return '⚠ ناقص'
+    if 'علامتين' in m: return '⚠ علامتين'
+    mm = re.search(r'تقصد\s+([A-Za-z0-9_]+)', m)
+    if mm: return '؟ ' + mm.group(1) + '(…)'
+    if re.search(r'وقت طويل|اتوقفت|أخد وقت|أخدت وقت', m): return '⏱ وقت طويل'
+    if re.search(r'مقدرتش ألاقي دالة أولية', m): return '؟ مقدرتش أحله'
+    if re.search(r'مقدرتش أحسب التكامل|مفيش صيغة مغلقة', m): return '∄ مفيش دالة أولية'
+    if 'وحدات' in m or 'وحدة' in m: return '⚠ وحدات'
+    if 'متباعد' in m: return 'متباعد'
+    if 'غير معرّف' in m: return 'غير معرّف'
+    if m.strip().startswith('⚠') and len(m.strip()) < 40 and 'تعذّر' not in m: return m.strip().split('  ')[0]
+    if 'الأس كبير' in m: return '⚠ الأس كبير'
+    if 'det = 0' in m or 'det=0' in m: return '⚠ det = 0 (مفيش معكوس)'
+    if 'التقطير' in m or 'not diagonalizable' in m: return '⚠ مش قابلة للتقطير'
+    if 'مفيش حل' in m: return '∄ مفيش حل'
+    return '⚠ تعذّر الحساب'
+
+def _terse(out):
+    """ممنوع أي جمل شرح: أخطاء وملاحظات اتحولت لعناوين قصيرة"""
+    if not out.get('ok'):
+        out['err_raw'] = str(out.get('result') or '') + ' ' + str(out.get('check') or '')
+        out['result'] = _label(out['err_raw']); out['check'] = ''; out['title'] = ''
+        return out
+    chk = str(out.get('check') or '')
+    if '⚠' in chk: out['check'] = '⚠ مش متأكد'
+    elif 'مركب' in chk: pass
+    elif '✓' in chk or 'تحقق' in chk: out['check'] = '✓'
+    else: out['check'] = ''
+    r = out.get('result')
+    if isinstance(r, str):
+        if r.startswith('التكامل متباعد'): out['result'] = 'التكامل متباعد'
+        elif r.startswith('غير معرّف'): out['result'] = 'غير معرّف'
+    return out
+
+def run(kind, a="", b="", c="", d=""):
+    if kind != 'smart' and kind not in ('live', 'overview', 'ovsec'): E.FORCEVAR = None
+    key = (kind, a, b, c, d, SESSION['angle'], str(SESSION['ans']), tuple(sorted((k, str(v[1])) for k, v in E.DEFS.items())), tuple(sorted((k, str(v)) for k, v in ROUTINES.items())))
+    with _LOCK:
+        if key in _CACHE:
+            v_ = _CACHE.pop(key); _CACHE[key] = v_
+            return v_
+    try:
+        out = _run(kind, a, b, c, d)
+    except InputError as e:
+        out = dict(ok=False, title="خطأ في المدخل", steps=[], result=str(e), check="", error=True)
+    except U.UnitError as e:
+        out = dict(ok=False, title="خطأ في الوحدات", steps=[], result=str(e), check="", error=True)
+    except Exception as e:
+        out = dict(ok=False, title="مقدرتش أحل المسألة دي", steps=[], result="جرّب تبسّط المسألة أو راجع الكتابة. (" + type(e).__name__ + ": " + str(e)[:70] + ")", check="", error=True)
+    _m = re.fullmatch(r'\(-(\d+(?:\.\d+)?)\)(?:\^|\*\*)\(1/(\d+)\)', a.replace(' ', '')) if kind == 'smart' else None
+    if _m and int(_m.group(2)) % 2 == 1 and out.get('ok'):
+        _b, _k = sp.Rational(_m.group(1)), int(_m.group(2))
+        _real = -sp.real_root(_b, _k); _pr = sp.N((-_b) ** sp.Rational(1, _k), 10)
+        out['check'] = "حقيقي = %s ، مركب = %s" % (S(_real), str(_pr).replace('*I', 'i'))
+    if out.get('ok') and isinstance(out.get('result'), str) and re.search(r'(?<![A-Za-z])(zoo|nan)(?![A-Za-z])', out['result']):
+        if out['result'].startswith('التكامل متباعد'): out['result'] = 'التكامل متباعد (مفيش قيمة محدودة)'
+        else: out['result'] = 'غير معرّف (قسمة على صفر أو خارج مجال الدالة)'
+        out.pop('latex', None); out.pop('decimal', None)
+    elif out.get('ok') and isinstance(out.get('latex'), str) and re.search(r'\\tilde\{\\infty\}|\\text\{NaN\}|NaN', out['latex']):
+        out['latex'] = ''; out['result'] = 'غير معرّف (قسمة على صفر أو خارج مجال الدالة)'
+    out = _terse(out)
+    s = json.dumps(out, ensure_ascii=False, default=str)
+    if out.get('ok') and kind not in ('practice',):
+        with _LOCK:
+            while len(_CACHE) > 200: _CACHE.pop(next(iter(_CACHE)))
+            _CACHE[key] = s
+    return s
+
+def _run(kind, a, b, c, d):
+    if kind == 'settings':
+        o = json.loads(a or '{}')
+        SESSION['angle'] = o.get('angle', 'rad')
+        return dict(ok=True, title='', steps=[], result='')
+    if kind == 'defs':
+        DEFS.clear()
+        for line in json.loads(a or '[]'):
+            try: E.define(line)
+            except Exception: pass
+        return dict(ok=True, title='', steps=[], result='')
+    if kind == 'preview':
+        return preview(a)
+    if kind == 'smart':
+        res = smart(a)
+        if 'route' not in res:
+            return finalize(res, res.get('kind', 'smart'), a)
+        r, k, aa = exec_route(res['route'], res['args'])
+        r = finalize(r, k, aa, res['args'][1] if len(res['args']) > 1 else '')
+        if 'suggest' in res: r['suggest'] = res['suggest']
+        r['kind'] = k
+        r['input'] = a
+        try:
+            if r.get('ok') and r.get('result') and not r.get('curves') and not getattr(_TL, 'live', False):
+                SESSION['ans'] = PR(re.sub(r'\s*\+\s*C$', '', r['result'].split('|')[0].split('،')[0].strip()))
+        except Exception:
+            pass
+        try: auto_curves(res['route'], res['args'], r)
+        except Exception: pass
+        return r
+    # أنواع مباشرة من النماذج
+    if kind == 'diff':
+        r, k, aa = exec_route('diff', (a, int(b or 1)))
+    elif kind == 'limit': r, k, aa = exec_route('limit', (a, b, c))
+    elif kind == 'int': r, k, aa = exec_route('int', (a, b, c))
+    elif kind == 'multi':
+        spec = json.loads(b)
+        if isinstance(spec, dict):
+            coord = spec.get('coord', 'cart')
+            if coord != 'cart':
+                r, k, aa = A.multi_coords(a, spec['spec'], coord), 'multi', a
+            else:
+                r, k, aa = E.multi_integral(a, spec['spec']), 'multi', a
+        else:
+            r, k, aa = E.multi_integral(a, spec), 'multi', a
+    elif kind == 'swap': r, k, aa = A.swap_order(a, json.loads(b)), 'multi', a
+    elif kind == 'plot': r, k, aa = exec_route('plot', (a, b, c, d))
+    elif kind == 'plot3d': r, k, aa = plot3d(a, b), 'plot3d', a
+    elif kind == 'region': r, k, aa = region(b), 'region', a
+    elif kind == 'ovsec': r, k, aa = exec_route('ovsec', (a, b))
+    elif kind in ('apart', 'together', 'simplify', 'factor', 'expand', 'solve', 'crit', 'laplace', 'ilaplace', 'ztrans', 'iztrans', 'ftrans', 'iftrans', 'ode', 'odesys', 'comb', 'base', 'units', 'stats'):
+        r, k, aa = exec_route('ode_ivp' if (kind == 'ode' and TRN.is_ivp(a)) else kind, (a, b) if (kind == 'ode' and not TRN.is_ivp(a)) else (a,))
+    elif kind == 'taylor': r, k, aa = exec_route('taylor', (a, b or '0', c or 5))
+    elif kind == 'matrix': r, k, aa = exec_route('matrix', (b, a, c))
+    elif kind == 'grad': r, k, aa = E.gradient(a, b or 'x,y'), 'grad', a
+    elif kind == 'tangent': r, k, aa = E.tangent(a, b), 'tangent', a
+    elif kind == 'implicit': r, k, aa = E.implicit(a), 'implicit', a
+    elif kind == 'series': r, k, aa = E.series_sum(a, b or '1', c or 'oo', d or 'n', False), 'series', a
+    elif kind == 'product': r, k, aa = E.series_sum(a, b or '1', c or 'oo', d or 'n', True), 'series', a
+    elif kind == 'area': r, k, aa = E.area(a, b, c, d), 'area', a
+    elif kind == 'fourier': r, k, aa = A.fourier(a, b or 'pi', c or 3), 'fourier', a
+    elif kind == 'vec': r, k, aa = A.vec(b, a, c or 'x,y,z'), 'vec', a
+    elif kind == 'vecb': r, k, aa = A.vector_basic(b, a, c), 'vecb', a
+    elif kind == 'complex': r, k, aa = A.complex_op(a), 'complex', a
+    elif kind == 'line': r, k, aa = A.line_int(b, a, c, d.split('|')[0], d.split('|')[1], d.split('|')[2]), 'line', a
+    elif kind == 'forces': r, k, aa = A.forces(a), 'forces', a
+    elif kind == 'beam': r, k, aa = A.beam(a), 'beam', a
+    elif kind == 'suvat': r, k, aa = A.suvat(a), 'suvat', a
+    elif kind == 'proj': r, k, aa = A.projectile(a), 'proj', a
+    elif kind == 'equiv': r, k, aa = A.equiv(a, b), 'equiv', a
+    elif kind == 'practice': return finalize(A.practice(a), 'practice', a)
+    elif kind == 'check': return A.check_answer(a, b, c)
+    else:
+        raise InputError("نوع غير معروف")
+    return finalize(r, k, aa, b)
+
+
+def _decfmt(n):
+    try:
+        f = float(n)
+        if f == f and abs(f) != float('inf'): return "%.12g" % f
+    except Exception: pass
+    return str(sp.N(n, 12))
+
+_TL = threading.local()
+
+def _commit_ans(res):
+    try: SESSION['ans'] = PR(re.sub(r'\s*\+\s*C$', '', str(res).split('|')[0].split('،')[0].strip()))
+    except Exception: pass
+
+def run_limited(kind, a="", b="", c="", d="", secs=22):
+    if kind == 'commit':
+        _commit_ans(a); return json.dumps(dict(ok=True, title='', steps=[], result='', check=''))
+    """يشغّل run في خيط ويوقفه فعلاً (استثناء داخل الخيط) لو عدّى الوقت، عشان ما يفضلش يستهلك المعالج.
+    kind='live' = حساب تلقائي أثناء الكتابة: بيتلغي لو اتضغط = ، وأي فشل بيرجع صامت."""
+    import ctypes
+    live = (kind == 'live')
+    inner = 'smart' if live else kind
+    if live and b in ('laplace', 'ilaplace', 'ftrans', 'iftrans', 'ztrans', 'iztrans'): inner = b; b = ''
+    if not live:
+        for t_ in list(_LIVE):
+            try: ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(t_.ident), ctypes.py_object(E._Deadline))
+            except Exception: pass
+    box = {}
+    def w():
+        _TL.live = live
+        try: box['r'] = run(inner, a, b, c, d)
+        except BaseException as ex: box['e'] = ex
+    lst = _LIVE if live else _ACTIVE
+    th = threading.Thread(target=w, daemon=True); lst.append(th); th.start(); th.join(secs)
+    if th in lst: lst.remove(th)
+    silent = json.dumps(dict(ok=False, live_skip=True, title='', steps=[], result='', check=''), ensure_ascii=False)
+    if th.is_alive():
+        try: ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(th.ident), ctypes.py_object(E._Deadline))
+        except Exception: pass
+        th.join(2)
+        if live: return silent
+        return json.dumps(dict(ok=False, title="المسألة أخدت وقت طويل", steps=[], result="⏱ وقت طويل", check="", error=True), ensure_ascii=False)
+    if 'e' in box and isinstance(box['e'], E._Deadline):
+        if live: return silent
+        return json.dumps(dict(ok=False, title="اتوقفت", steps=[], result="■", check="", error=True), ensure_ascii=False)
+    if 'e' in box:
+        if live: return silent
+        return json.dumps(dict(ok=False, title="مقدرتش أحل المسألة دي", steps=[], result="⚠ تعذّر الحساب", check="", error=True), ensure_ascii=False)
+    return box['r']
+
+
+_LIVE = []
+_ACTIVE = []
+def cancel_all():
+    """زرار الإيقاف: يوقف كل الحسابات الشغالة فعلاً (استثناء داخل الخيوط)."""
+    import ctypes
+    n = 0
+    for th in list(_ACTIVE):
+        if th.is_alive():
+            try: ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(th.ident), ctypes.py_object(E._Deadline)); n += 1
+            except Exception: pass
+    return n
+
+
+def warmup():
+    """تسخين: استيراد وحل مسائل صغيرة وقت الشاشة الأولى عشان أول حساب للمستخدم ما يتأخرش"""
+    keep = SESSION.get('ans'); ang = SESSION.get('angle')
+    try:
+        for k, q in (('smart', 'integral x^2 dx'), ('smart', 'diff x^3'), ('smart', 'x^2-4=0'), ('matrix', 'MAT[[1,2],[3,4]]'), ('smart', "y'+y=0")):
+            try:
+                if k == 'matrix': run_limited('matrix', q, 'inv', '', '', 5)
+                else: run_limited(k, q, '', '', '', 5)
+            except Exception: pass
+    finally:
+        SESSION['ans'] = keep
+        if ang is not None: SESSION['angle'] = ang
+        try: _CACHE.clear()
+        except Exception: pass

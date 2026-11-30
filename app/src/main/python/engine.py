@@ -1,0 +1,1481 @@
+# -*- coding: utf-8 -*-
+"""محرك التفاضل والتكامل: خطوات الحل بالعربي باستخدام SymPy (يعمل أوفلاين)."""
+import json, math, re
+import re
+import sympy as sp
+from sympy.parsing.sympy_parser import (parse_expr, standard_transformations,
+    implicit_multiplication_application, convert_xor, function_exponentiation)
+
+x, y, z, t = sp.symbols('x y z t')
+TR = standard_transformations + (implicit_multiplication_application, convert_xor, function_exponentiation)
+_GREEK = {n: sp.Symbol(n) for n in ('theta', 'phi', 'rho', 'omega', 'alpha', 'beta', 'lam', 'mu', 'sigma', 'tau', 'eps', 'delta', 'gamma')}
+LOCALS = dict({'x': x, 'y': y, 'z': z, 't': t, 'e': sp.E, 'pi': sp.pi, 'ln': sp.log,
+          'arcsin': sp.asin, 'arccos': sp.acos, 'arctan': sp.atan, 'inf': sp.oo,
+          'oo': sp.oo, 'sec': sp.sec, 'csc': sp.csc, 'cot': sp.cot, 'abs': sp.Abs, 'Abs': sp.Abs,
+          'tanh': sp.tanh, 'sinh': sp.sinh, 'cosh': sp.cosh, 'exp': sp.exp, 'sqrt': sp.sqrt,
+          'sin': sp.sin, 'cos': sp.cos, 'tan': sp.tan, 'log': sp.log, 'Gam': sp.gamma}, **_GREEK)
+for _c in ('C1', 'C2', 'C3'):
+    LOCALS.setdefault(_c, sp.Symbol(_c))
+for _c in 'abcdfghkmnpqrsuvw':
+    LOCALS.setdefault(_c, sp.Symbol(_c))
+DEFS = {}      # name -> (args tuple, expr)
+SESSION = {'ans': None, 'angle': 'rad'}
+FUNCS = ['arcsin', 'arccos', 'arctan', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh', 'sin', 'cos', 'tan',
+         'sec', 'csc', 'cot', 'ln', 'log', 'exp', 'sqrt', 'abs']
+_FRE = '|'.join(FUNCS)
+_DIG = str.maketrans('٠١٢٣٤٥٦٧٨٩٫،', '0123456789.,')
+_SUP = {'²': '^2', '³': '^3', '⁴': '^4', '⁵': '^5', '¹': '^1', '⁻¹': '^(-1)', 'ⁿ': '^n'}
+
+class InputError(Exception):
+    pass
+
+def _log10_rewrite(s):
+    """log(x) = لوغاريتم أساس 10 (زي كاسيو)؛ log(x,b) أساس b؛ ln طبيعي."""
+    out = []; i = 0
+    while True:
+        m = re.compile(r'(?<![A-Za-z_0-9])log(?=\s*\()').search(s, i)
+        if not m:
+            out.append(s[i:]); break
+        out.append(s[i:m.start()])
+        j = s.index('(', m.end() - 1)
+        d = 0; k = j; comma = False
+        while k < len(s):
+            c = s[k]
+            if c in '([{': d += 1
+            elif c in ')]}':
+                d -= 1
+                if d == 0: break
+            elif c == ',' and d == 1: comma = True
+            k += 1
+        out.append('log' if comma else 'lgten')
+        i = m.end()
+    return ''.join(out)
+
+def norm(s):
+    import re
+    s = s.translate(_DIG)
+    s = re.sub(r'(?<![A-Za-z])log_(\d+)\s*\(([^()]*)\)', r'log(\2,\1)', s)
+    s = _log10_rewrite(s)
+    s = re.sub(r'(?<![A-Za-z])log10(?=\s*\()', 'lgten', s); s = re.sub(r'(?<![A-Za-z])log2(?=\s*\()', 'lgtwo', s)
+    for k, v in _SUP.items():
+        s = s.replace(k, v)
+    for a_, b_ in (('×', '*'), ('÷', '/'), ('−', '-'), ('–', '-'), ('√', 'sqrt'), ('π', 'pi'), ('∞', 'oo'),
+                   ('·', '*'), ('≤', '<='), ('≥', '>='), ('θ', 'theta'), ('φ', 'phi'), ('ρ', 'rho'), ('ω', 'omega'),
+                   ('"', ''), ('\u200f', ''), ('\u200e', ''), ('[', '(') if False else ('\u00a0', ' ')):
+        s = s.replace(a_, b_)
+    s = s.strip()
+    s = re.sub(r'\s*!\s*!', '!!', s)
+    s = re.sub(r'(?<=[\w)])\s+!(?!=)', '!', s)
+    s = re.sub(r'(?i)(?<![A-Za-z])(' + _FRE + r')(?![A-Za-z])', lambda m: m.group(1).lower(), s)
+    s = re.sub(r'\|([^|]+)\|', r'abs(\1)', s)
+    # sinx, sin x, sin2x -> sin(x)
+    def fix(m):
+        return m.group(1) + '(' + m.group(2) + ')'
+    s = re.sub(r'(?<![A-Za-z])(' + _FRE + r')\s*(?!\s*[(\^])((?:[0-9.]+)?[A-Za-z]{0,1}(?:[0-9.]*)(?:\^[-+]?[A-Za-z0-9.]+)?)(?![A-Za-z(])', lambda m: fix(m) if m.group(2) else m.group(0), s)
+    s = re.sub(r'^(\d+(?:\.\d+)?)\s*([+-])\s*(\d+(?:\.\d+)?)\s*%$', r'\1*(1\g<2>\3/100)', s)
+    s = re.sub(r'(\d+(?:\.\d+)?)\s*%(?!\s*[0-9A-Za-z(])', r'(\1/100)', s)
+    if s.count('(') > s.count(')'):
+        s += ')' * (s.count('(') - s.count(')'))
+    s = re.sub(r'(?<![A-Za-z])([0-9.]+|[A-Za-z]|\([^()]*\))\s+mod\s+([0-9.]+|[A-Za-z]|\([^()]*\))', r'Mod(\1,\2)', s)
+    return s
+
+def explain_error(raw, err):
+    import difflib, re
+    raw = raw.strip()
+    if not raw:
+        return "اكتب المسألة الأول."
+    if '#?' in raw or '\\' in raw or '□' in raw:
+        return "في خانة فاضية لسه محتاجة قيمة. كمّل الخانات (□) الأول."
+    _m = re.search(r'([A-Za-z]+)\(\s*\)', raw)
+    if _m:
+        return "الدالة %s محتاجة قيمة جواها، الأقواس فاضية. اكتب المقدار جوا القوسين." % _m.group(1)
+    if raw.count('(') != raw.count(')'):
+        return "الأقواس مش متساوية: عندك %d فتح و %d قفل. راجع الأقواس." % (raw.count('('), raw.count(')'))
+    if re.search(r'[+\-*/^]\s*$', raw):
+        return "المعادلة ناقصة: آخرها فيه علامة (%s) من غير رقم بعدها." % raw[-1]
+    if re.search(r'[*/^+]{2,}', raw.replace('**', '^')):
+        return "فيه علامتين ورا بعض (مثلاً ** أو +*). راجع الكتابة."
+    for w in re.findall(r'[A-Za-z]{3,}', raw):
+        if w.lower() not in FUNCS + ['pi', 'oo', 'inf', 'theta', 'phi', 'rho', 'omega', 'alpha', 'beta', 'sigma', 'tau', 'mu', 'lam', 'eps', 'delta', 'gamma', 'diff', 'int', 'lim', 'abs']:
+            c = difflib.get_close_matches(w.lower(), FUNCS, n=1, cutoff=0.6)
+            if c:
+                return "مش فاهم الكلمة (%s). هل تقصد %s(…)؟" % (w, c[0])
+    return "مقدرتش أفهم المسألة. جرّب كتابة زي: x^2*sin(x) أو sin(2x) أو sqrt(x+1). (تفاصيل: %s)" % str(err)[:60]
+
+def _defs_locals():
+    d = dict(LOCALS)
+    for name, (args, expr) in DEFS.items():
+        def mk(args=args, expr=expr, order=0):
+            def fn(*vals):
+                return expr.subs(dict(zip(args, vals)))
+            return fn
+        d[name] = mk()
+        for k in (1, 2, 3):
+            def mkd(args=args, expr=expr, k=k):
+                def fn(*vals):
+                    return sp.diff(expr, args[0], k).subs(dict(zip(args, vals)))
+                return fn
+            d['D%d_%s' % (k, name)] = mkd()
+    if SESSION['angle'] == 'deg' and not getattr(_TL, 'rad', False):
+        k = sp.pi / 180
+        for nm, f in (('sin', sp.sin), ('cos', sp.cos), ('tan', sp.tan), ('cot', sp.cot), ('sec', sp.sec), ('csc', sp.csc)):
+            d[nm] = (lambda f: (lambda a: f(a * k)))(f)
+        for nm, f in (('asin', sp.asin), ('arcsin', sp.asin), ('acos', sp.acos), ('arccos', sp.acos), ('atan', sp.atan), ('arctan', sp.atan)):
+            d[nm] = (lambda f: (lambda a: (lambda v: (sp.Integer(round(float(sp.N(v)))) if abs(float(sp.N(v)) - round(float(sp.N(v)))) < 1e-9 else sp.N(v)) if v.has(sp.Float) else v)(f(a) / k)))(f)
+    if SESSION['ans'] is not None:
+        d['Ans'] = SESSION['ans']; d['ans'] = SESSION['ans']
+    return d
+
+# ---------------- حماية المدخلات: ممنوع أي كود بايثون ----------------
+_BAD_WORDS = {'eval', 'exec', 'open', 'import', 'lambda', 'getattr', 'setattr', 'delattr', 'globals', 'locals', 'compile', 'input', 'os', 'sys',
+              'subprocess', 'builtins', 'vars', 'dir', 'type', 'class', 'breakpoint', 'help', 'print', 'exit', 'quit', 'with', 'yield', 'def', 'global', 'del'}
+_SAFE_GLOBALS = None
+def _safe_globals():
+    global _SAFE_GLOBALS
+    if _SAFE_GLOBALS is None:
+        g = {'__builtins__': {}}
+        for n in ('Integer', 'Float', 'Rational', 'Symbol', 'Function', 'Mul', 'Add', 'Pow', 'Tuple', 'factorial', 'factorial2', 'Mod', 'binomial',
+                  'Abs', 'sqrt', 'exp', 'log', 'sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh', 'asinh', 'acosh',
+                  'atanh', 'floor', 'ceiling', 'sign', 'gamma', 'erf', 'Heaviside', 'DiracDelta', 'pi', 'E', 'I', 'oo', 'zoo', 'nan', 'Eq', 'Le', 'Ge', 'Lt', 'Gt', 'Ne',
+                  'Number', 'Max', 'Min', 're', 'im', 'conjugate', 'arg', 'gcd', 'lcm', 'Si', 'Ci', 'Ei', 'erfc', 'erfi', 'besselj', 'zeta', 'atan2', 'Matrix', 'Piecewise'):
+            if hasattr(sp, n): g[n] = getattr(sp, n)
+        g['lgten'] = lambda v: sp.log(v, 10)
+        g['lgtwo'] = lambda v: sp.log(v, 2)
+        g['cbrt'] = lambda v: sp.real_root(v, 3)
+        g['ceil'] = sp.ceiling
+        g['max'] = sp.Max; g['min'] = sp.Min; g['conj'] = sp.conjugate; g['sgn'] = sp.sign
+        g['root'] = lambda v, k: sp.real_root(v, k)
+        g['round'] = lambda v: sp.floor(v + sp.Rational(1, 2))
+        _SAFE_GLOBALS = g
+    return _SAFE_GLOBALS
+
+def _check_power_size(s):
+    """يرفض الأسس العملاقة (9^9^9 ...) قبل ما sympy تحسبها"""
+    import math as _m
+    for m in re.finditer(r'(\d+(?:\.\d+)?)(?:\s*(?:\^|\*\*)\s*\(?\s*(\d+(?:\.\d+)?)\)?)+', s):
+        nums = [float(v) for v in re.findall(r'\d+(?:\.\d+)?', m.group(0))]
+        cur = nums[-1]
+        for a in reversed(nums[:-1]):
+            if a <= 1: cur = 1.0 if a == 1 else 0.0; continue
+            if cur * _m.log10(a) > 30000: raise InputError("الأس كبير جداً (الناتج هيبقى أكتر من 30000 رقم). صغّر الأرقام.")
+            cur = a ** cur if cur < 50 else 1e300
+    if re.search(r'\d{2000,}', s): raise InputError("الرقم طويل جداً.")
+    for m in re.finditer(r'(\^|\*\*)\s*\(?\s*(\d{3,})\s*\)?', s):
+        e_ = int(m.group(2)); pre = s[:m.start()].rstrip()
+        if not pre or pre[-1].isdigit() or pre[-1] == '.': continue
+        if pre[-1] == ')':
+            d_ = 0; i_ = len(pre) - 1
+            while i_ >= 0:
+                d_ += (pre[i_] == ')') - (pre[i_] == '('); 
+                if d_ == 0: break
+                i_ -= 1
+            base_ = pre[max(i_, 0):]
+            if not re.search(r'[A-Za-z]', base_): continue
+            lim = 1000
+        else:
+            lim = 10000
+        if e_ > lim: raise InputError("الأس كبير جداً على مقدار فيه متغير (الحد %d). صغّر الأس." % lim)
+    for m in re.finditer(r'(\^|\*\*)\s*(?:\(\s*(\d+(?:\.\d+)?)\s*(?:\^|\*\*)\s*(\d+(?:\.\d+)?)\s*\)|(\d+(?:\.\d+)?)[eE]\+?(\d+))', s):
+        try:
+            v_ = float(m.group(2)) ** min(float(m.group(3)), 400) if m.group(2) else float(m.group(4)) * 10.0 ** min(int(m.group(5)), 300)
+        except Exception:
+            v_ = 1e300
+        pre_ = s[:m.start()].rstrip()
+        if pre_ and (pre_[-1].isalpha() or pre_[-1] == ')') and v_ > 1000:
+            raise InputError("الأس كبير جداً على مقدار فيه متغير (الحد 1000). صغّر الأس.")
+    for m in re.finditer(r'(?<![A-Za-z])(factorial|fact|binomial|C|P)\s*\(\s*(\d+)', s):
+        if int(m.group(2)) > 20000: raise InputError("الرقم كبير جداً للمضروب.")
+    if re.search(r'(\d+)\s*!', s) and any(int(v) > 20000 for v in re.findall(r'(\d+)\s*!', s)): raise InputError("الرقم كبير جداً للمضروب.")
+
+_OPW = ('diff', 'integral', 'lim', 'limit', 'solve', 'laplace', 'ilaplace', 'fourier', 'simplify', 'factor', 'expand', 'apart', 'together', 'taylor', 'plot')
+_FNW = ('sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'sinh', 'cosh', 'tanh', 'arcsin', 'arccos', 'arctan', 'asin', 'acos', 'atan', 'ln', 'log', 'exp', 'sqrt', 'abs', 'det', 'factorial')
+def _check_words(s):
+    """كلمة عملية/دالة من غير حاجة بعدها: ممنوع تتفك لحروف (d*i*f*f)"""
+    for m in re.finditer(r'(?<![A-Za-z_0-9])([A-Za-z]+)(?![A-Za-z_0-9])', s):
+        w = m.group(1); nxt = s[m.end():].lstrip()[:1]
+        if w in _OPW and (nxt == '' or nxt in '+*/,)=<>^'):
+            raise InputError("⚠ %s من غير دالة" % ("d/dx" if w == "diff" else w))
+        if w in _FNW and (nxt == '' or nxt in '+*/,)=<>'):
+            raise InputError("⚠ %s من غير قيمة" % w)
+    _allow = set(_safe_globals()) | set(_OPW) | set(_FNW) | {'Gam', 'prod', 'arcsin', 'arccos', 'arctan', 'asin', 'acos', 'atan', 'Heaviside', 'DiracDelta', 'sinc', 'int', 'integral', 'sum', 'sgn', 'abs', 'ln', 'e', 'cosec', 'ceil', 'round', 'log10', 'log2', 'cbrt', 'mod', 'Mod', 'sqrt', 'dx', 'dy', 'dz', 'dt', 'du', 'left', 'right', 'frac', 'cdot', 'operatorname', 'mathrm', 'text'}
+    for m in re.finditer(r'(?<![A-Za-z_0-9])([A-Za-z]{2,})\s*\(', s):
+        w = m.group(1)
+        if w not in _allow and not re.fullmatch(r'D\d_.*', w) and w not in DEFS:
+            raise InputError("⚠ %s مش دالة معروفة" % w)
+    for m in re.finditer(r'(?<![A-Za-z_0-9])([fgh])\s*\(', s):
+        if m.group(1) not in DEFS and '=' not in s:
+            raise InputError("⚠ %s(…) مش معرّفة" % m.group(1))
+    m = re.search(r'(?<![A-Za-z])d\s*/\s*d([a-z])(?![A-Za-z0-9(])\s*(?:$|[+*/,)=<>])', s)
+    if m: raise InputError("⚠ d/d%s من غير دالة" % m.group(1))
+
+_GREEKW = {'alpha', 'beta', 'gamma', 'delta', 'epsilon', 'theta', 'lambda', 'mu', 'sigma', 'tau', 'phi', 'rho', 'omega', 'psi', 'zeta', 'eta', 'kappa', 'nu', 'xi', 'pi', 'chi'}
+def _check_unknown_words(s):
+    """كلمة طويلة (4 حروف فأكتر) مش دالة ولا ثابت: خطأ واضح بدل ما تتفك لحروف مضروبة"""
+    _ok = set(_safe_globals()) | set(_OPW) | set(_FNW) | _GREEKW | set(DEFS) | {'Ans', 'ans', 'Gam', 'prod', 'arcsin', 'arccos', 'arctan', 'Heaviside', 'DiracDelta', 'sinc', 'integral', 'sgn', 'cosec', 'ceil', 'round', 'log10', 'log2', 'cbrt', 'sqrt', 'left', 'right', 'frac', 'cdot', 'operatorname', 'mathrm', 'text', 'binomial', 'nCr', 'nPr', 'lgten', 'lgtwo', 'Abs', 'Matrix', 'Rational', 'Integer', 'Float', 'Symbol', 'Function'}
+    for m in re.finditer(r'(?<![A-Za-z_0-9])(to|of|from|the|and)(?![A-Za-z_0-9])', s):
+        raise InputError("⚠ كلمة مش معروفة: %s" % m.group(1))
+    for m in re.finditer(r'(?<![A-Za-z_0-9])([A-Za-z]{4,})(?![A-Za-z_0-9])', s):
+        w = m.group(1)
+        if w in _ok or re.fullmatch(r'D\d_.*', w): continue
+        raise InputError("⚠ كلمة مش معروفة: %s" % w)
+
+def safe_parse(s, local_dict=None):
+    """بديل آمن لـ parse_expr: قائمة بيضاء للحروف، منع الأسماء الخطرة، وبدون builtins."""
+    if len(s) > 2000: raise InputError("المدخل طويل جداً.")
+    if s.count(')') > s.count('('): raise InputError("الأقواس مش متساوية: عندك %d قفل زيادة. راجع الأقواس." % (s.count(')') - s.count('(')))
+    if '#' in s or '\\' in s or '□' in s:
+        raise InputError(explain_error(s, ValueError('empty')))
+    if re.search(r'[\[\]{};`"\'\\@#$]|__|\.\s*[A-Za-z_]|:|=\s*=', s) or re.search(r'[^\x00-\x7f]', s):
+        raise InputError("فيه رموز مش مسموحة في المدخل (مثل [ ] { } ; ' \" أو نقطة قبل حرف). اكتب المعادلة بالصيغة العادية.")
+    for w in re.findall(r'[A-Za-z_][A-Za-z0-9_]*', s):
+        if w in _BAD_WORDS: raise InputError("الكلمة (%s) مش مسموحة في المدخل." % w)
+    _check_words(s)
+    _check_unknown_words(s)
+    _check_power_size(s)
+    import math as _m2
+    for m in re.finditer(r'(?<![A-Za-z])(?:binomial|C|P|nCr|nPr)\s*\(\s*(\d+)\s*,\s*(\d+)', s):
+        n_, k_ = int(m.group(1)), int(m.group(2))
+        if n_ > 100000 or (n_ >= k_ and (_m2.lgamma(n_ + 1) - _m2.lgamma(k_ + 1) - _m2.lgamma(max(n_ - k_, 0) + 1)) / _m2.log(10) > 30000):
+            raise InputError("الأرقام كبيرة جداً للتباديل والتوافيق (الناتج هيبقى ضخم).")
+    for m in re.finditer(r'\d(?:[eE])([+-]?\d+)', s):
+        if abs(int(m.group(1))) > 300: raise InputError("الأس العلمي كبير جداً (أكتر من 300).")
+    if not re.search(r'[A-Za-z]', s) and re.search(r'\d\.\d', s):
+        from sympy.parsing.sympy_parser import rationalize
+        return parse_expr(s, local_dict=local_dict or {}, global_dict=_safe_globals(), transformations=TR + (rationalize,))
+    return parse_expr(s, local_dict=local_dict or {}, global_dict=_safe_globals(), transformations=TR)
+
+import threading as _th
+_TL = _th.local()
+def PR(s):
+    """يحلل نص ناتج من المحرك نفسه: دايماً بالراديان (الدوال دي اتحولت للدرجات قبل كده)"""
+    old = getattr(_TL, 'rad', False); _TL.rad = True
+    try: return P(s)
+    finally: _TL.rad = old
+
+def P(s):
+    import re
+    s = norm(s)
+    s = re.sub(r'(?<![A-Za-z_])(?:gamma|Gamma)\s*\(', 'Gam(', s)
+    if DEFS:
+        for name in DEFS:
+            s = re.sub(r"(?<![A-Za-z])%s('{1,3})\(" % re.escape(name), lambda m: 'D%d_%s(' % (len(m.group(1)), name), s)
+    try:
+        r = safe_parse(s, _defs_locals())
+    except InputError:
+        raise
+    except Exception as e:
+        raise InputError(explain_error(s, e))
+    if not isinstance(r, sp.Basic):
+        raise InputError('المدخل فاضي أو فيه أقواس بس. اكتب مقداراً كاملاً.')
+    import difflib
+    for w in re.findall(r'(?<![A-Za-z])[A-Za-z]{3,}(?![A-Za-z])', s):
+        if w in DEFS or w in FUNCS or w in _GREEK or w in _safe_globals() or w in ('pi', 'oo', 'inf', 'Ans', 'ans', 'abs', 'Abs', 'exp', 'lambda'):
+            continue
+        c = difflib.get_close_matches(w.lower(), FUNCS, n=1, cutoff=0.72)
+        if c:
+            raise InputError("مش فاهم الكلمة (%s). هل تقصد %s(…)؟" % (w, c[0]))
+    for sym in getattr(r, 'free_symbols', ()):
+        nm = str(sym)
+        if len(nm) > 1 and nm not in _GREEK and nm not in ('Ans', 'ans') and not nm.startswith('C') and not re.fullmatch(r'[A-Za-z]_\d{1,2}', nm):
+            c = difflib.get_close_matches(nm, FUNCS, n=1, cutoff=0.6)
+            raise InputError("مش فاهم (%s)%s" % (nm, (" . هل تقصد %s(…)؟" % c[0]) if c else " . اكتب كل حرف لوحده أو استخدم دالة معروفة (sin, cos, ln, sqrt)"))
+    return r
+
+def define(text):
+    """f(x)=x^2+1  أو  g(x,y)=x*y"""
+    import re
+    m = re.match(r"^\s*([A-Za-z]\w*)\s*\(\s*([A-Za-z][\w\s,]*)\)\s*=\s*(.+)$", text)
+    if not m or m.group(1) in FUNCS:
+        return None
+    name = m.group(1); args = tuple(sp.Symbol(a.strip()) for a in m.group(2).split(','))
+    expr = P(m.group(3))
+    DEFS[name] = (args, expr)
+    return name, args, expr
+
+def same(a, b):
+    d = sp.simplify(a - b)
+    if d == 0: return True
+    try:
+        vals = []
+        for xv in (0.37, 1.21, 2.05, 0.83):
+            vals.append(abs(complex(sp.N(d.subs({x: xv, y: 0.7, z: 1.3})))))
+        return max(vals) < 1e-8
+    except Exception:
+        return False
+
+def S(e):
+    """نص مقروء للتعبير."""
+    r = e if isinstance(e, str) else str(e)
+    r = re.sub(r'(?<![A-Za-z0-9_])I(?![A-Za-z0-9_])', 'i', r)
+    for a_, b_ in (('**', '^'), ('*', '·'), ('log(', 'ln('), ('atan(', 'arctan('), ('asin(', 'arcsin('), ('acos(', 'arccos('), ('E^', 'e^'), ('Derivative(y(x), (x, 2))', "y''"), ('Derivative(y(x), x)', "y'"), ('y(x)', 'y')):
+        r = r.replace(a_, b_)
+    r = re.sub(r'(?<![A-Za-z0-9_])oo(?![A-Za-z0-9_])', '∞', r)
+    r = re.sub(r'(\d+\.\d*?)0{6,}(?=e|(?![\d]))', lambda m_: m_.group(1).rstrip('.') if m_.group(1).endswith('.') else m_.group(1), r)
+    return r
+
+# ---------------------------------------------------------------- التفاضل
+def _d_raw(f, v, st, depth=0):
+    """يرجع المشتقة ويضيف الخطوات (قبل فحص الخطوة)."""
+    ind = ''
+    f = sp.sympify(f)
+    if not f.has(v):
+        st.append(f"مشتقة الثابت {S(f)} = 0")
+        return sp.Integer(0)
+    if f == v:
+        st.append(f"مشتقة {v} = 1")
+        return sp.Integer(1)
+    if f.is_Add:
+        st.append(f"قاعدة المجموع: نشتق كل حد لوحده في {S(f)}")
+        return sp.Add(*[_d(a, v, st, depth + 1) for a in f.args])
+    if f.is_Mul:
+        cs, rest = f.as_independent(v)
+        if cs != 1:
+            st.append(f"الثابت {S(cs)} يطلع بره المشتقة، ونشتق {S(rest)}")
+            return cs * _d(rest, v, st, depth + 1)
+        a, b = f.args[0], sp.Mul(*f.args[1:])
+        # كسر؟
+        num, den = sp.fraction(f)
+        if den.has(v) and den != 1:
+            st.append(f"قاعدة القسمة: (u/v)' = (u'v − u v')/v²  حيث u = {S(num)} ، v = {S(den)}")
+            du = _d(num, v, st, depth + 1)
+            dv = _d(den, v, st, depth + 1)
+            r = (du * den - num * dv) / den ** 2
+            st.append(f"نعوض: ({S(du)}·({S(den)}) − ({S(num)})·({S(dv)})) / ({S(den)})²")
+            return r
+        st.append(f"قاعدة الضرب: (u·v)' = u'v + u v'  حيث u = {S(a)} ، v = {S(b)}")
+        da = _d(a, v, st, depth + 1)
+        db = _d(b, v, st, depth + 1)
+        return da * b + a * db
+    if f.is_Pow:
+        base, ex = f.args
+        if not ex.has(v):
+            st.append(f"قاعدة القوة: (u^n)' = n·u^(n−1)·u' ، هنا u = {S(base)} ، n = {S(ex)}")
+            r = ex * base ** (ex - 1)
+            if base != v:
+                st.append("وبما إن الأساس مش x لوحدها، نضرب في مشتقته (قاعدة السلسلة)")
+                r = r * _d(base, v, st, depth + 1)
+            return r
+        if not base.has(v):
+            st.append(f"دالة أسية: (a^u)' = a^u·ln(a)·u' ، هنا a = {S(base)}")
+            r = f * sp.log(base) * _d(ex, v, st, depth + 1)
+            return r
+        st.append(f"أساس ودرجة الاتنين فيهم x: نستخدم القاعدة اللوغاريتمية: f = e^(g·ln u)")
+        return _d(sp.exp(ex * sp.log(base)), v, st, depth + 1) if False else sp.diff(f, v)
+    if isinstance(f, sp.exp):
+        st.append(f"(e^u)' = e^u·u' ، هنا u = {S(f.args[0])}")
+        return f * _d(f.args[0], v, st, depth + 1)
+    table = {
+        sp.sin: ("(sin u)' = cos u·u'", lambda u: sp.cos(u)),
+        sp.cos: ("(cos u)' = −sin u·u'", lambda u: -sp.sin(u)),
+        sp.tan: ("(tan u)' = sec²u·u'", lambda u: sp.sec(u) ** 2),
+        sp.cot: ("(cot u)' = −csc²u·u'", lambda u: -sp.csc(u) ** 2),
+        sp.sec: ("(sec u)' = sec u·tan u·u'", lambda u: sp.sec(u) * sp.tan(u)),
+        sp.csc: ("(csc u)' = −csc u·cot u·u'", lambda u: -sp.csc(u) * sp.cot(u)),
+        sp.log: ("(ln u)' = u'/u", lambda u: 1 / u),
+        sp.asin: ("(arcsin u)' = u'/√(1−u²)", lambda u: 1 / sp.sqrt(1 - u ** 2)),
+        sp.acos: ("(arccos u)' = −u'/√(1−u²)", lambda u: -1 / sp.sqrt(1 - u ** 2)),
+        sp.atan: ("(arctan u)' = u'/(1+u²)", lambda u: 1 / (1 + u ** 2)),
+        sp.sinh: ("(sinh u)' = cosh u·u'", lambda u: sp.cosh(u)),
+        sp.cosh: ("(cosh u)' = sinh u·u'", lambda u: sp.sinh(u)),
+    }
+    for fn, (rule, outer) in table.items():
+        if isinstance(f, fn):
+            u = f.args[0]
+            st.append(f"{rule} ، هنا u = {S(u)}")
+            r = outer(u)
+            if u != v:
+                st.append(f"قاعدة السلسلة: نضرب في مشتقة الداخل u' ، فنشتق {S(u)}")
+                r = r * _d(u, v, st, depth + 1)
+            return r
+    st.append(f"نشتق {S(f)} مباشرة")
+    return sp.diff(f, v)
+
+
+STEP_STATS = {'dropped': 0}
+def _num_same(a, b, v):
+    """فحص رقمي: a و b متساويين عند عدة نقط (يتجاهل النقط غير المعرفة). None لو مفيش نقطة صالحة."""
+    import mpmath as _mp
+    try:
+        fa = sp.lambdify(v, a, 'mpmath'); fb = sp.lambdify(v, b, 'mpmath')
+    except Exception:
+        return None
+    good = 0
+    for p in (0.37, 0.9, 1.7, 2.6, 4.1, -0.8, -2.3):
+        try:
+            x1 = complex(fa(p)); x2 = complex(fb(p))
+        except Exception:
+            continue
+        if any(q != q or abs(q) > 1e12 for q in (x1.real, x1.imag, x2.real, x2.imag)): continue
+        if abs(x1 - x2) > 1e-7 * (1 + abs(x1)): return False
+        good += 1
+    return True if good else None
+
+def _d(f, v, st, depth=0):
+    """مشتقة بخطوات: كل عقدة بتتفحص (رقمياً) إن نتيجتها = المشتقة الحقيقية، وإلا الخطوات بتاعتها بتتشال."""
+    f = sp.sympify(f)
+    n0 = len(st)
+    r = _d_raw(f, v, st, depth)
+    if f.has(v) and f != v:
+        ok = _num_same(r, sp.diff(f, v), v)
+        if ok is False:
+            STEP_STATS['dropped'] += 1
+            del st[n0:]
+            st.append(f"نشتق {S(f)} مباشرة")
+            r = sp.diff(f, v)
+        elif len(st) - n0 >= 1 and not f.is_Atom:
+            st.append(f"إذن: ({S(f)})' = {S(r)}")
+    return r
+
+def _sq_abs(e, v):
+    _p = sp.Symbol('_p', positive=True); _s = sp.Symbol('_s')
+    r = sp.simplify(e.subs(sp.Abs(v), _p).subs(v, _s * _p))
+    r = sp.expand(r).replace(lambda t: t.is_Pow and t.base == _s and t.exp.is_Integer, lambda t: _s ** (t.exp % 2))
+    r = sp.simplify(r.subs(_s * _p, v)).subs(_p, sp.Abs(v)).subs(_s, sp.sign(v))
+    return sp.simplify(r) if not r.has(sp.sign) else r
+
+def _same_v(a, b, v):
+    try:
+        d = sp.simplify(a - b)
+        if d == 0: return True
+        return max(abs(complex(sp.N(d.subs(v, xv)))) for xv in (-2.3, -0.7, 0.37, 1.21, 2.05)) < 1e-8
+    except Exception:
+        return False
+
+def _abs_tidy(e, v):
+    """Piecewise((a, Eq(x,0)), (c*x**2/Abs(x), True)) -> c*Abs(x) لو القيمة عند 0 متطابقة."""
+    try:
+        if not isinstance(e, sp.Piecewise) and e.has(sp.Abs) and e.has(sp.Pow):
+            b = _sq_abs(e, v)
+            if not b.has(sp.Piecewise) and not b.has(sp.zoo, sp.nan): return b
+        if isinstance(e, sp.Piecewise) and len(e.args) == 2 and e.args[1][1] == True:
+            b = _sq_abs(e.args[1][0], v)
+            c0 = e.args[0][1]
+            if c0 == sp.Eq(v, 0) and not b.has(sp.Piecewise):
+                try:
+                    b0 = b.subs(v, 0)
+                    if b0.has(sp.zoo, sp.nan): b0 = sp.limit(b, v, 0)
+                except Exception: return e
+                if sp.simplify(b0 - e.args[0][0]) == 0: return b
+    except Exception: pass
+    return e
+
+def derivative(expr, order=1, var='x'):
+    f = P(expr)
+    v = autovar(f) if var == 'x' else sp.Symbol(var)
+    if f.has(sp.Abs):
+        _rv = sp.Symbol(v.name, real=True); f = f.subs(v, _rv); v = _rv
+    st = []
+    cur = f
+    for k in range(int(order)):
+        if order > 1:
+            st.append(f"— المشتقة رقم {k+1} —")
+        raw = _d(cur, v, st)
+        simp = sp.simplify(raw)
+        try:
+            _n2, _d2 = sp.fraction(sp.cancel(sp.together(simp)))
+            _c2 = _n2 / sp.factor(_d2)
+            if sp.count_ops(_c2) <= sp.count_ops(simp) + 2 and sp.simplify(_c2 - simp) == 0: simp = _c2
+        except Exception: pass
+        simp = _abs_tidy(simp, v)
+        if sp.simplify(raw - simp) == 0 and S(raw) != S(simp):
+            st.append(f"نجمّع ونبسّط الناتج: {S(simp)}")
+        cur = simp
+    chk = sp.diff(f, v, int(order))
+    ok = _same_v(cur, chk, v) if f.has(sp.Abs) else same(cur, chk)
+    return dict(ok=ok, title=f"مشتقة {S(f)}" + (f" (رتبة {order})" if order > 1 else ""),
+                steps=st, result=S(cur), check="تم التحقق من النتيجة ✓" if ok else "تحذير: النتيجة مختلفة عن التحقق الرمزي", latex=sp.latex(cur))
+
+def partial(expr, var):
+    v = sp.Symbol(var); f = P(expr); st = [f"نعتبر باقي المتغيرات ثوابت ونشتق بالنسبة لـ {var}"]
+    r = _d(f, v, st)
+    return dict(ok=True, title=f"مشتقة جزئية ∂/∂{var}", steps=st, result=S(sp.simplify(r)), check="")
+
+# ---------------------------------------------------------------- النهايات
+def partial_ops(kind, expr, vars_=None):
+    """مشتقات جزئية: seq (مختلطة)، grad، lap، hess."""
+    f = P(expr)
+    fs = sorted([q for q in f.free_symbols], key=lambda q: str(q))
+    if kind == 'seq':
+        if f.has(sp.Abs) and len(set(vars_)) == 1:
+            return derivative(expr, len(vars_), vars_[0])
+        vs = [sp.Symbol(v) for v in vars_]
+        st = [f"الدالة f = {S(f)}"]
+        cur = f; name = ''
+        for v in vs:
+            name += str(v)
+            nxt = sp.simplify(sp.diff(cur, v))
+            st.append(f"نشتق بالنسبة لـ {v} (باقي المتغيرات ثوابت): {S(nxt)}")
+            cur = nxt
+        lab = "∂" + ("^%d" % len(vs) if len(vs) > 1 else "") + "f/" + "".join("∂%s" % v for v in vs)
+        if len(vs) == 2 and vs[0] != vs[1]:
+            alt = sp.simplify(sp.diff(sp.diff(f, vs[1]), vs[0]))
+            if sp.simplify(alt - cur) == 0: st.append("المشتقتان المختلطتان متساويتان (نظرية كليرو) ✓")
+        return dict(ok=True, title="مشتقة جزئية", steps=st, result=S(cur), check="")
+    if not fs: fs = [x]
+    if kind == 'grad':
+        comps = [sp.simplify(sp.diff(f, v)) for v in fs]
+        st = [f"الدالة f = {S(f)}"] + [f"∂f/∂{v} = {S(c)}" for v, c in zip(fs, comps)]
+        return dict(ok=True, title="التدرّج ∇f", steps=st, result="∇f = (" + " ، ".join(S(c) for c in comps) + ")", check="")
+    if kind == 'lap':
+        parts = [sp.simplify(sp.diff(f, v, 2)) for v in fs]
+        st = [f"الدالة f = {S(f)}"] + [f"∂²f/∂{v}² = {S(c)}" for v, c in zip(fs, parts)]
+        return dict(ok=True, title="اللابلاسيان ∇²f", steps=st, result="∇²f = " + S(sp.simplify(sum(parts))), check="")
+    if kind == 'hess':
+        H = sp.Matrix(len(fs), len(fs), lambda i, j: sp.simplify(sp.diff(f, fs[i], fs[j])))
+        st = [f"الدالة f = {S(f)}", "المتغيرات: " + " ، ".join(str(v) for v in fs)]
+        return dict(ok=True, title="مصفوفة هيسيان", steps=st, result="H = " + str(H.tolist()).replace('**', '^').replace('*', '·'), check="")
+    raise InputError("⚠ نوع مش معروف")
+
+def limit_multi(expr, vars_, pts):
+    """نهاية دالة في متغيرين (x,y)->(a,b): تبسيط وتعويض، ثم مسارات، ثم الإحداثيات القطبية."""
+    X_, Y_ = [sp.Symbol(v) for v in vars_]
+    f = P(expr)
+    A_, B_ = P(pts[0]), P(pts[1])
+    st = [f"نهاية {S(f)} لما ({vars_[0]} ، {vars_[1]}) → ({S(A_)} ، {S(B_)})"]
+    g = sp.cancel(sp.together(f))
+    if S(g) != S(f): st.append(f"نبسّط: {S(g)}")
+    try:
+        v0 = g.subs({X_: A_, Y_: B_}, simultaneous=True)
+        if v0.is_finite and not v0.has(sp.nan) and not v0.has(sp.zoo):
+            st.append(f"نعوّض ({S(A_)} ، {S(B_)}): {S(v0)}  (الدالة متصلة هنا)")
+            return dict(ok=True, title="نهاية متعددة", steps=st, result=S(sp.simplify(v0)), check="")
+    except Exception:
+        pass
+    t = sp.Symbol('t', real=True)
+    m = sp.Symbol('m', real=True)
+    paths = [("y = " + S(B_) + " (ثابت)", {X_: A_ + t, Y_: B_}), ("x = " + S(A_) + " (ثابت)", {X_: A_, Y_: B_ + t}),
+             ("y - b = (x - a)", {X_: A_ + t, Y_: B_ + t}), ("y - b = -(x - a)", {X_: A_ + t, Y_: B_ - t}),
+             ("y - b = (x - a)^2", {X_: A_ + t, Y_: B_ + t ** 2}), ("x - a = (y - b)^2", {X_: A_ + t ** 2, Y_: B_ + t})]
+    vals = []
+    for nm, sub in paths:
+        try:
+            h = g.subs(sub, simultaneous=True)
+            lv = sp.limit(sp.simplify(h), t, 0, dir='+')
+            if lv.has(sp.nan) or lv.has(sp.zoo): continue
+            vals.append((nm, lv)); st.append(f"على المسار {nm}: {S(lv)}")
+        except Exception:
+            pass
+    uniq = []
+    for nm, lv in vals:
+        if not any(sp.simplify(lv - u) == 0 for u in uniq if lv.is_finite and u.is_finite) and not any(lv == u for u in uniq): uniq.append(lv)
+    if len(uniq) > 1:
+        a1 = [(nm, lv) for nm, lv in vals if lv == uniq[0] or (lv.is_finite and uniq[0].is_finite and sp.simplify(lv - uniq[0]) == 0)][0]
+        a2 = [(nm, lv) for nm, lv in vals if not (lv == uniq[0] or (lv.is_finite and uniq[0].is_finite and sp.simplify(lv - uniq[0]) == 0))][0]
+        return dict(ok=True, title="نهاية متعددة", steps=st, check="",
+                    result=f"∄  ({a1[0]} ← {S(a1[1])} ، {a2[0]} ← {S(a2[1])})")
+    r_, th = sp.symbols('r theta', positive=True)
+    try:
+        hp = sp.simplify(g.subs({X_: A_ + r_ * sp.cos(th), Y_: B_ + r_ * sp.sin(th)}, simultaneous=True))
+        st.append(f"بالإحداثيات القطبية حول النقطة: {S(hp)}")
+        L = sp.limit(hp, r_, 0, dir='+')
+        if L.is_finite and not L.has(th):
+            st.append(f"النهاية لما r → 0 لا تعتمد على θ: {S(L)}")
+            return dict(ok=True, title="نهاية متعددة", steps=st, result=S(L), check="")
+        if L.has(th) and L.is_finite:
+            return dict(ok=True, title="نهاية متعددة", steps=st, check="",
+                        result="∄  (تعتمد على الاتجاه θ: " + S(sp.simplify(L)) + ")")
+        if L in (sp.oo, -sp.oo):
+            return dict(ok=True, title="نهاية متعددة", steps=st, result=S(L), check="")
+    except Exception:
+        pass
+    raise InputError("مقدرتش أحسم النهاية دي (كل المسارات اللي جربتها متطابقة بس مفيش إثبات)")
+
+def limit(expr, point, direction=''):
+    f = P(expr); pt = P(point)
+    d = {'+': '+', '-': '-', '': '+-'}.get(direction, '+-')
+    st = [f"نهاية {S(f)} لما x تقرب من {S(pt)}" + (" من اليمين" if d == '+' and direction else " من الشمال" if d == '-' else "")]
+    if direction:
+        res = sp.limit(f, x, pt, dir=d)
+    else:
+        res = sp.limit(f, x, pt)
+        if pt not in (sp.oo, -sp.oo):
+            try:
+                rr = sp.limit(f, x, pt, dir='+'); rl = sp.limit(f, x, pt, dir='-')
+                if rr != rl and not (rr.is_finite and rl.is_finite and sp.simplify(rr - rl) == 0):
+                    st.append("من اليمين: " + S(rr) + " ، من اليسار: " + S(rl))
+                    return dict(ok=True, title="نهاية", steps=st, result="∄  (يمين = %s ، يسار = %s)" % (S(rr), S(rl)), check="")
+            except Exception:
+                pass
+    # 1) تعويض مباشر
+    try:
+        if pt in (sp.oo, -sp.oo):
+            raise ValueError
+        val = f.subs(x, pt)
+        if val.is_finite and val is not sp.nan and not val.has(sp.zoo) and not val.has(sp.nan):
+            st.append(f"نعوض مباشرة x = {S(pt)}: {S(val)}  (الدالة متصلة هنا)")
+            return dict(ok=True, title="نهاية", steps=st, result=S(res), check="")
+        st.append(f"التعويض المباشر بيدّي {S(val)} (شكل غير معيّن/غير معرّف) فلازم نبسّط")
+    except Exception:
+        st.append("x بتروح لما لا نهاية: التعويض المباشر مش ممكن")
+    # 2) تحليل وحذف
+    num, den = sp.fraction(sp.together(f))
+    if den != 1 and pt not in (sp.oo, -sp.oo):
+        fn, fd = sp.factor(num), sp.factor(den)
+        if (fn, fd) != (num, den):
+            st.append(f"نحلل البسط والمقام: ({S(fn)}) / ({S(fd)})")
+        c = sp.cancel(f)
+        if S(c) != S(f):
+            st.append(f"نحذف العامل المشترك اللي بيصفّر: {S(c)}")
+            v2 = c.subs(x, pt)
+            if v2.is_finite:
+                st.append(f"نعوض x = {S(pt)}: {S(v2)}")
+                return dict(ok=True, title="نهاية", steps=st, result=S(res), check="")
+    # 3) نهايات أساسية معروفة
+    try:
+        if pt == 0 and len(st) < 12:
+            std = [(sp.sin(x) / x, "sin(x)/x = 1"), (sp.tan(x) / x, "tan(x)/x = 1"), ((sp.exp(x) - 1) / x, "(e^x-1)/x = 1"),
+                   (sp.log(1 + x) / x, "ln(1+x)/x = 1"), ((1 - sp.cos(x)) / x ** 2, "(1-cos(x))/x^2 = 1/2"), (sp.asin(x) / x, "asin(x)/x = 1"), (sp.atan(x) / x, "atan(x)/x = 1")]
+            for pat, nm in std:
+                if sp.simplify(f / pat) == 1 or S(sp.simplify(f)) == S(sp.simplify(pat)):
+                    st.append(f"نهاية أساسية معروفة عند 0: {nm}")
+                    return dict(ok=True, title="نهاية", steps=st, result=S(res), check="")
+    except Exception:
+        pass
+    # 4) المرافق للجذور
+    try:
+        if f.has(sp.sqrt) or any(isinstance(q, sp.Pow) and q.exp.is_Rational and not q.exp.is_Integer for q in f.atoms(sp.Pow)):
+            n_, d_ = sp.fraction(sp.together(f))
+            n0 = sp.limit(n_, x, pt); d0 = sp.limit(d_, x, pt)
+            if n0 == 0 and d0 == 0:
+                for part, side in ((n_, 'n'), (d_, 'd')):
+                    if part.has(sp.sqrt) or any(q.exp.is_Rational and not q.exp.is_Integer for q in part.atoms(sp.Pow)):
+                        if isinstance(part, sp.Add) and len(part.args) == 2:
+                            conj = part.args[0] - part.args[1]
+                            if conj.could_extract_minus_sign(): conj = -conj
+                            nn = sp.expand(n_ * conj) if side == 'n' else n_ * conj
+                            dd = d_ * conj if side == 'n' else sp.expand(d_ * conj)
+                            g = sp.cancel(nn / dd)
+                            if _num_same(g, f, x) is not False:
+                                st.append(f"نضرب البسط والمقام في المرافق: {S(conj)}")
+                                st.append("فرق مربعين: (a-b)*(a+b) = a^2-b^2")
+                                st.append(f"بعد الاختصار: {S(g)}")
+                                v2 = g.subs(x, pt)
+                                if v2.is_finite and not v2.has(sp.nan):
+                                    st.append(f"نعوض x = {S(pt)}: {S(v2)}")
+                                    return dict(ok=True, title="نهاية", steps=st, result=S(res), check="")
+                            break
+    except Exception:
+        pass
+    # 5) النهاية عند ما لا نهاية لكسر: قسمة على أعلى قوة
+    try:
+        if pt in (sp.oo, -sp.oo) and den != 1 and sp.Poly(num, x).degree() >= 0 and sp.Poly(den, x).degree() >= 0:
+            pn, pd = sp.Poly(num, x), sp.Poly(den, x)
+            dn, dd_ = pn.degree(), pd.degree()
+            ln_, ld_ = pn.LC(), pd.LC()
+            st.append(f"قسمة البسط والمقام على x^{max(dn, dd_)}: درجة البسط = {dn} ، درجة المقام = {dd_}")
+            if dn == dd_: st.append(f"الدرجتان متساويتان: المعاملان الرئيسيان = {S(ln_)}/{S(ld_)}" + ("" if S(ln_ / ld_) == f"{S(ln_)}/{S(ld_)}" else f" = {S(ln_ / ld_)}"))
+            elif dn < dd_: st.append("درجة البسط أصغر: النهاية = 0")
+            else: st.append("درجة البسط أكبر: النهاية ∞ أو −∞ حسب الإشارة")
+            st.append(f"النتيجة = {S(res)}")
+            return dict(ok=True, title="نهاية", steps=st, result=S(res), check="")
+    except Exception:
+        pass
+    # 6) لوبيتال (متكررة لحد 3 مرات) وكل مرة نتأكد إن الشكل غير معيّن
+    if den != 1:
+        try:
+            cn, cd = num, den
+            for it in range(3):
+                n0 = sp.limit(cn, x, pt); d0 = sp.limit(cd, x, pt)
+                if (n0 == 0 and d0 == 0) or (n0 in (sp.oo, -sp.oo) and d0 in (sp.oo, -sp.oo)):
+                    if it == 0: st.append(f"الشكل {'0/0' if n0 == 0 else '∞/∞'} غير معيّن → قاعدة لوبيتال: lim f/g = lim f'/g' (لو النهاية الجديدة موجودة)")
+                    else: st.append(f"لسه الشكل {'0/0' if n0 == 0 else '∞/∞'} → نطبّق لوبيتال مرة تانية")
+                    cn, cd = sp.diff(cn, x), sp.diff(cd, x)
+                    st.append(f"نشتق: ({S(cn)}) / ({S(cd)})")
+                    nn_, dd2 = sp.limit(cn, x, pt), sp.limit(cd, x, pt)
+                    if dd2 != 0 and nn_.is_finite and dd2.is_finite:
+                        st.append(f"نعوض: {S(nn_)}/{S(dd2)} = {S(res)}")
+                        return dict(ok=True, title="نهاية", steps=st, result=S(res), check="")
+                else:
+                    break
+            if len(st) > 2:
+                st.append(f"النهاية الجديدة = {S(res)}")
+                return dict(ok=True, title="نهاية", steps=st, result=S(res), check="")
+        except Exception:
+            pass
+    st.append(f"بالتبسيط والتحليل الرمزي النتيجة: {S(res)}")
+    return dict(ok=True, title="نهاية", steps=st, result=S(res), check="")
+
+# ---------------------------------------------------------------- التبسيط
+def simplify(expr):
+    f = P(expr); st = [f"المطلوب: تبسيط {S(f)}"]
+    cur = f
+    try:
+        n_, d_ = sp.fraction(sp.together(f))
+        if d_ != 1 and n_.free_symbols | d_.free_symbols:
+            fn, fd = sp.factor(n_), sp.factor(d_)
+            if (S(fn), S(fd)) != (S(n_), S(d_)):
+                cand = fn / sp.Mul(fd, evaluate=False) if False else sp.Mul(fn, sp.Pow(fd, -1, evaluate=False), evaluate=False)
+                if _num_same(cand, f, x if x in f.free_symbols else sorted(f.free_symbols, key=str)[0]) is not False:
+                    st.append(f"نحلل البسط والمقام: ({S(fn)}) / ({S(fd)})")
+            c = sp.cancel(f)
+            if S(c) != S(f):
+                v_ = x if x in f.free_symbols else sorted(f.free_symbols, key=str)[0]
+                if _num_same(c, f, v_) is not False:
+                    st.append(f"نحذف العامل المشترك من البسط والمقام: {S(c)}")
+                    cur = c
+    except Exception:
+        pass
+    if cur is f:
+        for name, fn in (("نفك الأقواس", sp.expand), ("نحلل لعوامل", sp.factor), ("نختصر الكسور", sp.cancel), ("نبسّط الدوال المثلثية", sp.trigsimp), ("نبسّط الجذور", sp.radsimp)):
+            try:
+                r = fn(cur)
+            except Exception:
+                continue
+            if S(r) != S(cur) and sp.count_ops(r) <= sp.count_ops(cur):
+                try:
+                    vv = sorted(f.free_symbols, key=str)
+                    if vv and _num_same(r, cur, vv[0]) is False: continue
+                except Exception:
+                    pass
+                st.append(f"{name}: {S(r)}")
+                cur = r
+    res = sp.simplify(f)
+    if S(res) != S(cur) or len(st) == 1:
+        st.append(f"أبسط صورة: {S(res)}")
+    return dict(ok=True, title="تبسيط", steps=st, result=S(res), check="")
+
+# ---------------------------------------------------------------- التكامل
+def _rule_ar_raw(r, st, lvl=0):
+    """يترجم خطوات manualintegrate (قبل فحص الخطوة)."""
+    from sympy.integrals import manualintegrate as mi
+    pad = "  " * lvl
+    n = type(r).__name__
+    try:
+        if n == 'ConstantRule':
+            _cc = getattr(r, 'constant', r.integrand)
+            st.append(f"{pad}تكامل ثابت: ∫ {S(_cc)} d{r.variable} = {S(_cc)}·{r.variable}")
+        elif n == 'PowerRule':
+            st.append(f"{pad}قاعدة القوة: ∫ {S(r.base)}^{S(r.exp)} d{r.variable} = {S(r.base)}^({S(r.exp)}+1)/({S(r.exp)}+1)")
+        elif n == 'ConstantTimesRule':
+            st.append(f"{pad}نطلّع الثابت {S(r.constant)} بره التكامل")
+            _rule_ar(r.substep, st, lvl + 1)
+        elif n == 'AddRule':
+            st.append(f"{pad}نقسم التكامل لمجموع تكاملات")
+            for s_ in r.substeps: _rule_ar(s_, st, lvl + 1)
+        elif n == 'URule':
+            st.append(f"{pad}بالتعويض: u = {S(r.u_func)} ، du = {S(sp.diff(r.u_func, r.variable))} d{r.variable}")
+            _rule_ar(r.substep, st, lvl + 1)
+        elif n == 'PartsRule':
+            v_ = sp.integrate(r.dv, r.variable); du_ = sp.diff(r.u, r.variable)
+            st.append(f"{pad}بالتجزيء ∫u dv = u·v − ∫v du ، نختار u = {S(r.u)} (نشتقها) و dv = {S(r.dv)} dx (نكاملها)")
+            st.append(f"{pad}du = {S(sp.simplify(du_))} dx ، v = {S(sp.simplify(v_))}")
+            st.append(f"{pad}u·v − ∫v du = {S(sp.simplify(r.u * v_))} − ∫ {S(sp.simplify(v_ * du_))} dx")
+            _rule_ar(r.second_step, st, lvl + 1)
+        elif n == 'CyclicPartsRule':
+            st.append(f"{pad}تجزيء متكرر بيرجع للتكامل الأصلي، نحل معادلة فيه")
+        elif n in ('ExpRule',):
+            st.append(f"{pad}تكامل أسّي: ∫ {S(r.base ** r.exp)} d{r.variable} = {S(r.base ** r.exp)}" + ("" if r.base == sp.E else f"/ln({S(r.base)})"))
+        elif n == 'ReciprocalRule':
+            st.append(f"{pad}∫ 1/({S(r.base)}) d{r.variable} = ln|{S(r.base)}|")
+        elif n in ('SinRule', 'CosRule', 'SecTanRule', 'CscCotRule', 'Sec2Rule', 'Csc2Rule'):
+            m = {'SinRule': "∫ sin = −cos", 'CosRule': "∫ cos = sin", 'Sec2Rule': "∫ sec² = tan", 'Csc2Rule': "∫ csc² = −cot",
+                 'SecTanRule': "∫ sec·tan = sec", 'CscCotRule': "∫ csc·cot = −csc"}[n]
+            st.append(f"{pad}قاعدة أساسية: {m}")
+        elif n in ('ArctanRule', 'ArcsinRule'):
+            st.append(f"{pad}صيغة جاهزة: " + ("∫ 1/(1+x²) = arctan x" if n == 'ArctanRule' else "∫ 1/√(1−x²) = arcsin x"))
+        elif n == 'RewriteRule':
+            st.append(f"{pad}نعيد كتابة التكامل على الصورة: {S(r.rewritten)}")
+            _rule_ar(r.substep, st, lvl + 1)
+        elif n == 'AlternativeRule':
+            _rule_ar(r.alternatives[0], st, lvl)
+        elif n == 'TrigSubstitutionRule':
+            st.append(f"{pad}تعويض مثلثي: {S(r.theta) if hasattr(r,'theta') else ''} (حسب صورة الجذر)")
+            _rule_ar(r.substep, st, lvl + 1)
+        elif n == 'PiecewiseRule' or n == 'DontKnowRule':
+            st.append(f"{pad}نكمل بطريقة رمزية")
+        elif hasattr(r, 'substep'):
+            st.append(f"{pad}خطوة: {n}")
+            _rule_ar(r.substep, st, lvl + 1)
+        else:
+            st.append(f"{pad}خطوة: {n}")
+    except Exception:
+        st.append(f"{pad}خطوة: {n}")
+
+def _rule_consistent(r):
+    """هل علاقة الخطوة صحيحة رياضياً؟ True / False / None (مش قادر أفحص)."""
+    n = type(r).__name__; v = r.variable; ig = r.integrand
+    try:
+        if n == 'RewriteRule': return _num_same(r.rewritten, ig, v)
+        if n == 'PartsRule': return _num_same(r.u * r.dv, ig, v)
+        if n == 'ConstantTimesRule': return _num_same(r.constant * r.other, ig, v)
+        if n == 'AddRule': return _num_same(sp.Add(*[s_.integrand for s_ in r.substeps]), ig, v)
+        if n == 'URule':
+            w = r.u_var
+            inner = r.substep.integrand
+            return _num_same(inner.subs(w, r.u_func) * sp.diff(r.u_func, v), ig, v)
+        if n == 'PowerRule' and r.exp != -1: return _num_same(sp.diff(r.base ** (r.exp + 1) / (r.exp + 1), v), ig, v)
+    except Exception:
+        return None
+    return None
+
+def _rule_ar(r, st, lvl=0):
+    """كل خطوة تكامل بتتفحص علاقتها الرياضية (إعادة الكتابة، التجزيء، التعويض...) وإلا الخطوة بتتشال."""
+    from sympy.integrals import manualintegrate as mi
+    n0 = len(st); pad = "  " * lvl
+    _rule_ar_raw(r, st, lvl)
+    n = type(r).__name__
+    try:
+        ok = _rule_consistent(r)
+        if ok is False:
+            STEP_STATS['dropped'] += 1
+            del st[n0:]
+            st.append(f"{pad}∫ {S(r.integrand)} d{r.variable}: نحسبها مباشرة")
+        elif len(st) - n0 >= 2 and n in ('PartsRule', 'URule', 'RewriteRule', 'AddRule', 'ConstantTimesRule'):
+            F = mi.manualintegrate(r.integrand, r.variable)
+            if not F.has(sp.Integral) and _num_same(sp.diff(F, r.variable), r.integrand, r.variable) is not False:
+                st.append(f"{pad}إذن: ∫ {S(r.integrand)} d{r.variable} = {S(_logabs(sp.simplify(F), r.variable))}")
+    except Exception:
+        pass
+
+FORCEVAR = None
+def autovar(f):
+    if FORCEVAR: return sp.Symbol(FORCEVAR)
+    fs = sorted(f.free_symbols, key=lambda q: q.name)
+    if not fs or sp.Symbol('x') in fs: return sp.Symbol('x')
+    for n in 'tyzu':
+        if sp.Symbol(n) in fs: return sp.Symbol(n)
+    return fs[0]
+
+
+import sys as _sys, time as _time
+class _Deadline(BaseException): pass
+def with_deadline(fn, secs):
+    end = _time.time() + secs
+    def tr(frame, event, arg):
+        if _time.time() > end: raise _Deadline()
+        return tr
+    old = _sys.gettrace(); _sys.settrace(tr)
+    try: return fn()
+    finally: _sys.settrace(old)
+
+def _hasden(f, x):
+    d = sp.together(f).as_numer_denom()[1]
+    return d.has(x) and not d.is_Symbol
+
+_LASTH = None
+
+def fixtex_l(t):
+    return t.replace('\\log', '\\ln')
+
+def compact_tex(H, g, w):
+    try:
+        u, L = sp.Symbol('u'), sp.Symbol('L')
+        Hs = sp.together(sp.expand(H).subs(sp.log(w), L))
+        nm, dn = sp.fraction(Hs)
+        if not Hs.has(L) and False: return None
+        nm = sp.collect(sp.expand(nm.subs(w, u)), L)
+        dn = sp.factor(dn.subs(w, u))
+        if len(str(nm)) > 400: return None
+        _x = sorted(g.free_symbols, key=str)[0]
+        for pv in (0.6, 1.3, 2.2):
+            gv = g.subs(_x, pv)
+            a_ = (nm / dn).subs({u: gv, L: sp.log(gv)}).evalf()
+            b_ = H.subs(w, gv).evalf()
+            if abs(a_ - b_) > 1e-8 * (1 + abs(b_)): return None
+        return sp.latex(nm) .join(['\\frac{', '}{' + sp.latex(dn) + '}']) + ' + C' + r'\quad\left(u=' + sp.latex(g) + r',\ L=\ln u\right)'
+    except Exception:
+        return None
+
+def try_usub(f, v):
+    """تعويض u = g(x) بالتجربة: يرجّع (u_expr, F) أو None"""
+    w = sp.Symbol('w_')
+    cands = []
+    for node in sp.preorder_traversal(f):
+        if isinstance(node, sp.Pow) and node.base.has(v) and not node.base.is_Symbol:
+            cands.append(node.base)
+        elif isinstance(node, sp.Function) and node.args and node.args[0].has(v) and not node.args[0].is_Symbol:
+            cands.append(node.args[0])
+    seen = []
+    for g in cands:
+        if g in seen: continue
+        seen.append(g)
+        try:
+            dg = sp.diff(g, v)
+            if dg == 0: continue
+            ratio = sp.simplify(f / dg)
+            sols = sp.solve(sp.Eq(w, g), v)
+            if not sols or len(sols) > 2: continue
+            for sol in sols[:1]:
+                h = sp.simplify(ratio.subs(v, sol))
+                if h.has(v): continue
+                H = sp.integrate(h, w)
+                if H.has(sp.Integral): continue
+                F = sp.expand(H).subs(w, g)
+                global _LASTH
+                _LASTH = (H, g, w)
+                d = sp.diff(F, v)
+                if same(d, f):
+                    return g, F
+        except Exception:
+            continue
+    return None
+
+def _gauss(f, x):
+    try:
+        if f.func == sp.exp:
+            g = sp.expand(f.args[0])
+            if g.is_polynomial(x) and sp.degree(g, x) == 2 and g.coeff(x, 1) == 0 and g.coeff(x, 0) == 0 and g.coeff(x, 2).is_positive is False and g.coeff(x, 2).is_number:
+                return -g.coeff(x, 2)
+    except Exception:
+        pass
+    return None
+
+def nverify(F, f, v):
+    import mpmath as _mp
+    try:
+        fn = sp.lambdify(v, f, 'mpmath'); Fn = sp.lambdify(v, F, 'mpmath')
+        good = 0
+        for p in (0.37, 0.9, 1.7, 2.6, 4.1, -0.8, -2.3):
+            try:
+                a = complex(fn(p)); b = complex(_mp.diff(Fn, p))
+            except Exception:
+                continue
+            if any(q != q or abs(q) > 1e12 for q in (a.real, a.imag, b.real, b.imag)): continue
+            if abs(a - b) > 1e-6 * (1 + abs(a)): return False
+            good += 1
+        return True if good else None
+    except Exception:
+        return None
+
+def _logabs(F, x):
+    # ln(u) في تكامل غير محدد => ln|u| لما u ممكن تبقى سالبة
+    def fix(l):
+        u = l.args[0]
+        try:
+            if u.is_polynomial(x) and sp.degree(u, x) >= 1:
+                if all(float(u.subs(x, k)) > 0 for k in (-50, -7, -2.5, -1, -0.3, 0, 0.3, 1, 2.5, 7, 50)): return l
+                return sp.log(sp.Abs(u))
+            elif not u.has(sp.Abs) and u.free_symbols <= {x}:
+                vals = []
+                for k in (-6.1, -4.9, -3.3, -2.2, -1.1, -0.4, 0.4, 0.9, 1.7, 2.6, 3.9, 5.3, 7.1):
+                    try:
+                        c = complex(sp.N(u.subs(x, k)))
+                        if abs(c.imag) < 1e-12 and c.real == c.real: vals.append(c.real)
+                    except Exception: pass
+                if vals and any(v_ < 0 for v_ in vals): return sp.log(sp.Abs(u))
+        except Exception: pass
+        return l
+    try:
+        return F.replace(lambda q: isinstance(q, sp.log) and len(q.args) == 1, fix)
+    except Exception:
+        return F
+
+
+def _integral_sym(expr, a=None, b=None):
+    from sympy.integrals import manualintegrate as mi
+    f = P(expr); st = []
+    x = autovar(f)
+    st.append(f"المطلوب: ∫ {S(f)} d{x}" + (f" من {a} إلى {b}" if a not in (None, '') else ""))
+    _us = None if _gauss(f, x) is not None else try_usub(f, x) if (f.has(sp.log) or f.has(sp.exp) or f.has(sp.sin) or f.has(sp.cos)) and _hasden(f, x) else None
+    if _us:
+        F = _us[1]; st.append(f"نعوّض u = {S(_us[0])} فيتحول التكامل لدالة أبسط في u")
+    elif _gauss(f, x) is not None:
+        _c = _gauss(f, x)
+        F = sp.sqrt(sp.pi) * sp.erf(sp.sqrt(_c) * x) / (2 * sp.sqrt(_c))
+        st.append('التكامل ده ملوش دالة أولية، بس ليه دالة الخطأ erf (دالة خاصة معروفة)')
+    else:
+        try:
+            rule, _err = _run_capped(lambda: mi.integral_steps(f, x), 14)
+            if _err is not None: raise RuntimeError('steps')
+            _n0 = len(st); _rule_ar(rule, st)
+            st[_n0:] = [re.sub(r'(?<![A-Za-z])_u\b', 'u', s_).replace('d_u', 'du') for s_ in st[_n0:]]
+        except BaseException:
+            st.append("نستخدم الحل الرمزي مباشرة")
+        F = sp.integrate(f, x)
+    if F.has(sp.Piecewise) or F.has(sp.meijerg):
+        try:
+            F2, _e2 = _run_capped(lambda: mi.manualintegrate(f, x), 6)
+            if _e2 is None and not (F2.has(sp.Integral) or F2.has(sp.Piecewise) or F2.has(sp.meijerg)): F = F2
+        except Exception: pass
+    if isinstance(F, sp.Integral) or F.has(sp.Integral):
+        _known = bool(f.is_Pow and f.base.has(x) and f.exp.has(x))
+        sug = ["مفيش صيغة مغلقة (دالة أولية) للتكامل ده بالدوال المعروفة، أو المحرك مش قادر يلاقيها." if _known else "مقدرتش ألاقي دالة أولية للتكامل ده (ده مش إثبات إنها مش موجودة، ممكن المحرك بس مش قادر يوصلها)."]
+        sug.append("اللي تقدر تعمله: اكتب حدود التكامل (من/إلى) وهتاخد قيمة تقريبية بالحساب العددي، أو ارسم الدالة.")
+        try:
+            if f.is_Pow and f.base.has(x) and f.exp.has(x):
+                sug.append(f"ممكن تفكها لسلسلة: {S(f)} = e^({S(sp.expand(f.exp * sp.log(f.base)))}) = Σ ({S(sp.expand(f.exp * sp.log(f.base)))})^n / n!")
+        except Exception:
+            pass
+        return dict(ok=False, title="تكامل", steps=st, result=" ".join(sug[:1]), check=sug[1] + (" " + sug[2] if len(sug) > 2 else ""))
+    st.append(f"المتغير المستخدم: {x}") if str(x)!="x" else None
+    F = F if (_us or F.has(sp.erf)) else sp.simplify(F)
+    st.append(f"الدالة الأصلية: {S(F)} + C")
+    if a not in (None, ''):
+        A, B = P(a), P(b)
+        val = F.subs(x, B) - F.subs(x, A)
+        _sv = lambda z: (lambda: sp.simplify(z))
+        def _simp(z):
+            if sp.count_ops(z) > 40 or z.has(sp.log): return z
+            try: return with_deadline(lambda: sp.simplify(z), 5)
+            except BaseException: return z
+        try:
+            import mpmath as _mp
+            _fn = sp.lambdify(x, f, 'mpmath')
+            if A.is_number and B.is_number and A.is_finite and B.is_finite:
+                _q = _mp.quad(_fn, [float(A), float(B)])
+                if not (abs(complex(sp.N(val)) - complex(_q)) <= 1e-6 * (1 + abs(_q))):
+                    val = sp.integrate(f, (x, A, B))
+            else:
+                val = sp.integrate(f, (x, A, B))
+        except Exception:
+            val = sp.integrate(f, (x, A, B))
+        try:
+            if A.is_number and B.is_number and A.is_finite and B.is_finite and len(st) < 40:
+                from sympy.integrals import manualintegrate as _mi
+                _F = _mi.manualintegrate(f, x)
+                if not _F.has(sp.Integral) and not _F.has(sp.Abs) and _num_same(sp.diff(_F, x), f, x) is not False:
+                    _fb, _fa = _F.subs(x, B), _F.subs(x, A)
+                    if _fb.is_finite and _fa.is_finite:
+                        st.append(f"النظرية الأساسية للتكامل: التكامل المحدد = الدالة الأصلية عند الحد الأعلى − الدالة الأصلية عند الحد الأدنى")
+                        st.append(f"عند الحد الأعلى {S(B)}: {S(sp.simplify(_fb))} ، وعند الحد الأدنى {S(A)}: {S(sp.simplify(_fa))}")
+        except Exception:
+            pass
+        st.append(f"نعوض الحدود: F({S(B)}) − F({S(A)}) = {S(_simp(val))}")
+        try: st.append(f"بالتقريب ≈ {float(val):.6g}")
+        except Exception: pass
+        res = S(_simp(val))
+        chk = True
+    else:
+        _Fd = F if f.has(sp.log) else _logabs(F, x)
+        if _Fd is not F and st and st[-1].startswith("الدالة الأصلية"): st[-1] = f"الدالة الأصلية: {S(_Fd)} + C"
+        res = S(_Fd) + " + C"
+        nv = nverify(F, f, x)
+        chk = True if nv else (False if nv is False else same(sp.diff(F, x), f))
+    if a in (None, ''):
+        chk_txt = ("تحقق: اشتقنا الناتج رقمياً عند عدة نقط ورجّع نفس الدالة ✓" if nv else
+                   ("⚠ تحذير: التحقق بالاشتقاق ما نجحش، النتيجة ممكن تكون غلط. راجعها بإيدك." if nv is False else
+                    "تحقق: اشتقاق الناتج يرجّع الدالة الأصلية ✓" if chk else ""))
+    else:
+        chk_txt = ""
+    out = dict(ok=True, title="تكامل" + ("" if str(x)=='x' else f" (بالنسبة لـ {x})"), steps=st, result=res,
+                check=chk_txt)
+    if _us and a in (None, '') and _LASTH is not None and len(res) > 90:
+        ct = compact_tex(*_LASTH)
+        if ct: out['latex'] = fixtex_l(ct)
+    return out
+
+
+def _run_capped(fn, secs):
+    import threading
+    box = {}
+    def w():
+        try: box['r'] = fn()
+        except BaseException as ex: box['e'] = ex
+    th = threading.Thread(target=w, daemon=True); th.start(); th.join(secs)
+    if th.is_alive():
+        try:
+            import ctypes
+            ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(th.ident), ctypes.py_object(_Deadline))
+        except Exception: pass
+        return None, 'timeout'
+    if 'e' in box: return None, box['e']
+    return box['r'], None
+
+def _numeric_definite(f, x, A, B):
+    import mpmath as _mp
+    _mp.mp.dps = 20
+    fn = sp.lambdify(x, f, 'mpmath')
+    lo = -_mp.inf if A == -sp.oo else (_mp.inf if A == sp.oo else _mp.mpf(str(sp.N(A, 20))))
+    hi = -_mp.inf if B == -sp.oo else (_mp.inf if B == sp.oo else _mp.mpf(str(sp.N(B, 20))))
+    sign = 1
+    if lo > hi: lo, hi, sign = hi, lo, -1
+    pts = [lo, hi]
+    if lo == -_mp.inf and hi == _mp.inf: pts = [-_mp.inf, 0, _mp.inf]
+    # نقاط الكسر: جذور داخل Abs / Piecewise
+    try:
+        for ab in f.atoms(sp.Abs):
+            for rt in sp.solve(ab.args[0], x):
+                if rt.is_real:
+                    rv = _mp.mpf(str(sp.N(rt, 20)))
+                    if lo < rv < hi and rv not in pts: pts.append(rv)
+        pts = sorted(pts)
+    except Exception: pass
+    trig = f.has(sp.sin) or f.has(sp.cos)
+    if trig and (hi == _mp.inf or lo == -_mp.inf) and len(pts) == 2:
+        if hi == _mp.inf and lo != -_mp.inf:
+            v = _mp.quadosc(fn, [lo, _mp.inf], omega=1); err = 0
+        else:
+            v, err = _mp.quad(fn, pts, error=True)
+    else:
+        v, err = _mp.quad(fn, pts, error=True)
+    v = sign * v
+    if _mp.isnan(v) or _mp.isinf(v): raise ValueError('non-finite')
+    if abs(_mp.im(v)) < 1e-12 * (1 + abs(v)): v = _mp.re(v)
+    else: raise ValueError('complex')
+    if err and err > 1e-6 * (1 + abs(v)): raise ValueError('inaccurate')
+    return v, err
+
+def _integral_rational(expr):
+    """تكامل دوال كسرية معقدة: كسور جزئية ثم تكامل كل حد (سريع ومضمون)."""
+    f = P(expr); x = autovar(f)
+    if not f.is_rational_function(x): return None
+    n, d = sp.fraction(sp.cancel(sp.together(f)))
+    if not d.has(x) or sp.degree(d, x) < 4: return None
+    ap = sp.apart(f, x)
+    terms = sp.Add.make_args(ap)
+    F = 0
+    for tm in terms:
+        F += sp.integrate(tm, x)
+    def _fixlog(e):
+        a = e.args[0]
+        try:
+            if sp.Poly(a, x).degree() == 1:
+                return sp.log(sp.Abs(x - sp.solve(a, x)[0]))
+        except Exception: pass
+        return e
+    F = F.replace(lambda e: e.func == sp.log, _fixlog)
+    nv = nverify(F, f, x)
+    import api
+    def st(t, tex): return dict(t=t, ar=t, en=t, segs=[dict(k='m', v=tex)])
+    steps = [st("الدالة", r"\\int " + api.fixtex(sp.latex(f)) + r"\,d" + str(x)),
+             st("كسور جزئية", api.fixtex(sp.latex(f)) + "=" + api.fixtex(sp.latex(ap))),
+             st("تكامل كل حد", api.fixtex(sp.latex(F)) + "+C")]
+    return dict(ok=True, title="تكامل (كسور جزئية)", steps=steps, result=S(F) + " + C", latex=api.fixtex(sp.latex(F)) + "+C",
+                check="✓" if nv else ("" if nv is None else "⚠"))
+
+def integral(expr, a=None, b=None):
+    if a in (None, ''):
+        try:
+            r0, ex0 = _run_capped(lambda: _integral_rational(expr), 8)
+            if r0 is not None and r0.get('ok') and r0.get('check') == '✓': return r0
+        except Exception:
+            pass
+        r, ex = _run_capped(lambda: _integral_sym(expr, a, b), 12)
+        if r is not None: return r
+        if ex == 'timeout':
+            return dict(ok=False, title="تكامل", steps=[], result="الحل الرمزي أخد وقت طويل وتوقفت عنه. جرّب مسألة أبسط أو حدد حدود للتكامل عشان أديك قيمة تقريبية.", check="")
+        raise ex
+    f = P(expr); x = autovar(f)
+    A, B = P(a), P(b)
+    num = nerr = None
+    try:
+        num, nerr = _numeric_definite(f, x, A, B)
+    except Exception:
+        num = None
+    r, ex = _run_capped(lambda: _integral_sym(expr, a, b), 4)
+    if r is not None and r.get('ok') and re.search(r'∞|zoo|nan', str(r.get('result'))) and not str(r.get('result')).startswith('≈'):
+        if re.fullmatch(r'-?∞|zoo|nan', str(r.get('result')).strip()):
+            r['result'] = 'التكامل متباعد (القيمة ' + str(r['result']) + ')'
+        else:
+            r['result'] = 'التكامل متباعد'
+        return r
+    if r is not None and r.get('ok'):
+        try:
+            if num is not None and 'نهاية' not in str(r.get('result')):
+                sv = complex(sp.N(PR(r['result'].replace('·', '*').replace('∞', 'oo').replace('≈', '').strip())))
+                if abs(sv - complex(num)) <= 1e-6 * (1 + abs(sv)) or abs(sv) == float('inf'):
+                    return r
+            else:
+                return r
+        except Exception:
+            if num is None: return r
+    if num is not None and abs(num) < 1e12:
+        import mpmath as _mp
+        if f.has(sp.Abs) or f.has(sp.Piecewise):
+            try:
+                from fractions import Fraction as _Fr
+                _fr = _Fr(float(num)).limit_denominator(1000)
+                if abs(float(num) - float(_fr)) < 1e-10 * (1 + abs(float(num))) and not (nerr is not None and nerr > 1e-8):
+                    _ex = sp.Rational(_fr.numerator, _fr.denominator)
+                    return dict(ok=True, title="تكامل محدد", steps=[f"المطلوب: ∫ {S(f)} d{x} من {a} إلى {b}", f"نقسّم عند جذور القيمة المطلقة ونكامل كل جزء: {S(_ex)}"], result=S(_ex), check="تحقق عددي ✓")
+            except Exception: pass
+        txt = _mp.nstr(num, 6 if ((f.has(sp.sin) or f.has(sp.cos)) and (A in (sp.oo, -sp.oo) or B in (sp.oo, -sp.oo))) else 15)
+        st = [f"المطلوب: ∫ {S(f)} d{x} من {a} إلى {b}",
+              f"≈ {txt}  (عددي)"]
+        if nerr is not None and nerr > 1e-8:
+            st.append(f"الخطأ ± {_mp.nstr(nerr, 2)}")
+        return dict(ok=True, title="تكامل محدد (عددي)", steps=st, result="≈ " + txt, check="")
+    return dict(ok=False, title="تكامل", steps=[], result="مقدرتش أحسب التكامل ده، لا رمزياً ولا عددياً (ممكن يكون متباعد).", check="")
+
+def multi_integral(expr, spec):
+    """spec: قائمة [[var, lo, hi], ...] من الداخل للخارج."""
+    f = P(expr); st = [f"تكامل متعدد: ∫ {S(f)} ، بنكامل من الداخل للخارج"]
+    cur = f
+    for i, (v, lo, hi) in enumerate(spec):
+        V = sp.Symbol(v); L, H = P(lo), P(hi)
+        F = sp.integrate(cur, V)
+        new = sp.simplify(F.subs(V, H) - F.subs(V, L))
+        st.append(f"الخطوة {i+1}: نكامل بالنسبة لـ {v} من {S(L)} إلى {S(H)} (باقي المتغيرات ثوابت) → الدالة الأصلية {S(sp.simplify(F))}")
+        st.append(f"بعد التعويض بالحدود: {S(new)}")
+        cur = new
+    try: st.append(f"بالتقريب ≈ {float(cur):.6g}")
+    except Exception: pass
+    return dict(ok=True, title="تكامل متعدد", steps=st, result=S(cur), check="")
+
+# ---------------------------------------------------------------- الرسم
+def plot(expr, lo=-10, hi=10, n=400):
+    lo, hi = float(P(str(lo))), float(P(str(hi)))
+    curves = []
+    for e in [q for q in expr.split(';') if q.strip()][:4]:
+        f = P(e)
+        if x not in f.free_symbols and len(f.free_symbols) == 1:
+            f = f.subs(list(f.free_symbols)[0], x)
+        fn = sp.lambdify(x, f, modules=['math'])
+        pts = []
+        for i in range(n + 1):
+            xv = lo + (hi - lo) * i / n
+            try:
+                yv = float(fn(xv))
+                if math.isnan(yv) or math.isinf(yv) or abs(yv) > 1e6: yv = None
+            except Exception:
+                yv = None
+            pts.append([xv, yv])
+        curves.append(dict(label=S(f), points=pts))
+    extra = []
+    if len(curves) == 1:
+        f = P(expr.split(';')[0])
+        try:
+            rts = [q for q in sp.solve(f, x) if q.is_real and lo <= float(q) <= hi][:6]
+            if rts: extra.append("جذور الدالة (تقاطع مع محور x): " + " ، ".join(S(q) for q in rts))
+            extra.append(f"التقاطع مع محور y: f(0) = {S(f.subs(x, 0))}" if f.subs(x, 0).is_finite else "الدالة غير معرّفة عند x = 0")
+        except Exception:
+            pass
+    return dict(ok=True, title="رسم " + " ، ".join("y = " + c['label'] for c in curves), steps=extra, result="", curves=curves, points=curves[0]['points'])
+
+# ---------------------------------------------------------------- v0.2: ميزات إضافية
+def taylor(expr, a='0', n=5):
+    f = P(expr); A = P(a); n = int(n)
+    name = "ماكلورين" if A == 0 else f"تايلور حول x = {S(A)}"
+    st = [f"متسلسلة {name} حتى الدرجة {n}: f(a) + f'(a)(x−a) + f''(a)(x−a)²/2! + …"]
+    cur = f; terms = []
+    for k in range(n + 1):
+        val = sp.simplify(cur.subs(x, A))
+        st.append(f"f^({k})(x) = {S(cur)} ، عند x = {S(A)} القيمة = {S(val)}")
+        terms.append(val / sp.factorial(k) * (x - A) ** k)
+        if val != 0 and k >= 2: st.append(f"الحد {k}: f^({k})({S(A)})/{k}!·" + (f"x^{k}" if A == 0 else f"(x−{S(A)})^{k}") + f" = {S(terms[-1])}")
+        cur = sp.diff(cur, x)
+    res = sp.Add(*terms)
+    st.append(f"نجمّع الحدود: {S(res)}")
+    ok = sp.simplify(sp.series(f, x, A, n + 1).removeO() - res) == 0
+    return dict(ok=ok, title="متسلسلة " + name, steps=st, result=S(res), check="تم التحقق مع SymPy ✓" if ok else "")
+
+def gradient(expr, vars_='x,y'):
+    f = P(expr); vs = [sp.Symbol(v.strip()) for v in vars_.split(',') if v.strip()]
+    st = []; comps = []
+    for v in vs:
+        st.append(f"∂f/∂{v}: نعتبر باقي المتغيرات ثوابت")
+        sub = []
+        r = _d(f, v, sub); st += ["   " + q for q in sub]
+        r = sp.simplify(r); st.append(f"∂f/∂{v} = {S(r)}"); comps.append(r)
+    res = "(" + " ، ".join(S(c) for c in comps) + ")"
+    hes = sp.hessian(f, vs)
+    st.append(f"مصفوفة هيسيان: {S(hes.tolist())}")
+    return dict(ok=True, title="التدرج (gradient)", steps=st, result="∇f = " + res, check="")
+
+def critical(expr):
+    f = P(expr); fv = sorted(f.free_symbols, key=str)
+    st = []
+    if len(fv) <= 1:
+        v = fv[0] if fv else x
+        d1 = sp.diff(f, v); st.append(f"نشتق: f' = {S(sp.simplify(d1))} ونحلها = 0")
+        sols = sp.solve(d1, v); st.append("النقاط الحرجة: " + (" ، ".join(f"{v} = {S(q)}" for q in sols) or "لا يوجد"))
+        d2 = sp.diff(f, v, 2); st.append(f"المشتقة الثانية f'' = {S(sp.simplify(d2))}")
+        out = []
+        for q in sols:
+            if not q.is_real: continue
+            c = sp.simplify(d2.subs(v, q)); val = sp.simplify(f.subs(v, q))
+            kind = "قيمة صغرى محلية" if c > 0 else "قيمة عظمى محلية" if c < 0 else "اختبار المشتقة الثانية غير حاسم"
+            st.append(f"عند {v} = {S(q)}: f'' = {S(c)} → {kind} ، f = {S(val)}")
+            out.append(f"{v}={S(q)}: {kind} ({S(val)})")
+        return dict(ok=True, title="القيم العظمى والصغرى", steps=st, result=" | ".join(out) or "لا يوجد", check="")
+    fx = [sp.diff(f, v) for v in fv]
+    st.append("نساوي المشتقات الجزئية بصفر: " + " ، ".join(f"∂f/∂{v} = {S(sp.simplify(g))}" for v, g in zip(fv, fx)))
+    sols = sp.solve(fx, fv, dict=True); out = []
+    if len(fv) == 2:
+        a_, b_ = fv; D = sp.hessian(f, fv)
+        st.append(f"D = fxx·fyy − (fxy)² = {S(sp.simplify(D.det()))}")
+        for q in sols:
+            Dv = sp.simplify(D.det().subs(q)); fxx = sp.simplify(D[0, 0].subs(q)); val = sp.simplify(f.subs(q))
+            if not all(sp.sympify(c).is_real for c in q.values()): continue
+            kind = "نقطة سرج" if Dv < 0 else ("قيمة صغرى محلية" if fxx > 0 else "قيمة عظمى محلية") if Dv > 0 else "غير حاسم (D=0)"
+            st.append(f"عند {S(q)}: D = {S(Dv)} ، fxx = {S(fxx)} → {kind} ، f = {S(val)}")
+            out.append(f"{S(q)}: {kind} ({S(val)})")
+    return dict(ok=True, title="النقاط الحرجة", steps=st, result=" | ".join(out) or "لا يوجد", check="")
+
+def tangent(expr, a):
+    f = P(expr); A = P(a)
+    d = sp.diff(f, x); m = sp.simplify(d.subs(x, A)); y0 = sp.simplify(f.subs(x, A))
+    st = [f"f(a) = f({S(A)}) = {S(y0)}", f"f'(x) = {S(sp.simplify(d))} ← الميل عند a = {S(m)}",
+          f"المعادلة y − {S(y0)} = {S(m)}(x − {S(A)})"]
+    res = sp.expand(y0 + m * (x - A))
+    return dict(ok=True, title="معادلة المماس", steps=st, result="y = " + S(res), check="")
+
+def implicit(eq):
+    L, R = (eq.split('=') + ['0'])[:2]
+    F = P(L) - P(R); yy = sp.Function('y')(x)
+    G = F.subs(y, yy); st = ["نشتق الطرفين بالنسبة لـ x وy دالة في x (y' تظهر من قاعدة السلسلة)",
+                             f"d/dx[{S(G)}] = {S(sp.diff(G, x))}"]
+    yp = sp.Symbol('yp'); e = sp.diff(G, x).subs(sp.Derivative(yy, x), yp).subs(yy, y)
+    sol = sp.solve(e, yp)
+    st.append("نحل المعادلة لإيجاد y'")
+    return dict(ok=bool(sol), title="اشتقاق ضمني", steps=st, result="dy/dx = " + (S(sp.simplify(sol[0])) if sol else "؟"), check="")
+
+def ode(eq, ic=''):
+    """مثال: y'+2y=x  أو  y''-3y'+2y=0  والشروط: y(0)=1, y'(0)=0"""
+    import re
+    Y0, Y1, Y2 = sp.symbols('Y0 Y1 Y2'); yf = sp.Function('y'); yx = yf(x)
+    def conv(sd):
+        sd = sd.replace("y''", " Y2 ").replace("y'", " Y1 ")
+        sd = re.sub(r"(?<![A-Za-z])y(?![A-Za-z(])", " Y0 ", sd).replace("y(x)", " Y0 ")
+        return safe_parse(sd, dict(LOCALS, Y0=Y0, Y1=Y1, Y2=Y2))
+    L, R = eq.split('=')
+    F = sp.expand(conv(L) - conv(R))
+    a2, a1, a0 = F.coeff(Y2), F.coeff(Y1), F.coeff(Y0)
+    g = sp.simplify(-(F - a2 * Y2 - a1 * Y1 - a0 * Y0))
+    E = sp.Eq(F.subs({Y2: yx.diff(x, 2), Y1: yx.diff(x), Y0: yx}), 0)
+    st = [f"المعادلة: {S(E.lhs)} = 0"]
+    sol = None
+    linear = F.has(Y1) or F.has(Y2)
+    if a2 != 0 and not any(c.has(x) for c in (a2, a1, a0)) and not F.subs({Y2:0}).has(Y2) and sp.simplify(F - a2*Y2 - a1*Y1 - a0*Y0 + g) == 0:
+        r = sp.Symbol('r'); ch = a2 * r ** 2 + a1 * r + a0
+        rts = sp.roots(sp.Poly(ch, r))
+        st.append("خطية بمعاملات ثابتة من الرتبة الثانية: نفرض y = e^(rx) فتطلع المعادلة المميزة")
+        st.append(f"المعادلة المميزة: {S(ch)} = 0")
+        disc = sp.simplify(a1 ** 2 - 4 * a2 * a0)
+        st.append(f"المميّز Δ = b²−4ac = {S(disc)} ، الجذور: {S(list(rts.keys()))}")
+        if disc > 0: st.append("جذران حقيقيان مختلفان: y = C1·e^(r1 x) + C2·e^(r2 x)")
+        elif disc == 0: st.append("جذر مكرر: y = (C1 + C2 x)·e^(r x)")
+        else: st.append("جذران مركبان α±iβ: y = e^(αx)(C1 cos βx + C2 sin βx)")
+        if g != 0: st.append(f"الطرف الأيمن = {S(g)} ≠ 0 فنضيف حلاً خاصاً (معاملات غير محددة) للحل المتجانس")
+    elif a2 == 0 and a1 != 0 and linear:
+        P_, Q_ = sp.simplify(a0 / a1), sp.simplify(g / a1)
+        if not P_.has(Y0) and not Q_.has(Y0):
+            mu = sp.simplify(sp.exp(sp.integrate(P_, x)))
+            st.append(f"خطية من الرتبة الأولى y' + P y = Q: هنا P = {S(P_)} ، Q = {S(Q_)}")
+            st.append(f"معامل التكامل μ = e^(∫P dx) = {S(mu)}")
+            st.append(f"نضرب الطرفين: (μ y)' = μ Q = {S(sp.simplify(mu * Q_))}")
+            st.append(f"نكامل: μ y = {S(sp.simplify(sp.integrate(mu * Q_, x)))} + C")
+            if Q_ == 0 or True:
+                pass
+    if a2 == 0 and F.has(Y1) and sol is None:
+        try:
+            h = sp.classify_ode(E, yx)
+            if 'separable' in h and not (a1.has(x) is False and a0 != 0 and not a0.has(Y0) and False):
+                st.append("منفصلة المتغيرات: نجمع y مع dy و x مع dx ثم نكامل الطرفين")
+                fy = sp.solve(F, Y1)
+                if fy:
+                    rhs = sp.simplify(fy[0]); gx, hy = sp.factor(rhs).as_independent(Y0)
+                    st.append(f"y' = {S(gx)} · ({S(hy)}) → dy/({S(hy)}) = ({S(gx)}) dx")
+        except Exception:
+            pass
+    sol = sp.dsolve(E, yx)
+    st.append(f"الحل العام: y = {S(sol.rhs)}")
+    res = "y = " + S(sol.rhs)
+    if ic.strip():
+        conds = []
+        for m in re.finditer(r"y('*)\(([^)]*)\)\s*=\s*([^,;]+)", ic):
+            o = len(m.group(1)); xv = P(m.group(2)); val = P(m.group(3))
+            conds.append(sp.Eq(sp.diff(sol.rhs, x, o).subs(x, xv), val))
+        consts = sorted(sol.rhs.free_symbols - {x}, key=str)
+        cs = sp.solve(conds, consts, dict=True) if conds else []
+        if cs:
+            part_sol = sp.simplify(sol.rhs.subs(cs[0]))
+            st.append(f"نعوض الشروط الابتدائية {ic.strip()} فنحصل على الثوابت: {S(cs[0])}")
+            res = "y = " + S(part_sol); sol = sp.Eq(yx, part_sol)
+    chk = sp.checkodesol(E, sol)[0]
+    return dict(ok=True, title="معادلة تفاضلية", steps=st, result=res, check="تم التحقق بالتعويض في المعادلة ✓" if chk else "")
+
+def series_sum(expr, n_lo='1', n_hi='oo', var='n', prod=False):
+    var = (var or 'n').strip() or 'n'
+    if not re.match(r'^[A-Za-z]$', var): raise InputError("اسم المتغير لازم يبقى حرف واحد.")
+    n = sp.Symbol('n', integer=True, positive=True)
+    f0 = P(expr); vs = sp.Symbol(var)
+    if not f0.has(vs) and len(f0.free_symbols) == 1:
+        vs = list(f0.free_symbols)[0]; var = vs.name
+    f = f0.subs(vs, n)
+    lo, hi = P(n_lo), P(n_hi)
+    if lo.has(vs) or hi.has(vs): raise InputError("حدود المجموع ما ينفعش تحتوي على متغير المجموع.")
+    sym = "Π" if prod else "Σ"
+    st = [f"{sym} {S(f0)} ، {var} من {n_lo} إلى {n_hi}"]
+    if hi == sp.oo and not prod:
+        try:
+            # اختبار الحد النوني + المتسلسلات المعروفة (p و هندسية)
+            if not f.free_symbols - {n}:
+                L_ = sp.limit(f, n, sp.oo)
+                if L_ != 0:
+                    st.append(f"اختبار الحد النوني: lim aₙ = {S(L_)} ≠ 0 فالمتسلسلة تتباعد")
+                if L_ == 0: st.append(f"اختبار الحد النوني: lim aₙ = 0 (اختبار غير حاسم)")
+                pw = sp.simplify(1 / f)
+                pp = sp.Poly(pw, n) if pw.is_polynomial(n) else None
+                if pp is not None and pp.is_monomial and pp.degree() >= 1 and pp.LC() == 1:
+                    st.append(f"متسلسلة p: Σ 1/n^p تتقارب لو p > 1 وتتباعد لو p ≤ 1 ، هنا p = {pp.degree()} " + ("فتتقارب" if pp.degree() > 1 else "فتتباعد"))
+                rr = sp.simplify(f.subs(n, n + 1) / f)
+                if not rr.has(n) and not rr.free_symbols and rr != 1:
+                    st.append(f"متسلسلة هندسية: r = {S(rr)} ، " + ("|r| < 1 فتتقارب" if abs(rr) < 1 else "|r| ≥ 1 فتتباعد"))
+        except Exception:
+            pass
+        try:
+            _pz = {sy: sp.Symbol(sy.name, positive=True) for sy in f.free_symbols if sy != n}
+            ratio = sp.limit(sp.Abs(sp.simplify(f.subs(n, n + 1) / f)).subs(_pz), n, sp.oo)
+            if ratio.free_symbols: st.append(f"اختبار النسبة: lim |a(n+1)/a(n)| = {S(ratio)}")
+            else: st.append(f"اختبار النسبة: lim |a(n+1)/a(n)| = {S(ratio)} " + ("< 1 فتتقارب" if ratio < 1 else "> 1 فتتباعد" if ratio > 1 else "= 1 غير حاسم"))
+        except Exception: pass
+    note = ""
+    if prod:
+        res = sp.product(f, (n, lo, hi))
+    else:
+        res = None
+        try:
+            r = sp.simplify(f.subs(n, n + 1) / f)
+            if not r.has(n) and r != 1 and r.free_symbols and hi != sp.oo:
+                a0 = sp.simplify(f.subs(n, lo)); N = sp.simplify(hi - lo + 1)
+                res = sp.simplify(a0 * (1 - r ** N) / (1 - r))
+                st.append(f"مجموع هندسي: a·(1 − r^N)/(1 − r) ، a = {S(a0)} ، r = {S(r)} ، N = {S(N)}")
+                note = " (r ≠ 1)"
+        except Exception: res = None
+        if res is None: res = sp.summation(f, (n, lo, hi))
+    if res.has(sp.Sum, sp.Product): raise InputError("مفيش صيغة مغلقة للمجموع ده.")
+    ok = True; chk = ""
+    try:
+        if hi != sp.oo and hi.is_number and lo.is_number and hi - lo <= 200:
+            pts = {sy: sp.Rational(3, 2) for sy in f.free_symbols if sy != n}
+            direct = sp.Integer(1) if prod else sp.Integer(0)
+            for k in range(int(lo), int(hi) + 1): direct = direct * f.subs(n, k) if prod else direct + f.subs(n, k)
+            ok = abs(complex(sp.N((direct - res).subs(pts)))) < 1e-8
+            chk = "تم التحقق بالجمع المباشر ✓" if ok else "تحذير: النتيجة مختلفة عن الجمع المباشر"
+    except Exception: pass
+    st.append(("الضرب = " if prod else "المجموع = ") + S(res) + note)
+    return dict(ok=ok, title="حاصل ضرب" if prod else "مجموع", steps=st, result=S(res) + note, check=chk)
+
+def solve_eq(expr):
+    if '=' in expr: L, R = expr.split('='); f = P(L) - P(R)
+    else: f = P(expr)
+    st = [f"نحل {S(f)} = 0", f"نحلل: {S(sp.factor(f))}"]
+    sol = sp.solve(f, x)
+    return dict(ok=True, title="حل معادلة", steps=st, result=" ، ".join(f"x = {S(q)}" for q in sol) or "لا يوجد حل", check="")
+
+def area(f1, f2, lo='', hi=''):
+    F, G = P(f1), P(f2 or '0')
+    st = [f"المساحة بين y = {S(F)} و y = {S(G)}"]
+    if lo == '' or hi == '':
+        pts = sorted([q for q in sp.solve(sp.Eq(F, G), x) if q.is_real]); st.append(f"نقط التقاطع: x = {S(pts)}")
+    else: pts = [P(lo), P(hi)]
+    tot = 0
+    for a_, b_ in zip(pts, pts[1:]):
+        mid = (a_ + b_) / 2; top = F if F.subs(x, mid) >= G.subs(x, mid) else G; bot = G if top == F else F
+        v = sp.integrate(top - bot, (x, a_, b_)); st.append(f"من {S(a_)} إلى {S(b_)}: ∫({S(top)} − ({S(bot)})) dx = {S(sp.simplify(v))}"); tot += v
+    return dict(ok=True, title="المساحة", steps=st, result=S(sp.simplify(tot)), check="")
+
+# ---------------------------------------------------------------- واجهة JSON
+def run(kind, a="", b="", c="", d=""):
+    try:
+        if kind == 'diff': r = derivative(a, int(b or 1))
+        elif kind == 'limit': r = limit(a, b, c)
+        elif kind == 'simplify': r = simplify(a)
+        elif kind == 'int': r = integral(a, b, c)
+        elif kind == 'multi':
+            r = multi_integral(a, json.loads(b))
+        elif kind == 'plot': r = plot(a, b or -10, c or 10)
+        elif kind == 'taylor': r = taylor(a, b or '0', c or 5)
+        elif kind == 'grad': r = gradient(a, b or 'x,y')
+        elif kind == 'crit': r = critical(a)
+        elif kind == 'tangent': r = tangent(a, b)
+        elif kind == 'implicit': r = implicit(a)
+        elif kind == 'ode': r = ode(a, b)
+        elif kind == 'series': r = series_sum(a, b or '1', c or 'oo')
+        elif kind == 'solve': r = solve_eq(a)
+        elif kind == 'area': r = area(a, b, c, d)
+        else: r = dict(ok=False, steps=[], result="نوع غير معروف", title="")
+    except Exception as e:
+        r = dict(ok=False, title="خطأ", steps=[], result="مقدرتش أفهم المسألة: راجع الكتابة (مثال: x^2*sin(x))", check=str(e)[:80])
+    return json.dumps(r, ensure_ascii=False)
