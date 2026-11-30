@@ -1189,3 +1189,90 @@ def check_answer(topic, expr, user):
     U = P(user)
     ok = same(ans, U) or (topic == 'int' and sp.simplify(ans - U).is_constant())
     return dict(ok=True, correct=bool(ok), expected=S(ans), title="نتيجة التدريب", steps=[], result=("إجابة صحيحة 🎉" if ok else "إجابة غير صحيحة، الصح: " + S(ans)))
+
+
+_NF_MAX = 10 ** 15
+
+
+def _nf_fmt(f):
+    return "·".join(("%d^%d" % (p, e)) if e > 1 else str(p) for p, e in sorted(f.items()))
+
+
+def _nf_tex(f):
+    return "\\cdot ".join(("%d^{%d}" % (p, e)) if e > 1 else str(p) for p, e in sorted(f.items()))
+
+
+def _nfs(*segs):
+    """خطوة جاهزة: ('t', نص) أو ('m', لاتكس)."""
+    sg = [dict(k=k, v=v) for k, v in segs]
+    return dict(t=" ".join(v for _, v in segs), ar='خطوة', en='Step', segs=sg)
+
+
+def numfacts(op, n):
+    """حقائق عن عدد صحيح: تحليل لعوامل أولية / هل هو أولي / القواسم."""
+    n = int(n)
+    if n > _NF_MAX:
+        raise InputError("العدد كبير جداً (لحد 10^15).")
+    if n < 1:
+        raise InputError("اكتب عدد صحيح موجب.")
+    f = sp.factorint(n) if n > 1 else {}
+    isp = n > 1 and len(f) == 1 and list(f.values())[0] == 1
+    tau = 1
+    sig = 1
+    for p, e in f.items():
+        tau *= (e + 1)
+        sig *= (p ** (e + 1) - 1) // (p - 1)
+    sections = []
+    if op == 'prime':
+        import math as _m
+        r_ = _m.isqrt(n)
+        if n == 1:
+            return dict(ok=True, title="هل العدد أولي؟", steps=[_nfs(('m', '1 = 1'))], result="1 مش عدد أولي", check="")
+        st = [_nfs(('m', '\\sqrt{%d} \\approx %d' % (n, r_)))]
+        if isp:
+            st.append(_nfs(('t', 'نجرب القسمة على الأعداد الأولية حتى'), ('m', str(r_)), ('t', 'مفيش قاسم')))
+            res = "%d عدد أولي" % n
+        else:
+            p0 = min(f)
+            st.append(_nfs(('m', '%d \\div %d = %d' % (n, p0, n // p0))))
+            st.append(_nfs(('t', 'إذن:'), ('m', '%d = %s' % (n, _nf_tex(f)))))
+            res = "%d مش عدد أولي" % n
+        return dict(ok=True, title="هل العدد أولي؟", steps=st, result=res, check="")
+    if op == 'div':
+        ds = sorted(sp.divisors(n))
+        lst = ", ".join(str(d) for d in ds[:200]) + (" …" if len(ds) > 200 else "")
+        st = []
+        if n > 1:
+            st.append(_nfs(('m', '%d = %s' % (n, _nf_tex(f)))))
+        st.append(_nfs(('t', 'عدد القواسم'), ('m', '= ' + ("".join("(%d+1)" % e for e in f.values()) if f else "1") + ' = %d' % tau)))
+        st.append(_nfs(('t', 'إذن: القواسم'), ('m', lst.replace('…', '\\ldots'))))
+        sections = [dict(title="عدد القواسم", value=str(tau)), dict(title="مجموع القواسم", value=str(sig))]
+        return dict(ok=True, title="قواسم", steps=st, result=lst, check="", sections=sections)
+    if n == 1:
+        return dict(ok=True, title="تحليل لعوامل أولية", steps=[_nfs(('m', '1 = 1'))], result="1", check="")
+    st = [_nfs(('t', 'نحلل'), ('m', str(n)), ('t', 'لعوامل أولية'))]
+    cur = n
+    if not isp:
+        for p, e in sorted(f.items()):
+            for _ in range(e):
+                st.append(_nfs(('m', '%d \\div %d = %d' % (cur, p, cur // p))))
+                cur //= p
+    st.append(_nfs(('t', 'إذن:'), ('m', '%d = %s' % (n, _nf_tex(f)))))
+    if isp:
+        sections.append(dict(title="عدد أولي", value="✓"))
+    sections += [dict(title="عدد القواسم", value=str(tau)), dict(title="مجموع القواسم", value=str(sig))]
+    ok = sp.Mul(*[sp.Integer(p) ** e for p, e in f.items()]) == n
+    return dict(ok=ok, title="تحليل لعوامل أولية", steps=st, result=_nf_fmt(f), latex=_nf_tex(f), check="تحقق: ضرب العوامل يرجّع %d ✓" % n if ok else "", sections=sections)
+
+
+def numfacts_parse(raw):
+    """(op, n) لو النص طلب حقائق عن عدد، وإلا None."""
+    s = raw.strip()
+    m = re.match(r'(?is)^(?:prime\s+factors?(?:\s+of)?|prime\s+factori[sz]ation(?:\s+of)?|factori[sz]e|factor|تحليل|حلل|عوامل(?:\s+اولية|\s+أولية)?)\s+(\d+)$', s)
+    if m: return ('pf', int(m.group(1)))
+    m = re.match(r'(?is)^(?:divisors?(?:\s+of)?|factors\s+of|قواسم|القواسم)\s+(\d+)$', s)
+    if m: return ('div', int(m.group(1)))
+    m = (re.match(r'(?is)^is\s+(\d+)\s+(?:a\s+)?prime\s*\??$', s) or re.match(r'(?is)^(?:isprime|prime|primality|هل)\s+(\d+)(?:\s+(?:اولي|أولي|عدد\s+اولي|عدد\s+أولي))?\s*\??$', s)
+         or re.match(r'(?is)^(\d+)\s+(?:is\s+)?(?:prime|اولي|أولي)\s*\??$', s))
+    if m: return ('prime', int(m.group(1)))
+    return None

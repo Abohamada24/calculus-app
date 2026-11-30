@@ -564,6 +564,8 @@ def smart(text, opts=None):
     if re.fullmatch(r'[\d\s.]*\d\s*\.\s*\.+\s*\d[\d\s.]*', raw): raise InputError("⚠ نقطتين ورا بعض")
     if re.fullmatch(r'\s*\d+,\d+\s*[+\-*/^]\s*[\d,]+(?:\s*[+\-*/^]\s*[\d,]+)*\s*', raw) and raw.count(',') == 1:
         raw = raw.replace(',', '.')
+    _nf = A.numfacts_parse(raw)
+    if _nf: return dict(route='numfacts', args=(_nf[0], str(_nf[1])))
     _pr = _routine_route(raw) or _partial_route(raw)
     if _pr: return _pr
     E._check_words(raw)
@@ -753,6 +755,17 @@ def calc(text):
     _n = sp.N(ex, 15)
     if _n.is_real and not ex.is_Integer:
         r['decimal'] = _decfmt(_n)
+    if re.fullmatch(r'\s*\d{2,15}\s*', text) and ex.is_Integer:
+        try:
+            _f = sp.factorint(int(ex)); _tau = 1
+            for _e in _f.values(): _tau *= (_e + 1)
+            _sec = []
+            if len(_f) == 1 and list(_f.values())[0] == 1: _sec.append(dict(title="عدد أولي", value="✓"))
+            else: _sec.append(dict(title="عوامل أولية", latex=A._nf_tex(_f)))
+            _sec.append(dict(title="عدد القواسم", value=str(_tau)))
+            r['sections'] = _sec
+        except Exception:
+            pass
     return r
 
 def _powfn(t):
@@ -1008,6 +1021,7 @@ def exec_route(route, args, kind_hint=None):
     if route == 'ode': return ODS.solve_ode(args[0] + (', ' + args[1] if len(args) > 1 and args[1] else '')), 'ode', args[0]
     if route == 'odesys': return ODS.solve_system(args[0]), 'odesys', args[0]
     if route == 'comb': return A.comb(args[0]), 'comb', args[0]
+    if route == 'numfacts': return A.numfacts(args[0], int(args[1])), 'numfacts', args[1]
     if route == 'base': return A.base_conv(args[0]), 'base', args[0]
     if route == 'units':
         try:
@@ -1039,6 +1053,8 @@ def _label(msg):
     if 'متباعد' in m: return 'متباعد'
     if 'غير معرّف' in m: return 'غير معرّف'
     if m.strip().startswith('⚠') and len(m.strip()) < 40 and 'تعذّر' not in m: return m.strip().split('  ')[0]
+    if 'العدد كبير جداً' in m: return '⚠ عدد كبير'
+    if 'عدد صحيح موجب' in m: return '⚠ عدد صحيح موجب'
     if 'الأس كبير' in m: return '⚠ الأس كبير'
     if 'det = 0' in m or 'det=0' in m: return '⚠ det = 0 (مفيش معكوس)'
     if 'التقطير' in m or 'not diagonalizable' in m: return '⚠ مش قابلة للتقطير'
