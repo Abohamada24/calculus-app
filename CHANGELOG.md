@@ -2,6 +2,13 @@
 
 All notable changes, newest first. Each version has its own [GitHub release](https://github.com/Abohamada24/calculus-app/releases) with the APK and source zip. Starts at v0.8.
 
+## v0.20
+
+### New: expandable sub-steps
+- Step-by-step solutions now show the main steps first. A step that has detail (integration by parts, substitution, rewriting, partial fractions) gets a "Details (n)" button that opens its sub-steps, numbered 4.1, 4.2, 4.2.1 and so on.
+- PDF export always includes all sub-steps.
+- Tests: tests/ui/gsub.js (9 checks, including 12 generated problems). Engine unchanged from v0.19.
+
 ## v0.19
 
 ### Fix: typesetting leaks
