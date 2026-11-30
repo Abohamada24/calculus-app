@@ -2,6 +2,12 @@
 
 All notable changes, newest first. Each version has its own [GitHub release](https://github.com/Abohamada24/calculus-app/releases) with the APK and source zip. Starts at v0.8.
 
+## v0.16
+
+### New: guided mode for beginners (P0.1 of the usability audit)
+- A 🎓 button in the top bar opens "عاوز تعمل ايه؟": six friendly cards - اشتقاق، تكامل، نهاية، حل معادلة، رسم، تايلور - each with a one-line plain explanation, a ready example that fills the input, and simple fields where needed (limit point, integral bounds, Taylor point and order). The card composes the right command and runs it, so you don't need to know the syntax. Fully translated into all 7 languages.
+- Engine unchanged byte-for-byte from v0.15 (hash-verified); its full green battery carries. New regression: tests/ui/guided.js (15 checks: composed command strings, overlay cards, example-fill flow, real engine result, Arabic and Spanish rendering, no TeX leaks). Re-run this round: guided 15/15, keypad press 0 failures, i18n steps_class ALL GREEN.
+
 ## v0.15
 
 ### Fixed (two language classes)
