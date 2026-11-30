@@ -27,17 +27,19 @@ Default language: **English**. Also Arabic, Spanish, French, German, Portuguese,
 APKs are in the Releases (or the `apk/` folder). Pick the one for your phone:
 | File | For |
 |---|---|
-| `d-dx-v0.7-arm64-v8a.apk` | most modern Android phones |
-| `d-dx-v0.7-armeabi-v7a.apk` | older 32-bit ARM phones |
-| `d-dx-v0.7-x86_64.apk` / `-x86.apk` | emulators, x86 Android devices |
-| `d-dx-v0.7-universal.apk` | all of the above in one (bigger) |
+| `d-dx-v0.8-arm64-v8a.apk` | most modern Android phones |
+| `d-dx-v0.8-armeabi-v7a.apk` | older 32-bit ARM phones |
+| `d-dx-v0.8-x86_64.apk` / `-x86.apk` | emulators, x86 Android devices |
+| `d-dx-v0.8-universal.apk` | all of the above in one (bigger) |
 
 The APKs are signed with a **debug key** (not a Play Store release). Android will ask to allow installs from this source.
 Earlier versions of the app were tested by the user on one real phone. The per-architecture builds were built and
-signature-checked but not run on devices, and v0.7 itself was tested only in a headless browser, not on a phone.
+signature-checked but not run on devices, and v0.8 itself was tested only in a headless browser, not on a phone.
 
-## Not available yet
-Windows / Linux / macOS versions. The app is an Android app (WebView + embedded Python engine).
+## Desktop (Windows, macOS, Linux)
+Same engine and screen, offline, runs in your browser on 127.0.0.1. See [`desktop/README.md`](desktop/README.md).
+Ready-made zips come from the "Desktop builds" workflow (Actions tab). Linux was tested by the author;
+**Windows and macOS builds are untested on real machines and unsigned.**
 
 ## Build from source
 Requirements: JDK 17, Android SDK (build-tools, platform 34), Gradle 8.7.
