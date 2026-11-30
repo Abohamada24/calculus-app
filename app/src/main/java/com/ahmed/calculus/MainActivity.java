@@ -5,6 +5,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.speech.RecognizerIntent;
 import android.util.Base64;
@@ -38,7 +39,36 @@ public class MainActivity extends Activity {
         }});
     }
 
+    private Uri camUri;
+
     public class Bridge {
+        @JavascriptInterface
+        public void pickImage() {
+            runOnUiThread(new Runnable() { public void run() {
+                try {
+                    Intent g = new Intent(Intent.ACTION_GET_CONTENT);
+                    g.setType("image/*");
+                    Intent ch = Intent.createChooser(g, "صورة");
+                    if (android.os.Build.VERSION.SDK_INT >= 29) {
+                        try {
+                            android.content.ContentValues cv = new android.content.ContentValues();
+                            cv.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "scan_" + System.currentTimeMillis() + ".jpg");
+                            cv.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                            camUri = getContentResolver().insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+                            if (camUri != null) {
+                                Intent cam = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+                                cam.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, camUri);
+                                ch.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{cam});
+                            }
+                        } catch (Throwable e) { camUri = null; }
+                    }
+                    startActivityForResult(ch, 78);
+                } catch (Throwable e) {
+                    Toast.makeText(MainActivity.this, "مفيش تطبيق صور على الجهاز", Toast.LENGTH_LONG).show();
+                }
+            }});
+        }
+
         @JavascriptInterface
         public void run(final int id, final String kind, final String a, final String b, final String c, final String d) {
             if (!KINDS.contains(kind)) { deliver(id, errJson("عملية غير مسموحة", "النوع غير معروف")); return; }
@@ -165,6 +195,43 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == 78) {
+            Uri u = null;
+            if (res == RESULT_OK) u = (data != null && data.getData() != null) ? data.getData() : camUri;
+            final Uri src = u;
+            final Uri cam = camUri;
+            camUri = null;
+            if (src != null) {
+                new Thread(new Runnable() { public void run() {
+                    try {
+                        android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+                        o.inJustDecodeBounds = true;
+                        java.io.InputStream in = getContentResolver().openInputStream(src);
+                        android.graphics.BitmapFactory.decodeStream(in, null, o);
+                        in.close();
+                        int k = 1;
+                        while (Math.max(o.outWidth, o.outHeight) / k > 2400) k *= 2;
+                        o = new android.graphics.BitmapFactory.Options();
+                        o.inSampleSize = k;
+                        in = getContentResolver().openInputStream(src);
+                        android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeStream(in, null, o);
+                        in.close();
+                        if (bm != null) {
+                            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                            bm.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, bo);
+                            final String b64 = Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP);
+                            runOnUiThread(new Runnable() { public void run() {
+                                web.evaluateJavascript("window.__native_image('" + b64 + "')", null);
+                            }});
+                        }
+                    } catch (Throwable e) { }
+                    try { if (cam != null) getContentResolver().delete(cam, null, null); } catch (Throwable e) { }
+                }}).start();
+            } else if (cam != null) {
+                try { getContentResolver().delete(cam, null, null); } catch (Throwable e) { }
+            }
+            return;
+        }
         if (req == 77 && res == RESULT_OK && data != null) {
             ArrayList<String> r = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
             if (r != null && !r.isEmpty()) {
