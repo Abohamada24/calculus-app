@@ -594,7 +594,7 @@ def _z_rule(p_, n_):
     return "نستخدم التعريف Z{x[n]} = Σ x[n]·z^(−n) من n=0 حتى ∞"
 
 def ztransform(expr, inverse=False):
-    z_ = sp.Symbol('z', positive=True)
+    z_ = sp.Symbol('z')  # محايد: الأقطاب السالبة (متعاقبة الإشارة) حلول صحيحة، الافتراض الموجب كان بيرفضها
     n_ = sp.Symbol('n', integer=True, nonnegative=True)
     if not inverse:
         f = P(expr).subs(sp.Symbol('n'), n_)
@@ -657,6 +657,17 @@ def ztransform(expr, inverse=False):
         tot += r
     return dict(ok=True, title="معكوس Z", steps=st, result=S(sp.simplify(tot)) + "   (n ≥ 0)", check="")
 
+def _par_fix(r, v):
+    """تصحيح الزوجية: لو f زوجية حقيقية فالتحويل لازم يكون زوجي. sympy أحياناً يرجع e^(−a·v) الصحيحة لـ v≥0 بس؛ نثبتها بـ |v| بعد فحص عددي."""
+    try:
+        if not r.has(v): return r
+        rp = complex(sp.N(r.subs(v, 2.3))); rn = complex(sp.N(r.subs(v, -2.3)))
+        if abs(rp - rn) <= 1e-9 * (1 + abs(rp)): return r
+        if abs(rp.imag) > 1e-9 * (1 + abs(rp.real)): return r
+        return sp.simplify(r.subs(v, sp.Abs(v)))
+    except Exception:
+        return r
+
 def fourier_transform(expr, inverse=False):
     w_ = sp.Symbol('w', real=True)
     if not inverse:
@@ -665,10 +676,19 @@ def fourier_transform(expr, inverse=False):
         r = sp.fourier_transform(f, x, w_ / (2 * sp.pi))
         r = sp.simplify(r)
         if r.has(sp.FourierTransform): raise InputError("مفيش صيغة جاهزة لتحويل فورييه ده")
+        try:
+            if sp.simplify(f - f.subs(x, -x)) == 0: r = _par_fix(r, w_)
+        except Exception: pass
         st.append("نستخدم جدول فورييه والخواص (الخطية، الإزاحة، القياس)")
         return dict(ok=True, title="تحويل فورييه", steps=st, result=S(r), check="")
     F = P(expr).subs(sp.Symbol('w'), w_)
-    r = sp.simplify(sp.inverse_fourier_transform(F, w_, x, ) if False else sp.inverse_fourier_transform(F, w_, x / (2 * sp.pi)) )
+    r = sp.inverse_fourier_transform(F, w_, x / (2 * sp.pi))
+    r = sp.simplify(r)
+    if r.has(sp.InverseFourierTransform): raise InputError("مفيش صيغة جاهزة لمعكوس فورييه ده")
+    r = sp.simplify(r / (2 * sp.pi))  # sympy بيرجع 2π·f بالاصطلاح ده
+    try:
+        if sp.simplify(F - F.subs(w_, -w_)) == 0: r = _par_fix(r, x)
+    except Exception: pass
     return dict(ok=True, title="معكوس فورييه", steps=["f(t) = (1/2π)∫ F(ω) e^(iωt) dω"], result=S(r), check="")
 
 

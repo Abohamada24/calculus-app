@@ -78,16 +78,36 @@ def _bad(e):
     return e is None or e.has(sp.InverseLaplaceTransform) or e.has(sp.LaplaceTransform) or e.has(sp.Integral) or e.has(sp.nan) or e.has(sp.zoo)
 
 
+def _safe_pt(F, s_, base=3.7):
+    """نقطة فحص يمين كل قطب (منطقة التقارب): base أو أكبر جزء حقيقي لأقطاب F + 1.3. بدونها الكسر A/(s-a)^n بـ a>base يدّعي فشل ناتج صحيح."""
+    b = base
+    try:
+        dn = sp.denom(sp.together(F))
+        if dn.has(s_):
+            roots = []
+            try:
+                roots = [complex(p, 0).real if p.is_real else complex(sp.re(p), sp.im(p)).real for p in sp.roots(dn, s_)]
+            except Exception:
+                roots = []
+            if not roots:
+                try: roots = [complex(p).real for p in sp.nroots(dn, maxsteps=200)]
+                except Exception: roots = []
+            if roots: b = max(b, max(roots) + 1.3)
+    except Exception:
+        pass
+    return b
+
 def _verify_inv(F, r, s_, tt):
-    """تحقق عددي مستقل: لابلاس عددي للناتج عند s=3.7 لازم يساوي F(3.7). True لو مش قابل للفحص."""
+    """تحقق عددي مستقل: لابلاس عددي للناتج عند s=_safe_pt لازم يساوي F عند نفس النقطة. True لو مش قابل للفحص."""
     try:
         if (F.free_symbols | r.free_symbols) - {s_, tt}: return True
         if r.has(sp.Heaviside) or r.has(sp.DiracDelta): return True
         import mpmath as _mp
+        s0 = _safe_pt(F, s_)
         fn = sp.lambdify(tt, r, 'mpmath')
-        sv = _mp.mpf('3.7')
+        sv = _mp.mpf(s0)
         back = _mp.quad(lambda u: _mp.e ** (-sv * u) * fn(u), [0, 1, 4, 12, 40])
-        ref = complex(sp.N(F.subs(s_, sp.Float('3.7'))))
+        ref = complex(sp.N(F.subs(s_, sp.Float(s0))))
         return abs(complex(back) - ref) <= 1e-5 * (1 + abs(ref))
     except Exception:
         return True
@@ -155,7 +175,11 @@ def _chk_lap(F, f, s_, tt):
     try:
         g = sp.inverse_laplace_transform(F, s_, tt).replace(sp.Heaviside(tt), 1)
         return sp.simplify(g - f) == 0 or abs(complex(sp.N((g - f).subs(tt, 1.3)))) < 1e-9
-    except Exception: return False
+    except Exception:
+        try:
+            s0 = _safe_pt(F, s_)
+            return abs(complex(sp.N((sp.laplace_transform(f, tt, s_, noconds=True) - F).subs(s_, s0)))) < 1e-6
+        except Exception: return False
 
 def ilaplace(expr):
     s_ = sp.Symbol('s', positive=True); tt = sp.Symbol('t', positive=True)
@@ -192,7 +216,7 @@ def ilaplace(expr):
     chk = ""
     try:
         back = sp.laplace_transform(res, tt, s_, noconds=True)
-        if abs(complex(sp.N((back - F).subs(s_, 2.7)))) < 1e-9: chk = "✓"
+        if abs(complex(sp.N((back - F).subs(s_, _safe_pt(F, s_, 2.7))))) < 1e-9: chk = "✓"
     except Exception: pass
     return _res("معكوس لابلاس", steps, res, chk)
 
