@@ -14,4 +14,7 @@ for c,route in [("integral(x^2,(x,0,1))",'int'),("int(sin(x), x, 0, pi)",'int'),
 for c,exp in [("integral(x^2,(x,0,1))","1/3"),("diff(x^3, x)","3")]:
     r=api.run_limited('live',c,'','','',30); d=json.loads(r) if isinstance(r,str) else r
     if exp not in str(d.get('result')): bad+=1; print('FAIL',c,d.get('result'))
+for c,lo,hi in [("integral x^(2) e^(x) dx",'',''),("integral x^2 e^x dx",'',''),("integral 2^3 x dx",'2','3'),("integral _0^pi sin(x) dx",'0','pi')]:
+    a=api.smart(c)['args']
+    if (a[1],a[2])!=(lo,hi): bad+=1; print('FAIL limits',c,a)
 print('paste_suite fails',bad)
