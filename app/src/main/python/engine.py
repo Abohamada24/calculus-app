@@ -71,6 +71,8 @@ def norm(s):
     s = re.sub(r'(?<=[\w)])\s+!(?!=)', '!', s)
     s = re.sub(r'(?i)(?<![A-Za-z])(' + _FRE + r')(?![A-Za-z])', lambda m: m.group(1).lower(), s)
     s = re.sub(r'\|([^|]+)\|', r'abs(\1)', s)
+    # tan^6 x ، tan^(6)x ، sin^2 2x -> tan(x)^6 (قوة الدالة قبل المتغير)
+    s = re.sub(r'(?<![A-Za-z])(' + _FRE + r')\s*\^\s*\(?\s*(\d+)\s*\)?\s*([A-Za-z])(?![A-Za-z(])', lambda m: m.group(1) + '(' + m.group(3) + ')^' + m.group(2), s)
     # sinx, sin x, sin2x -> sin(x)
     def fix(m):
         return m.group(1) + '(' + m.group(2) + ')'
@@ -201,7 +203,7 @@ def _check_words(s):
             raise InputError("⚠ %s من غير دالة" % ("d/dx" if w == "diff" else w))
         if w in _FNW and (nxt == '' or nxt in '+*/,)=<>'):
             raise InputError("⚠ %s من غير قيمة" % w)
-    _allow = set(_safe_globals()) | set(_OPW) | set(_FNW) | {'Gam', 'prod', 'arcsin', 'arccos', 'arctan', 'asin', 'acos', 'atan', 'Heaviside', 'DiracDelta', 'sinc', 'int', 'integral', 'sum', 'sgn', 'abs', 'ln', 'e', 'cosec', 'ceil', 'round', 'log10', 'log2', 'cbrt', 'mod', 'Mod', 'sqrt', 'dx', 'dy', 'dz', 'dt', 'du', 'left', 'right', 'frac', 'cdot', 'operatorname', 'mathrm', 'text'}
+    _allow = set(_safe_globals()) | set(_OPW) | set(_FNW) | {'of', 'from', 'to', 'the', 'wrt', 'Gam', 'prod', 'arcsin', 'arccos', 'arctan', 'asin', 'acos', 'atan', 'Heaviside', 'DiracDelta', 'sinc', 'int', 'integral', 'sum', 'sgn', 'abs', 'ln', 'e', 'cosec', 'ceil', 'round', 'log10', 'log2', 'cbrt', 'mod', 'Mod', 'sqrt', 'dx', 'dy', 'dz', 'dt', 'du', 'left', 'right', 'frac', 'cdot', 'operatorname', 'mathrm', 'text'}
     for m in re.finditer(r'(?<![A-Za-z_0-9])([A-Za-z]{2,})\s*\(', s):
         w = m.group(1)
         if w not in _allow and not re.fullmatch(r'D\d_.*', w) and w not in DEFS:
@@ -1193,6 +1195,8 @@ def integral(expr, a=None, b=None):
             import tricks as _tk
             _r0, _e0 = _run_capped(lambda: _tk.trigratio(_f0, _x0, None, None, S), 6)
             if _r0 is not None and _r0.get('ok'): return _r0
+            if any(p_.exp.is_Integer and abs(int(p_.exp)) > 60 and p_.base.has(sp.sin, sp.cos, sp.tan, sp.cot, sp.sec, sp.csc) for p_ in _f0.atoms(sp.Pow)):
+                return dict(ok=False, title="تكامل", steps=[], result="⚠ مفيش صيغة بسيطة للتكامل غير المحدد مع أس كبير زي ده. جرّب تكامل محدد (مثلاً من 0 إلى π/2) وهيطلع بخاصية الانعكاس.", check="", error=True)
         except Exception:
             pass
         try:

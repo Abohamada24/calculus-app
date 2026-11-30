@@ -459,7 +459,7 @@ def strip_kw(text):
     for kind, words in KW:
         for w in sorted(words, key=len, reverse=True):
             if low.startswith(w.lower()) and (len(s) == len(w) or not s[len(w)].isalpha() or ARABIC.match(w[0]) or w in ('∫', 'd/dx')):
-                return kind, s[len(w):].strip(' :')
+                return kind, re.sub(r'(?i)^of\s+(?=\S)', '', s[len(w):].strip(' :'))
     return None, s
 
 def suggestions(expr_text):
@@ -606,6 +606,7 @@ def smart(text, opts=None):
     opts = opts or {}
     raw = text.strip()
     raw = re.sub(r'(?i)\s+as\s+([A-Za-z]\s*(?:->|→))', r' \1', raw)
+    if '=' in raw and 'd' in raw: raw = ODS.canon_deriv(raw, partial=False)
     _o, _c = raw.count('('), raw.count(')')
     if _o != _c: raise InputError("⚠ الأقواس مش متساوية: %d فتح و %d قفل" % (_o, _c))
     if re.search(r'__|[`"]|\.\s*[A-Za-z_]', raw): raise InputError("فيه رموز مش مسموحة في المدخل (مثل ' \" أو نقطة قبل حرف). اكتب المعادلة بالصيغة العادية.")
@@ -740,6 +741,7 @@ def smart(text, opts=None):
     if st.startswith('[['):
         M = A.parse_matrix(st)
         return dict(route='matrix', args=('det' if M.is_square else 'rref', st, ''), suggest=[dict(l=n_, k='matrix', a=n_, b=st) for n_ in ('det', 'inv', 'rank', 'rref', 'eig', 'transpose', 'lu', 'qr')])
+    st = ODS.canon_deriv(st)
     st = ODS.fixdp(st)
     if '=' in st and re.search(ODS._DRE + r'|(?<![A-Za-z])d\d?[xyzt]\s*\)?\s*/', st):
         raw_ = st

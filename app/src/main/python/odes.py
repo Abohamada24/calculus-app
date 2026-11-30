@@ -26,6 +26,27 @@ def fixdp(t):
         t = re.sub(r'((?<![A-Za-z])d[xyzt])\s*\(', r'\1*(', t)
     return t
 
+def canon_deriv(t, partial=True):
+    """يوحّد كتابة المشتقات: ((dx)/(dt)) و (dx/dt) و d/dt(x) و ∂x/∂t كلها تبقى dx/dt"""
+    if partial: t = t.replace('∂', 'd')
+    DN = r'd\^?\{?\d?\}?\s*\(?\s*[xyzt]\s*\)?'
+    DD = r'd\s*\(?\s*[xyzt]\s*\)?\^?\{?\d?\}?'
+    pat = re.compile(r'\(+\s*(' + DN + r')\s*\)*\s*/\s*\(*\s*(' + DD + r')\s*\)+')
+    def core(m):
+        sp_ = m.group(0); o = sp_.count('('); c = sp_.count(')')
+        r = m.group(1).replace(' ', '') + '/' + m.group(2).replace(' ', '')
+        r = re.sub(r'[()]', '', r)
+        return '(' * max(o - c, 0) + r + ')' * max(c - o, 0)
+    for _ in range(4):
+        t2 = re.sub(r'(?<![A-Za-z0-9)\]])\(+\s*(' + DN + r')\s*\)*\s*/\s*\(*\s*(' + DD + r')\s*\)+', core, t)
+        t2 = re.sub(r'(?<![A-Za-z0-9)\]])(' + DN + r')\s*\)*\s*/\s*\(+\s*(' + DD + r')\s*\)+', core, t2)
+        if t2 == t: break
+        t = t2
+    if '=' in t:
+        t = re.sub(r'(?<![A-Za-z])d\s*/\s*d([xyzt])\s*[\(\[]\s*([xyzt])\s*[\)\]]', lambda m: 'd' + m.group(2) + '/d' + m.group(1) if m.group(1) != m.group(2) else m.group(0), t)
+        t = re.sub(r'(?<![A-Za-z])d\s*/\s*d([xyzt])\s+([xyzt])(?![A-Za-z0-9(])', lambda m: 'd' + m.group(2) + '/d' + m.group(1) if m.group(1) != m.group(2) else m.group(0), t)
+    return t
+
 def diffnorm(text):
     _BACK.clear()
     pm = re.search(r"(?<![A-Za-z])d\^?\{?\d?\}?\(?([a-z])\)?\s*/\s*\(?d\(?([xyzt])\)?(?![A-Za-z0-9(])", text)
