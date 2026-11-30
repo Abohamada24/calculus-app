@@ -29,6 +29,7 @@ Built for engineering students. A built-in keypad (no system keyboard) enters ma
 - **Variables and memory**: `a=5` then use `a` later, Ans, registers, undo / redo, history and library.
 - **Function analysis**: domain, range, intercepts, extrema, inflection points, asymptotes. Plots with zoom.
 - **Practice generator** in three difficulty levels; every answer is computed, not stored.
+- **Export PDF** of the steps and **Trace** on graphs.
 - **Units**, exact / decimal toggle, share solution with steps.
 - **Typeset math everywhere**, offline (KaTeX and MathLive bundled).
 - **Languages**: English (default), Arabic (right-to-left), Spanish, French, German, Portuguese, Turkish.

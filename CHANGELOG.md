@@ -2,6 +2,18 @@
 
 All notable changes, newest first. Each version has its own [GitHub release](https://github.com/Abohamada24/calculus-app/releases) with the APK and source zip. Starts at v0.8.
 
+## v0.13
+
+### New
+- **Export PDF** button under the steps: a typeset page with the input, every step and the answer. Uses the Android print dialog (Save as PDF), offline.
+- **Trace** button on graphs: tap or drag to read x and y of every curve at that point.
+
+### Fixed
+- Arabic text left in other languages: undo and redo labels, and "بالخطوات" in the Share button. The leak test now passes 20/20.
+
+### Tests
+- 11 solved problems exported with typeset output and no raw LaTeX or buttons (11/11). Keypad press test 0 failures. valid, step, share (95), why and paste suites pass.
+- Not verified: the Android print dialog and the trace on a real touch screen (headless Chrome only).
 
 ## v0.12.2
 

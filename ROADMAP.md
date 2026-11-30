@@ -2,10 +2,13 @@
 
 Plans, not promises. Ideas come from user feedback and from reading other open projects (ideas only, no code or assets copied).
 
-## Next (v0.13)
-- **Interactive graph**: sliders for parameters, trace along the curve, tap to read values.
-- **PDF export of steps**: a typeset page of input, steps and answer, made offline.
-- Translate the newest labels in es, fr, de, pt, tr.
+## Done in v0.13
+- **PDF export of steps** (Android print dialog, offline) and graph **Trace** (tap or drag to read x and y).
+
+## Next
+- **Interactive graph**: sliders for parameters, pinch zoom, tap on an extremum to read it.
+- Translate the long step sentences in es, fr, de, pt, tr.
+- Show `exp(x)` as `e^x` in steps (typeset leak found in v0.13).
 
 ## Later
 - Scan or handwriting input (needs an offline model; size and licence to be checked).
