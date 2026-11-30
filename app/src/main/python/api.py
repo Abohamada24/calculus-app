@@ -682,6 +682,9 @@ def smart(text, opts=None):
         return dict(route='ode_ivp', args=(st,))
     if re.search(r"y'|y''|y\s*\(x\)'", st) and '=' in st:
         return dict(route='ode', args=(st, ''))
+    _a = _assign(st)
+    if _a is not None: return dict(route='assign', args=(st,), res=_a)
+    st = _vsub(st)
     if re.search(r'(?i)^(c|p|ncr|npr)\(\d+\s*,\s*\d+\)$|^\d+!$', st.replace(' ', '')):
         return dict(route='comb', args=(st,))
     if re.match(r'^\s*[0-9A-Fa-f]+\s*\(\s*\d+\s*\)\s*(to|->|الى|إلى)\s*\d+\s*$', st):
@@ -700,6 +703,34 @@ def smart(text, opts=None):
     if not obj.free_symbols or obj.free_symbols <= {sp.Symbol('i')}:
         return dict(route='calc', args=(st,))
     return dict(route='overview', args=(st,), suggest=suggestions(st))
+
+_VNAME = re.compile(r'^\s*([a-wA-W])\s*(?::=|=|→|->)\s*(.+?)\s*$')
+def _vsub(st):
+    """عوّض المتغيّرات المخزّنة (a=5) في النص قبل الحساب. كلمة معروفة (sin, pi, ...) ما بتتلمسش."""
+    vs = E.SESSION.get('vars') or {}
+    if not vs: return st
+    def rep(m):
+        w = m.group(0)
+        if w in E.FUNCS or w in ('pi', 'oo', 'inf', 'Ans', 'ans', 'abs', 'Abs', 'exp', 'lambda', 'sqrt', 'cbrt', 'mod', 'to', 'from', 'integral', 'diff', 'solve', 'stats', 'int', 'lim', 'limit', 'sum', 'det', 'inv') or w in E.DEFS:
+            return w
+        if len(w) > 1 and not all(c in vs for c in w): return w
+        return ''.join(('(' + str(vs[c]) + ')') if c in vs else c for c in w)
+    return re.sub(r'(?<![A-Za-z_\\])[A-Za-z]+(?![A-Za-z_(])', rep, st)
+
+def _assign(st):
+    m = _VNAME.match(st)
+    if not m or re.search(r'[<>≤≥]|==', st) or ';' in st: return None
+    name, rhs = m.group(1), m.group(2)
+    if re.search(r'=', rhs): return None
+    try:
+        v = P(_vsub(rhs))
+    except Exception:
+        return None
+    if v.free_symbols or v.has(sp.zoo, sp.nan, sp.oo, -sp.oo): return None
+    v = sp.nsimplify(v) if v.is_Float else sp.simplify(v)
+    E.SESSION.setdefault('vars', {})[name] = v
+    return dict(ok=True, title="تخزين متغيّر", steps=[], result=f"{name} = {S(v)}", check="")
+
 
 def calc(text):
     v = P(text)
@@ -984,6 +1015,7 @@ def exec_route(route, args, kind_hint=None):
         except U.UnitError as e:
             raise InputError(str(e))
     if route == 'stats': return A.stats(args[0]), 'stats', args[0]
+    if route == 'assign': return _assign(args[0]), 'assign', args[0]
     if route == 'calc': return calc(args[0]), 'calc', args[0]
     if route == 'overview': return overview(args[0], True), 'overview', args[0]
     if route == 'ovsec': return overview(args[0], False, int(args[1]) if len(args) > 1 and str(args[1]).isdigit() else None), 'overview', args[0]
@@ -1057,7 +1089,7 @@ def _roots_tex(out):
 
 def run(kind, a="", b="", c="", d=""):
     if kind != 'smart' and kind not in ('live', 'overview', 'ovsec'): E.FORCEVAR = None
-    key = (kind, a, b, c, d, SESSION['angle'], str(SESSION['ans']), tuple(sorted((k, str(v[1])) for k, v in E.DEFS.items())), tuple(sorted((k, str(v)) for k, v in ROUTINES.items())))
+    key = (kind, a, b, c, d, SESSION['angle'], str(SESSION['ans']), tuple(sorted((k, str(v[1])) for k, v in E.DEFS.items())), tuple(sorted((k, str(v)) for k, v in ROUTINES.items())), tuple(sorted((k, str(v)) for k, v in (E.SESSION.get('vars') or {}).items())))
     with _LOCK:
         if key in _CACHE:
             v_ = _CACHE.pop(key); _CACHE[key] = v_
