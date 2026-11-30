@@ -21,6 +21,7 @@ import java.util.concurrent.*;
 
 public class MainActivity extends Activity {
     private WebView web;
+    private WebView printView;
     private static final java.util.Set<String> KINDS = new java.util.HashSet<String>(java.util.Arrays.asList("ovsec","area","base","beam","check","comb","complex","crit","defs","det","diff","equiv","expand","factor","forces","fourier","ftrans","grad","iftrans","ilaplace","implicit","int","inv","iztrans","laplace","live","limit","line","matrix","multi","ode","odesys","plot","plot3d","practice","preview","proj","region","series","settings","simplify","smart","solve","stats","suvat","swap","tangent","taylor","units","vec","vecb","ztrans"));
     private ExecutorService main = Executors.newSingleThreadExecutor();
     private ExecutorService prev = Executors.newSingleThreadExecutor();
@@ -117,6 +118,25 @@ public class MainActivity extends Activity {
                 i.setType("text/plain");
                 i.putExtra(Intent.EXTRA_TEXT, text);
                 startActivity(Intent.createChooser(i, "مشاركة"));
+            }});
+        }
+
+        @JavascriptInterface
+        public void printHtml(final String html) {
+            runOnUiThread(new Runnable() { public void run() {
+                try {
+                    final WebView pw = new WebView(MainActivity.this);
+                    printView = pw;
+                    pw.setWebViewClient(new android.webkit.WebViewClient() {
+                        @Override public void onPageFinished(WebView v, String url) {
+                            try {
+                                android.print.PrintManager pm = (android.print.PrintManager) getSystemService(Context.PRINT_SERVICE);
+                                pm.print("d-dx-solution", v.createPrintDocumentAdapter("d-dx-solution"), new android.print.PrintAttributes.Builder().build());
+                            } catch (Throwable e) { Toast.makeText(MainActivity.this, "PDF error", Toast.LENGTH_SHORT).show(); }
+                        }
+                    });
+                    pw.loadDataWithBaseURL("file:///android_asset/", html, "text/html", "utf-8", null);
+                } catch (Throwable e) { Toast.makeText(MainActivity.this, "PDF error", Toast.LENGTH_SHORT).show(); }
             }});
         }
 
