@@ -1,0 +1,265 @@
+"""حملة اختبار: كل حالة لها اسم وفئة وقيمة متوقعة ومصدر الـoracle. التشغيل: PYTHONPATH=app/src/main/python python3 tests/campaign.py [category]"""
+import json, sys, time, signal, re
+import mpmath as mp, sympy as sp
+import api, engine as E
+mp.mp.dps = 25
+x = E.x
+def run(q):
+    r = json.loads(api.run('smart', q, '', '', ''))
+    if not r.get('ok') and r.get('err_raw'): r['result'] = r['result'] + ' ' + r['err_raw']
+    return r
+def val(s):
+    s = s.replace('≈', '').replace('·', '*').replace('∞', 'oo').replace('^', '**').strip()
+    return complex(sp.N(E.PR(s)))
+def close(a, b, tol=1e-6): return abs(complex(a) - complex(b)) <= tol * (1 + abs(complex(b)))
+CASES = []
+def case(cat, name, q, check): CASES.append((cat, name, q, check))
+# oracle builders
+def definite(fn, lo, hi):  # oracle: mpmath quad
+    return lambda r: close(val(r['result']), mp.quad(fn, [lo, hi]))
+def indefinite(fexpr):     # oracle: numeric derivative of the answer
+    def ck(r):
+        F = E.P(r['result'].replace('+ C', '').replace('·', '*'))
+        f = sp.lambdify(x, E.P(fexpr), 'mpmath'); Fn = sp.lambdify(x, F, 'mpmath')
+        ok = 0
+        for p in (0.6, 1.4, 2.3):
+            try: d = mp.diff(Fn, p); a = complex(f(p))
+            except Exception: continue
+            if not close(d, a, 1e-5): return False
+            ok += 1
+        return ok > 0
+    return ck
+def num(v): return lambda r: close(val(r['result']), v)
+# --- integrals
+for n, f in [('sub-exp', 'x*e^(x^2)'), ('parts-xlnx', 'x*ln(x)'), ('parts-exsin', 'e^x*sin(x)'), ('partial', '(x+3)/(x^3+x)'),
+             ('trigsub', 'sqrt(1-x^2)'), ('trigpow', 'sin(x)^3*cos(x)^2'), ('weierstrass', '1/(3+5*sin(x))'),
+             ('frac-ln', 'x^5*ln(x^2+1)/(x^2+1)^3'), ('frac-ln-x7', 'x^7*ln(x^2+3)/(x^2+3)^4'), ('frac-ln-x9', 'x^9*ln(x^2+1)^3/(x^2+1)^5'),
+             ('reduction', '1/(x^2+1)^3'), ('special-erf', 'e^(-x^2)'), ('special-Si', 'sin(x)/x')]:
+    case('integral-indefinite', n, 'integral ' + f + ' dx', indefinite(f))
+for n, f, lo, hi, fn in [('improper-1/x2', '1/x^2', 1, 'oo', lambda t: 1/t**2), ('gauss', 'e^(-x^2)', '-oo', 'oo', lambda t: mp.e**(-t**2)),
+        ('CAS1', 'x^4*e^(-x^2)*ln(1+x^2)/(1+x^4)', 0, 'oo', lambda t: t**4*mp.e**(-t**2)*mp.log(1+t**2)/(1+t**4)),
+        ('CAS2-oscillatory', 'e^(-x^2)*cos(x^3)', 0, 'oo', lambda t: mp.e**(-t**2)*mp.cos(t**3)),
+        ('HiPER-x^5x', 'x^(5*x)', 2, 1, lambda t: t**(5*t)), ('log-singular', 'ln(x)', 0, 1, mp.log), ('sqrt-singular', '1/sqrt(x)', 0, 1, lambda t: 1/mp.sqrt(t)),
+        ('frac-ln-definite', 'x^9*ln(x^2+1)^3/(x^2+1)^5', 2, 3, lambda t: t**9*mp.log(t**2+1)**3/(t**2+1)**5), ('x^x', 'x^x', 0, 1, lambda t: t**t)]:
+    L = mp.inf if hi == 'oo' else (-mp.inf if lo == '-oo' else None)
+    a = mp.mpf(lo) if lo not in ('-oo', 'oo') else (-mp.inf if lo == '-oo' else mp.inf)
+    b = mp.inf if hi == 'oo' else mp.mpf(hi)
+    sign = -1 if (a != -mp.inf and b != mp.inf and a > b) else 1
+    case('integral-definite', n, 'integral %s from %s to %s dx' % (f, lo, hi), (lambda fn=fn, a=a, b=b, sign=sign: (lambda r: close(val(r['result']), sign * mp.quad(fn, [min(a, b), max(a, b)] if a != -mp.inf else [a, 0, b]))))())
+case('integral-definite', 'diverges-1/x', 'integral 1/x from 0 to 1 dx', lambda r: 'متباعد' in r['result'])
+# --- derivatives
+for n, f in [('quotient', 'x^2/(x+1)'), ('chain', 'sin(x^2)*e^(3*x)'), ('log-frac', 'ln(x)/sqrt(x)'), ('power-power', 'x^x'), ('inverse-trig', 'arctan(x)/(1+x^2)')]:
+    case('derivative', n, 'd/dx ' + f, (lambda f=f: (lambda r: all(close(val(r['result'].replace('x', '(%s)' % p)) if False else complex(sp.N(E.P(r['result'].replace('·', '*')).subs(x, p))), mp.diff(sp.lambdify(x, E.P(f), 'mpmath'), p), 1e-6) for p in (0.7, 1.9))))())
+# --- limits
+for n, f, p, v in [('sinx/x', 'sin(x)/x', '0', 1), ('1-cos', '(1-cos(x))/x^2', '0', 0.5), ('e-limit', '(1+1/x)^x', 'oo', mp.e), ('lhopital', '(e^x-1-x)/x^2', '0', 0.5), ('ln-growth', 'ln(x)/x', 'oo', 0), ('rational-inf', '(3*x^2+1)/(2*x^2-5)', 'oo', 1.5)]:
+    case('limit', n, 'limit %s x->%s' % (f, p), num(v))
+# --- laplace
+for n, f, g in [('t2e-t', 't^2*e^(-t)', lambda s: 2/(s+1)**3), ('sin3t', 'sin(3*t)', lambda s: 3/(s**2+9)), ('shift-cos', 'e^(2*t)*cos(t)', lambda s: (s-2)/((s-2)**2+1))]:
+    case('laplace', n, 'laplace ' + f, (lambda g=g: (lambda r: close(complex(sp.N(E.P(r['result'].replace('·', '*')).subs(sp.Symbol('s'), 4))), g(4))))())
+for n, f, g in [('sin', '1/(s^2+1)', lambda t: mp.sin(t)), ('damped', '1/(s^2+2*s+5)', lambda t: mp.e**(-t)*mp.sin(2*t)/2), ('partial', '1/(s*(s+1))', lambda t: 1-mp.e**(-t)), ('t3', '6/s^4', lambda t: t**3)]:
+    case('inverse-laplace', n, 'ilaplace ' + f, (lambda g=g: (lambda r: close(complex(sp.N(E.P(r['result'].replace('·', '*')).subs(sp.Symbol('t'), 1.7))), g(1.7))))())
+# --- equations / ODE
+case('equation', 'quadratic', 'x^2-5x+6=0', lambda r: '2' in r['result'] and '3' in r['result'])
+case('equation', 'system', 'x+y=5; x-y=1', lambda r: '3' in r['result'] and '2' in r['result'])
+case('ode', 'second-order', "y''+3y'+2y=0", lambda r: 'exp' in r['result'])
+case('ode', 'first-order', "y'=y", lambda r: 'exp' in r['result'])
+# --- matrices / complex / units / misc
+case('matrix', 'det', '[[1,2],[3,4]]', lambda r: '-2' in r['result'])
+case('complex', 'product', '(1+2*i)*(3-i)', lambda r: close(val(r['result'].replace('i', 'I')), (1+2j)*(3-1j)))
+case('units', 'force*length', '5 kN * 3 m', lambda r: '15' in r['result'])
+case('series', 'taylor-ex', 'taylor e^x', lambda r: r['ok'])
+case('plot', 'sin', 'plot sin(x)', lambda r: r['ok'])
+case('empty-slots', 'cos-empty', '\\cos\\left(#?\\right)', lambda r: (not r['ok']) and 'خانة فاضية' in r['result'])
+case('empty-slots', 'sin-parens', 'sin()', lambda r: (not r['ok']) and 'محتاجة قيمة' in r['result'])
+
+# --- steps must be real (no "direct symbolic" fallback) for simple rational integrals
+def has_steps(r): return len(r['steps']) >= 4 and not any('الحل الرمزي مباشرة' in s['t'] for s in r['steps'])
+for n, f in [('2x/(2x+1)^2', '2*x/(2*x+1)^2'), ('(3x+2)/(x^2+4x+8)', '(3*x+2)/(x^2+4*x+8)'), ('1/(x^2-5x+6)', '1/(x^2-5*x+6)'), ('x/(x+1)', 'x/(x+1)'), ('x^3/(x^2+1)', 'x^3/(x^2+1)'), ('(x^2+1)/(x-1)', '(x^2+1)/(x-1)')]:
+    case('steps-rational', n, 'integral ' + f + ' dx', (lambda f=f: (lambda r: has_steps(r) and indefinite(f)(r)))())
+# --- Z / Fourier transforms (oracle: direct numeric series sum / quad)
+def zval(g, zz=3.0): return lambda r: close(complex(sp.N(E.P(r['result'].replace('·', '*')).subs(sp.Symbol('z'), zz))), sum(g(k) * mp.mpf(zz) ** (-k) for k in range(0, 300)))
+case('z-transform', '2^n', 'ztrans 2^n', zval(lambda k: 2 ** k))
+case('z-transform', 'n*3^n', 'ztrans n*3^n', zval(lambda k: k * 3 ** k, 5.0))
+case('z-transform', 'sin(n)', 'ztrans sin(n)', zval(lambda k: mp.sin(k)))
+case('z-transform', '2^n*cos(2n)', 'ztrans 2^n*cos(2*n)', zval(lambda k: 2 ** k * mp.cos(2 * k)))
+case('inverse-z', 'z/((z-1)(z-2))', 'iztrans z/((z-1)*(z-2))', lambda r: close(complex(sp.N(E.P(r['result'].split('   ')[0].replace('·', '*')).subs(sp.Symbol('n'), 5))), 2 ** 5 - 1))
+case('inverse-z', 'z/(z-3)', 'iztrans z/(z-3)', lambda r: close(complex(sp.N(E.P(r['result'].split('   ')[0].replace('·', '*')).subs(sp.Symbol('n'), 4))), 81))
+case('fourier-transform', 'gauss', 'ftrans exp(-t^2)', lambda r: 'exp' in r['result'] and 'sqrt(pi)' in r['result'])
+case('laplace', 'steps-exist', 'laplace t*sin(2*t)+e^(-t)', lambda r: len(r['steps']) >= 4)
+
+# --- security / robustness (from the external code review)
+for n, q in [('os.listdir', "__import__('os').listdir('/')"), ('dunder-class', "().__class__.__bases__"), ('open', "open('/etc/passwd')"),
+             ('lambda', "(lambda: 1)()"), ('list-comp', "[c for c in range(3)]"), ('attr-access', "x.__class__"), ('exec', "exec('1')"), ('semicolon', "1;2")]:
+    case('security-input', n, q, lambda r: not r['ok'] and 'listdir' not in str(r.get('result')) and 'tmp' not in str(r.get('result')))
+for n, q in [('9^9^9', '9^9^9'), ('10**10**10', '10**10**10'), ('big^big', '9999999999^9999999999'), ('factorial', 'factorial(99999999)')]:
+    case('hang-guards', n, q, lambda r: not r['ok'])
+for n, q in [('(x+1)^5000', '(x+1)^5000'), ('sin^100000', 'sin(x)^100000'), ('x^1e6', 'x^1000000'), ('x**99999999', 'x**99999999'),
+             ('int-(x+1)^5000', 'integral (x+1)^5000 dx'), ('diff-sin^100000', 'd/dx sin(x)^100000'), ('limit-x^1e6', 'limit x^1000000 as x->0'),
+             ('(x+y)^2**20', '(x+y)^1048576')]:
+    case('hang-guards', n, q, lambda r: not r['ok'] and 'الأس' in str(r.get('result')))
+for n, q, v in [('10!!', '10!!', 3840), ('10 !!', '10 !!', 3840), ('9!!', '9!!', 945), ('(10)!!', '(10)!!', 3840), ('5 !', '5 !', 120), ('3!+2', '3!+2', 8)]:
+    case('factorial', n, q, num(v))
+case('subscript', 'a_1+b', 'a_1+b', lambda r: r['ok'] and 'a_1' in r['result'])
+case('hang-guards', 'ok-moderate-power', '(x+1)^50', lambda r: r['ok'])
+# cases generated by ChatGPT, answers re-checked here by numeric derivative / mpmath (2 of its 4 indefinite answers were WRONG; app is right)
+for n, f in [('gpt-pf1', '(3x^2+5x+7)/(x^3+2x^2+x)'), ('gpt-pf2', '(2x^2+5x+4)/((x+1)(x^2+4))'), ('gpt-pf3', '(4x+7)/(x^2+3x+2)'), ('gpt-pf4', '(6x^2+4x+2)/(2x^3+2x^2+2x+1)')]:
+    case('integral-indefinite', n, 'integral %s dx' % f, indefinite(f))
+case('integral-definite', 'gpt-x2/(x2+1)', 'integral x^2/(x^2+1) from 0 to 1', num(1 - float(mp.pi) / 4))
+case('integral-definite', 'gpt-ln(1+x)', 'integral ln(1+x) from 0 to 1', num(2 * float(mp.log(2)) - 1))
+case('integral-definite', 'gpt-sin3cos2', 'integral sin(x)^3*cos(x)^2 from 0 to pi/2', num(2 / 15))
+case('limit', 'gpt-as-syntax-1', 'limit (e^x-1-x)/x^2 as x->0', num(0.5))
+case('limit', 'gpt-as-syntax-2', 'limit (tan(x)-x)/x^3 as x->0', num(1 / 3))
+# --- v0.6.12: phone screenshots from the user
+case('subscript', 'i2 (NameError Number)', 'i2', lambda r: r['ok'] and '2·i' in r['result'])
+case('subscript', 'i2+1', 'i2+1', lambda r: r['ok'])
+case('subscript', 'x2', 'x2', lambda r: r['ok'])
+case('equation', '6x-2=3', '6x - 2 = 3', lambda r: r['ok'] and '5/6' in r['result'])
+case('integral-indefinite', 'empty-bounds 5 dx', 'integral 5 dx', lambda r: r['ok'] and '5·x' in r['result'])
+case('limit', 'phone 2x/(2x-1)', 'lim x->0 ((2x)/(2x-1))', num(0))
+def live(q): return json.loads(api.run_limited('live', q, '', '', '', 5))
+case('live', 'live solves equation', '6x-2=3', lambda r: (lambda l: l['ok'] and '5/6' in l['result'])(live('6x-2=3')))
+case('live', 'live half-typed returns not-ok (UI ignores it)', 'x^2+', lambda r: (lambda l: l['ok'] is False)(live('x^2+')))
+case('live', 'live huge exponent no hang', '(x+1)^5000', lambda r: (lambda l: not l['ok'])(live('(x+1)^5000')))
+case('live', 'live timeout is silent', 'integral sin(x)^50 dx', lambda r: (lambda l: l.get('live_skip') or l['ok'])(live('integral sin(x)^50 dx')))
+# --- v0.6.13: auto plots, exact tidy results, live speed
+def curves_of(q):
+    return json.loads(api.run_limited('live', q, '', '', '', 8))
+case('plot', 'auto-plot indefinite (f and F)', 'integral x^2*sin(x) dx', lambda r: len(curves_of('integral x^2*sin(x) dx').get('curves') or []) == 2)
+case('plot', 'auto-plot definite shades', 'integral x^2 from 0 to 1', lambda r: (lambda l: len(l.get('curves') or []) == 1 and l.get('shade', {}).get('hi') == 1.0)(curves_of('integral x^2 from 0 to 1')))
+case('plot', 'auto-plot derivative (f and f prime)', 'd/dx sin(x)^2', lambda r: len(curves_of('d/dx sin(x)^2').get('curves') or []) == 2)
+case('plot', 'auto-plot limit', 'lim x->0 sin(x)/x', lambda r: len(curves_of('lim x->0 sin(x)/x').get('curves') or []) == 1)
+case('plot', 'no auto-plot for two variables', 'integral x*y dx', lambda r: not curves_of('integral x*y dx').get('curves'))
+case('plot', 'no auto-plot for equations', '6x-2=3', lambda r: not curves_of('6x-2=3').get('curves'))
+case('integral-definite', 'exact tidy e result', 'integral x*e^(-x^2) from 0 to 1', lambda r: r['ok'] and 'exp(-1)' in r['result'] and '(1 - E)' not in r['result'] and close(val(r['result']), mp.quad(lambda t: t*mp.e**(-t*t), [0, 1])))
+case('integral-definite', 'exact pi/4', 'integral 1/(1+x^2) from 0 to 1', lambda r: r['result'].strip() == 'pi/4')
+case('integral-definite', 'exact sqrt(pi)/2', 'integral exp(-x^2) from 0 to oo', lambda r: 'sqrt(pi)/2' in r['result'].replace(' ', ''))
+case('live', 'live typical latency under 2s (desktop)', 'integral x^2*sin(x) dx', lambda r: (lambda t0, l: time.time() - t0 < 2 and l['ok'])(time.time(), curves_of('integral x^2*sin(x) dx')))
+case('security-units', 'eval-escape', '__import__("os")', lambda r: not r['ok'])
+case('security-units', 'attr', '5 m.__class__', lambda r: not r['ok'])
+case('undefined', '1/0', '1/0', lambda r: 'zoo' not in r['result'] and 'غير معرّف' in r['result'])
+case('undefined', 'ln0', 'ln(0)', lambda r: 'zoo' not in r['result'])
+case('undefined', 'int-diverge', 'integral 1/x from -1 to 1 dx', lambda r: 'nan' not in r['result'])
+case('undefined', 'parens-only', '(((((', lambda r: not r['ok'] and 'free_symbols' not in r['result'])
+def _ans(val, expect):
+    def run_():
+        E.SESSION['ans'] = E.P(val); return run('smart', 'Ans+1')
+    return run_, expect
+class _AnsCase:
+    pass
+def ans_check(r):
+    E.SESSION['ans'] = E.P('10'); a = json.loads(api.run('smart', 'Ans+1'))['result']
+    E.SESSION['ans'] = E.P('100'); b = json.loads(api.run('smart', 'Ans+1'))['result']
+    E.SESSION['ans'] = None
+    return a == '11' and b == '101'
+case('state', 'ans-cache', '1+1', ans_check)
+def deg_check(r):
+    E.SESSION['angle'] = 'deg'
+    try:
+        v = [json.loads(api.run('smart', q))['result'] for q in ('sin(30)', 'sin(15+15)', 'sin(2*15)', 'asin(0.5)', 'cos(60)', 'tan(45)')]
+    finally: E.SESSION['angle'] = 'rad'
+    return v[:3] == ['1/2'] * 3 and v[3].startswith('30') and v[4] == '1/2' and v[5] == '1'
+case('state', 'deg-mode', '1+1', deg_check)
+
+# --- adversarial / robustness (second code review)
+def _roots_ok(poly, r):
+    import re as _re
+    vals = [float(v) for v in _re.findall(r'≈\s*(-?[0-9.]+(?:e-?\d+)?)', r['result'])]
+    xs = sp.Symbol('x')
+    return len(vals) > 0 and all(abs(sp.N(E.P(poly).subs(E.x, v))) < 1e-6 for v in vals)
+case('adversarial', 'x^7-x-1 numeric fallback', 'x^7-x-1=0', lambda r: r['ok'] and _roots_ok('x^7-x-1', r))
+case('adversarial', 'x^20-3x+1 numeric fallback', 'x^20-3*x+1=0', lambda r: r['ok'] and _roots_ok('x^20-3*x+1', r))
+case('adversarial', 'C(1e9,5e8) rejected fast', 'C(1000000000,500000000)', lambda r: not r['ok'])
+case('adversarial', '0.1*3-0.3 is 0', '0.1*3-0.3', lambda r: r['result'] == '0')
+case('adversarial', '1e400*1e400', '1e400*1e400', lambda r: not r['ok'])
+case('adversarial', '(-8)^(1/3) both roots', '(-8)^(1/3)', lambda r: '-2' in r.get('check', '') and 'مركب' in r.get('check', ''))
+case('adversarial', 'e^1000 has decimal', 'e^1000', lambda r: 'e+434' in str(r.get('decimal')))
+case('adversarial', 'sqrt2^sqrt2 has decimal', 'sqrt(2)^sqrt(2)', lambda r: str(r.get('decimal', '')).startswith('1.6325269'))
+case('adversarial', '200*5%', '200*5%', lambda r: r['result'] == '10')
+case('adversarial', 'taylor f a n order', 'taylor sin(x) 0 7', lambda r: 'x^7/5040' in r['result'])
+case('adversarial', 'very long string', 'x+' * 2000 + '1', lambda r: not r['ok'])
+case('adversarial', 'unbalanced', '((((((x', lambda r: True)
+case('adversarial', 'unbalanced-close (rejected since v0.6.23, Ahmed 3:06)', 'x+1))))', lambda r: (not r['ok']) and r['result'].startswith('⚠ الأقواس'))
+case('adversarial', 'html-injection', '<img src=x onerror=alert(1)>', lambda r: not r['ok'])
+case('adversarial', 'unicode junk', '\u202e\u0000x', lambda r: True)
+case('adversarial', 'huge digits', '9' * 3000 + '+1', lambda r: not r['ok'])
+case('adversarial', 'nested', '(' * 300 + 'x' + ')' * 300, lambda r: True)
+# --- v0.6.14 : DEG-mode integrals, terse steps, transforms live
+def _no_prose(r):
+    for s in r.get('steps', []):
+        if not any(g['k'] == 'm' for g in s['segs']) and not re.search(r'[=∫→≈^√′∑]', s['t']): return False
+        if len(s['t']) > 150 and not any(g['k'] == 'm' for g in s['segs']): return False
+    return not re.search(r'مفيش صيغة|فاستخدمنا|جرّب|المحرك', json.dumps(r, ensure_ascii=False))
+def _steps_ok(r):
+    for s in r['steps']:
+        for g in s['segs']:
+            if g['k'] == 'm' and (not g['v'].strip() or g['v'].strip() in ('≈', '=') or 'NaN' in g['v'] or '\\text{' in g['v'] and 'NaN' in g['v']): return False
+        if 'F(' in s['t'] and not any('F(' in g['v'] for g in s['segs'] if g['k'] == 'm'): return False
+    return True
+def _deg_int(r):
+    e = 180 * (1 - mp.cos(mp.pi ** 2 / 180)) / mp.pi
+    return close(val(r['result']), e) and not r['result'].startswith('≈')
+case('deg-v0.6.14', 'DEG int sin 0..pi exact', 'DEG:integral sin(x) from 0 to pi', _deg_int)
+case('deg-v0.6.14', 'DEG int sin 0..180 = 360/pi', 'DEG:integral sin(x) from 0 to 180', lambda r: r['result'].replace(' ', '') == '360/pi')
+case('deg-v0.6.14', 'DEG step1 proper limits', 'DEG:integral sin(x) from 0 to pi', lambda r: r['steps'][0]['segs'][0]['v'].startswith('\\int_{0}^{\\pi}') and 'pi^{2}' not in r['steps'][0]['segs'][0]['v'] and 'frac{\\pi x}{180}' in r['steps'][0]['segs'][0]['v'])
+case('deg-v0.6.14', 'DEG steps no empty/NaN', 'DEG:integral sin(x) from 0 to pi', _steps_ok)
+case('deg-v0.6.14', 'DEG steps no prose', 'DEG:integral sin(x) from 0 to pi', _no_prose)
+case('deg-v0.6.14', 'DEG last step has value', 'DEG:integral sin(x) from 0 to pi', lambda r: re.search(r'0\.0861', r['steps'][-1]['segs'][-1]['v']) is not None)
+case('deg-v0.6.14', 'RAD int sin 0..pi = 2', 'integral sin(x) from 0 to pi', lambda r: r['result'] == '2')
+case('deg-v0.6.14', 'numeric fallback no prose', 'integral x*sin(x)/(1+x^2) from 0 to 3', lambda r: _no_prose(r) and _steps_ok(r) and r['result'].startswith('≈'))
+case('deg-v0.6.14', 'limit 0/0 no NaN', 'lim x->0 sin(x)/x', _steps_ok)
+case('deg-v0.6.14', 'DEG lim sin x / x = pi/180', 'DEG:lim x->0 sin(x)/x', lambda r: r['result'].replace(' ', '') == 'pi/180')
+case('deg-v0.6.14', 'error is a short label', 'sin(', lambda r: (not r['ok']) and r['result'].startswith('⚠ ') and r.get('err_raw') and len(json.loads(api.run('smart','sin(','','',''))['result']) <= 20)
+case('deg-v0.6.14', 'DEG Ans reparse ok', 'DEG:sin(30)', lambda r: r['result'] in ('1/2', '0.5'))
+case('deg-v0.6.14', 'DEG diff sin', 'DEG:d/dx sin(x)', lambda r: 'pi' in r['result'] and 'cos' in r['result'])
+def _live_tr(q, kind):
+    return lambda r: True
+def _live_transform(r):
+    return r['ok'] and not r.get('live_skip') and 's' in r['result']
+case('deg-v0.6.14', 'live laplace', 'LIVE:laplace|t^2*exp(-t)', _live_transform)
+case('deg-v0.6.14', 'live ilaplace', 'LIVE:ilaplace|1/(s^2+2*s+5)', lambda r: r['ok'] and 'sin' in r['result'])
+def _tchk(r, exp_):
+    import sympy as sp
+    got = E.PR(r['result'].replace('·','*').replace('^','**').replace('Heaviside(t - 1)','1'))
+    d = sp.simplify(got - E.PR(exp_)); return d == 0 or abs(complex(sp.N(d.subs(E.t, 1.7)))) < 1e-9
+case('transform-theorems', 'ilaplace ln((s+b)/(s+a))', 'LIVE:ilaplace|ln((s+b)/(s+a))', lambda r: r['ok'] and 'exp(-a' in r['result'].replace(' ','').replace('·','') and 'exp(-b' in r['result'].replace(' ','').replace('·',''))
+case('transform-theorems', 'ilaplace ln(s+1)-ln(s+2)', 'LIVE:ilaplace|ln(s+1)-ln(s+2)', lambda r: r['ok'] and _tchk(r,'(exp(-2*t)-exp(-t))/t'))
+case('transform-theorems', 'ilaplace ln(1+1/s^2)', 'LIVE:ilaplace|ln(1+1/s^2)', lambda r: r['ok'] and _tchk(r,'2*(1-cos(t))/t'))
+case('transform-theorems', 'ilaplace atan(1/s)', 'LIVE:ilaplace|atan(1/s)', lambda r: r['ok'] and _tchk(r,'sin(t)/t'))
+case('transform-theorems', 'ilaplace exp(-2*s)/s', 'LIVE:ilaplace|exp(-2*s)/s', lambda r: r['ok'] and 'Heaviside(t - 2)' in r['result'])
+case('transform-theorems', 'ilaplace exp(-s)/(s^2+1)', 'LIVE:ilaplace|exp(-s)/(s^2+1)', lambda r: r['ok'] and 'sin(t - 1)' in r['result'] and 'Heaviside(t - 1)' in r['result'])
+case('transform-theorems', 'ilaplace 1/(s*(s+1))', 'LIVE:ilaplace|1/(s*(s+1))', lambda r: r['ok'] and _tchk(r,'1-exp(-t)'))
+case('transform-theorems', 'ilaplace 1/(s+1)^2', 'LIVE:ilaplace|1/(s+1)^2', lambda r: r['ok'] and _tchk(r,'t*exp(-t)'))
+case('transform-theorems', 'ilaplace s/(s^2+1)^2', 'LIVE:ilaplace|s/(s^2+1)^2', lambda r: r['ok'] and _tchk(r,'t*sin(t)/2'))
+case('transform-theorems', 'ilaplace 1', 'LIVE:ilaplace|1', lambda r: r['ok'] and 'DiracDelta' in r['result'])
+case('transform-theorems', 'laplace (1-exp(-t))/t', 'LIVE:laplace|(1-exp(-t))/t', lambda r: r['ok'] and r['result'].replace(' ','') in ('ln(1+1/s)','log(1+1/s)'))
+case('transform-theorems', 'laplace sin(t)/t', 'LIVE:laplace|sin(t)/t', lambda r: r['ok'] and 'atan' in r['result'] or 'arctan' in r['result'])
+case('transform-theorems', 'laplace t*sin(t)', 'LIVE:laplace|t*sin(t)', lambda r: r['ok'] and r['result'].replace(' ','').startswith('2·s/'))
+case('transform-theorems', 'laplace t^2*exp(-3*t)', 'LIVE:laplace|t^2*exp(-3*t)', lambda r: r['ok'] and r['result'].replace(' ','')=='2/(s+3)^3')
+case('transform-theorems', 'laplace exp(-t)*Heaviside(t-1)', 'LIVE:laplace|exp(-t)*Heaviside(t-1)', lambda r: r['ok'] and 'exp(' in r['result'])
+case('transform-theorems', 'laplace Heaviside(t-2)', 'LIVE:laplace|Heaviside(t-2)', lambda r: r['ok'] and r['result'].replace(' ','')=='exp(-2·s)/s')
+case('transform-theorems', 'laplace DiracDelta(t-1)', 'LIVE:laplace|DiracDelta(t-1)', lambda r: r['ok'] and r['result']=='exp(-s)')
+def _steps_titles(r): return all(not re.search(r'[\u0600-\u06FF]{4,} [\u0600-\u06FF]{3,} [\u0600-\u06FF]{3,}', s['t']) or any(g['k']=='m' for g in s['segs']) for s in r['steps'])
+case('transform-theorems', 'steps named rule (divide by t)', 'LIVE:laplace|(1-exp(-t))/t', lambda r: any('القسمة على t' in s['t'] for s in r['steps']))
+case('transform-theorems', 'steps named rule (ln inverse)', 'LIVE:ilaplace|ln((s+b)/(s+a))', lambda r: any('اللوغاريتم' in s['t'] for s in r['steps']))
+class TO(Exception): pass
+def h(*a): raise TO()
+signal.signal(signal.SIGALRM, h)
+only = sys.argv[1] if len(sys.argv) > 1 else None
+rows = []; stats = {}
+for cat, name, q, ck in CASES:
+    if only and cat != only: continue
+    t = time.time(); st = 'PASS'; note = ''
+    signal.alarm(25)
+    try:
+        if q.startswith('DEG:'):
+            E.SESSION['angle'] = 'deg'; q = q[4:]
+        if q.startswith('LIVE:'):
+            k_, a_ = q[5:].split('|', 1); r = json.loads(api.run_limited('live', a_, k_, '', '', 8))
+        else: r = run(q)
+        if not ck(r): st = 'FAIL'; note = str(r.get('result'))[:70]
+    except TO: st = 'TIMEOUT'
+    except Exception as ex: st = 'ERROR'; note = repr(ex)[:70]
+    finally: signal.alarm(0); E.SESSION['angle'] = 'rad'
+    stats.setdefault(cat, [0, 0]); stats[cat][0] += st == 'PASS'; stats[cat][1] += 1
+    print('%-8s %-20s %-18s %5.1fs %s' % (st, cat, name, time.time() - t, note), flush=True)
+print('---'); [print('%-22s %d/%d' % (k, v[0], v[1])) for k, v in stats.items()]
