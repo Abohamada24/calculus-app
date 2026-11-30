@@ -2,6 +2,14 @@
 
 All notable changes, newest first. Each version has its own [GitHub release](https://github.com/Abohamada24/calculus-app/releases) with the APK and source zip. Starts at v0.8.
 
+## v0.18
+
+### New: interactive graph + full transform reference tables
+- Graph: two-finger pinch to zoom, and a "Critical points" button that marks every local max (red) and min (green) with its coordinates.
+- Graph sliders: plot an expression with one free parameter (e.g. `plot a*sin(x)`) and a slider appears under the graph; moving it redraws the curve live.
+- Library tab: complete reference tables for Laplace, Fourier and Z transforms (common pairs and all property rules: linearity, shifting, scaling, differentiation, integration, convolution, initial/final value, Parseval, periodic functions). Translated into all 7 languages.
+- Tests: tests/ui/gext.js (7), tests/ui/gslider.js (7), library leak check in 6 languages clean. Engine unchanged from v0.17.
+
 ## v0.17
 
 ### Fixes: transform reliability classes (Laplace, inverse Laplace, Fourier, Z)
