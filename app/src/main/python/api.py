@@ -45,6 +45,54 @@ RULES = [
     ('نحدد', 'خطوة', 'Step'), ('قاعدة أساسية', 'قاعدة أساسية', 'Basic rule'), ('نقسم التكامل', 'خطية التكامل', 'Linearity'),
 ]
 
+
+WHY = {
+    'Power rule': ('لأن مشتقة x^n هي n·x^(n-1): ننزّل الأس كمعامل وننقص الأس واحد.', 'The derivative of x^n is n*x^(n-1): bring the exponent down and lower it by one.'),
+    'Product rule': ('لما يكون حاصل ضرب دالتين، مش بنشتق كل واحدة لوحدها: (fg)\' = f\'g + fg\'.', 'For a product of two functions: (fg)\' = f\'g + fg\'. Each factor is differentiated in turn.'),
+    'Quotient rule': ('لما يكون قسمة دالتين: (f/g)\' = (f\'g - fg\')/g².', 'For a quotient: (f/g)\' = (f\'g - fg\')/g^2.'),
+    'Chain rule': ('دالة جوه دالة: نشتق الخارجية ثم نضرب في مشتقة الداخلية.', 'A function inside a function: differentiate the outer one, then multiply by the derivative of the inner one.'),
+    'Sum rule': ('مشتقة المجموع = مجموع المشتقات، فنشتق كل حد لوحده.', 'The derivative of a sum is the sum of derivatives, so each term is done on its own.'),
+    'Constant multiple rule': ('الثابت المضروب بيطلع بره الاشتقاق أو التكامل ومبيتغيرش.', 'A constant factor can be pulled out of a derivative or an integral.'),
+    'Constant rule': ('مشتقة الثابت صفر لأنه مبيتغيرش.', 'The derivative of a constant is zero because it does not change.'),
+    'Linearity': ('تكامل المجموع = مجموع التكاملات، فنقسم ونكامل كل حد.', 'The integral of a sum is the sum of integrals, so split it and integrate each term.'),
+    'u-substitution': ('نسمي الجزء الداخلي u عشان التكامل يرجع لشكل معروف.', 'Name the inner part u so the integral becomes a known form.'),
+    'Integration by parts': ('لما يكون حاصل ضرب: ∫u dv = uv - ∫v du، ونختار u اللي بتبسط لما نشتقها.', 'For a product: int u dv = uv - int v du. Pick u so it gets simpler when differentiated.'),
+    "L'Hôpital's rule": ('الشكل 0/0 أو ∞/∞: النهاية = نهاية (مشتقة البسط ÷ مشتقة المقام).', 'For the forms 0/0 or inf/inf the limit equals the limit of (derivative of top / derivative of bottom).'),
+    "L'Hôpital: differentiate": ('الشكل 0/0 أو ∞/∞: نشتق البسط والمقام كل واحد لوحده.', 'Form 0/0 or inf/inf: differentiate top and bottom separately.'),
+    'Indeterminate form': ('0/0 أو ∞/∞ مش قيمة، فلازم نغيّر الشكل أو نستخدم لوبيتال.', '0/0 or inf/inf is not a value, so the form must be changed or L\'Hôpital used.'),
+    'Direct substitution': ('لو التعويض مبيعملش شكل غير معيّن فالنهاية = قيمة الدالة.', 'If substituting gives no indeterminate form, the limit is the function value.'),
+    'Factoring': ('التحليل بيظهر عامل مشترك نقدر نختصره.', 'Factoring exposes a common factor that can be cancelled.'),
+    'Cancel common factor': ('العامل اللي بيصفّر البسط والمقام بيتحذف عشان يتشال الشكل غير المعيّن.', 'The factor that zeroes both top and bottom is cancelled to remove the indeterminate form.'),
+    'Conjugate': ('الضرب في المرافق بيشيل الجذر باستخدام فرق مربعين.', 'Multiplying by the conjugate removes the root using a difference of squares.'),
+    'Difference of squares': ('a² - b² = (a-b)(a+b) بتسهّل التحليل.', 'a^2 - b^2 = (a-b)(a+b) makes factoring easy.'),
+    'Divide by highest power': ('نقسم على أعلى قوة عشان الحدود الصغيرة تروح للصفر عند ∞.', 'Divide by the highest power so the small terms go to zero at infinity.'),
+    'Compare degrees': ('نهاية الكسر عند ∞ بتتحدد بمقارنة درجة البسط والمقام.', 'The limit of a fraction at infinity depends on the degrees of top and bottom.'),
+    'Standard limit': ('نهاية معروفة (زي sin x / x = 1) نستخدمها جاهزة.', 'A known standard limit (like sin x / x = 1) is used as is.'),
+    'Move terms': ('ننقل كل الحدود لطرف واحد عشان المعادلة تبقى = 0.', 'Move all terms to one side so the equation is = 0.'),
+    'Quadratic formula': ('القانون العام بيجيب جذور أي معادلة تربيعية.', 'The quadratic formula gives the roots of any quadratic.'),
+    'Discriminant': ('المميّز b²-4ac بيحدد عدد ونوع الجذور.', 'The discriminant b^2-4ac tells the number and type of roots.'),
+    'Separation of variables': ('نفصل المتغيرات: كل x مع dx وكل y مع dy ثم نكامل الطرفين.', 'Separate variables: all x with dx and all y with dy, then integrate both sides.'),
+    'Integrating factor': ('نضرب في معامل تكامل عشان الطرف الأيسر يبقى مشتقة حاصل ضرب.', 'Multiply by an integrating factor so the left side becomes a product derivative.'),
+    'Characteristic equation': ('نجرب y = e^(rx) فتطلع معادلة جبرية في r.', 'Try y = e^(rx); this gives an algebraic equation in r.'),
+    'Initial conditions': ('الشروط الابتدائية بتحدد قيم الثوابت الاختيارية.', 'Initial conditions fix the arbitrary constants.'),
+    'Ratio test': ('نسبة الحد التالي للحالي: لو أصغر من 1 المتسلسلة بتتقارب.', 'Ratio of next term to current: below 1 means the series converges.'),
+    'Check by substitution': ('نعوّض الناتج في الأصل عشان نتأكد إنه صح.', 'Substitute the result back to confirm it is right.'),
+    'Fundamental theorem': ('التكامل المحدد = قيمة المشتقة العكسية عند الحد الأعلى - عند الحد الأدنى.', 'A definite integral = antiderivative at the upper bound minus at the lower bound.'),
+    'Evaluate at bounds': ('نعوّض بالحدين ونطرح عشان نحصل على القيمة.', 'Substitute both bounds and subtract to get the value.'),
+    'Exponential rule': ('مشتقة e^u = e^u · u\'.', 'The derivative of e^u is e^u * u\'.'),
+    'Logarithm rule': ('مشتقة ln u = u\'/u.', 'The derivative of ln u is u\'/u.'),
+    'Trig derivative': ('مشتقة الدالة المثلثية معروفة، ونضرب في مشتقة الزاوية.', 'The trig derivative is known; multiply by the derivative of the angle.'),
+    'Inverse trig derivative': ('مشتقة معكوس المثلثية معروفة، ونضرب في مشتقة الداخل.', 'The inverse-trig derivative is known; multiply by the derivative of the inside.'),
+    'Basic rule': ('قاعدة تكامل أساسية معروفة نستخدمها مباشرة.', 'A basic integration rule used directly.'),
+}
+
+def add_why(steps):
+    for s in steps:
+        w = WHY.get(s.get('en', ''))
+        if w and 'why' not in s:
+            s['why'], s['whyEn'] = w
+    return steps
+
 def rule_of(step):
     for key, ar, en in RULES:
         if key in step:
@@ -164,7 +212,7 @@ def finalize(r, kind, a='', b=''):
             ar, en = rule_of(s)
             steps.append(dict(t=s, ar=ar, en=en, segs=seg_step(s)))
     steps = [s for s in steps if any(g.get('k') == 'm' for g in (s.get('segs') or [])) or re.search(r'[=∫→≈^√′∑]', str(s.get('t', '')))]
-    r['steps'] = steps
+    r['steps'] = add_why(steps)
     res = r.get('result', '')
     if isinstance(res, str) and res and 'latex' not in r:
         try:
