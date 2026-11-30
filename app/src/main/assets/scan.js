@@ -2,7 +2,7 @@
 (function(root){
 var G=14;
 function otsu(g,n){var h=new Float64Array(256),i;for(i=0;i<n;i++)h[g[i]]++;var tot=n,sm=0;for(i=0;i<256;i++)sm+=i*h[i];var sumB=0,wB=0,mx=0,th=128;for(var t=0;t<256;t++){wB+=h[t];if(wB==0)continue;var wF=tot-wB;if(wF==0)break;sumB+=t*h[t];var mB=sumB/wB,mF=(sm-sumB)/wF;var v=wB*wF*(mB-mF)*(mB-mF);if(v>mx){mx=v;th=t}}return th}
-function binarize(gray,W,H){var n=W*H,th=otsu(gray,n),a=new Uint8Array(n),c=0,i;for(i=0;i<n;i++){if(gray[i]<=th){a[i]=1;c++}}if(c/n>0.5){for(i=0;i<n;i++)a[i]=1-a[i]}return a}
+var ALPHA=0;function binarize(gray,W,H){var n=W*H,th=otsu(gray,n),a=new Uint8Array(n);if(ALPHA&&th<200)th=th+(255-th)*ALPHA;var c=0,i;for(i=0;i<n;i++){if(gray[i]<=th){a[i]=1;c++}}if(c/n>0.5){for(i=0;i<n;i++)a[i]=1-a[i]}return a}
 function components(a,W,H){var lab=new Int32Array(W*H),par=[0],nl=0,x,y;function find(i){while(par[i]!=i){par[i]=par[par[i]];i=par[i]}return i}
 for(y=0;y<H;y++)for(x=0;x<W;x++){var p=y*W+x;if(!a[p])continue;var nb=[];if(x>0&&lab[p-1])nb.push(lab[p-1]);if(y>0){if(lab[p-W])nb.push(lab[p-W]);if(x>0&&lab[p-W-1])nb.push(lab[p-W-1]);if(x<W-1&&lab[p-W+1])nb.push(lab[p-W+1])}
 if(!nb.length){nl++;par.push(nl);lab[p]=nl}else{var m=nb[0];for(var k=1;k<nb.length;k++)if(nb[k]<m)m=nb[k];lab[p]=m;for(k=0;k<nb.length;k++){var r1=find(nb[k]),r2=find(m);if(r1!=r2){if(r1<r2)par[r2]=r1;else par[r1]=r2}}}}
@@ -24,6 +24,6 @@ var PEN={};'abcdefghijklmnopqrstuvw'.split('').forEach(function(c){PEN[c]=('xyzt
 function read(gray,W,H,bank){var sg=segment(gray,W,H),out='';sg.bb.forEach(function(b){var ft=feat(sg.a,W,b,sg.ref[0],sg.ref[1]);out+=classify(bank,ft.f,ft.e)});return out}
 function fixup(s){s=s.replace(/\u00f7/g,'/').replace(/sln/g,'sin');var o=s.split(''),n=o.length;for(var i=0;i<n;i++){var c=o[i],p=i?o[i-1]:'',q=i+1<n?s[i+1]:'';if(c=='l'&&q!='n'&&q!='o')o[i]='1';else if(c=='o'&&/[0-9]/.test(p)&&(/[0-9]/.test(q)||['','.',')','+','-','*','/','='].indexOf(q)>=0))o[i]='0'}return o.join('')}
 function toGray(rgba,W,H){var g=new Uint8Array(W*H);for(var i=0;i<W*H;i++){g[i]=Math.round(0.299*rgba[4*i]+0.587*rgba[4*i+1]+0.114*rgba[4*i+2])}return g}
-root.SCAN={binarize:binarize,feat:feat,classifyD:classifyD,med:med,read:read,fixup:fixup,loadBank:loadBank,toGray:toGray,segment:segment,recognize:function(gray,W,H,bank){return fixup(read(gray,W,H,bank))}};
+root.SCAN={setAlpha:function(v){ALPHA=v},binarize:binarize,feat:feat,classifyD:classifyD,med:med,read:read,fixup:fixup,loadBank:loadBank,toGray:toGray,segment:segment,recognize:function(gray,W,H,bank){return fixup(read(gray,W,H,bank))}};
 if(typeof module!='undefined')module.exports=root.SCAN;
 })(typeof window!='undefined'?window:globalThis);
