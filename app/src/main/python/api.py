@@ -87,6 +87,70 @@ WHY = {
     'Basic rule': ('قاعدة تكامل أساسية معروفة نستخدمها مباشرة.', 'A basic integration rule used directly.'),
 }
 
+def _lx(s):
+    try: return fixtex(sp.latex(PR(s)))
+    except Exception: return None
+
+def _lxe(e):
+    try: return fixtex(sp.latex(e))
+    except Exception: return None
+
+def add_how(steps):
+    """micro-steps: كل خطوة كبيرة (تجزيء، تعويض، حدود، تحقق) ليها قايمة how بخطوات صغيرة"""
+    Fprev = None
+    for s in steps:
+        tx = str(s.get('t', '')).strip()
+        try:
+            m = re.match(r'^الدالة الأصلية:\s*(.+?)\s*\+\s*C\s*$', tx)
+            if m:
+                Fprev = m.group(1); continue
+            how = None
+            m = re.search(r'u = (.+?) (?:\(نشتقها\) و|،) ?dv = (.+?) d([a-z])', tx)
+            if m and ('تجزيء' in tx or 'بالتجزيء' in tx):
+                v = m.group(3); xs = sp.Symbol(v)
+                u, dv = P(m.group(1)), P(m.group(2))
+                du = sp.simplify(sp.diff(u, xs)); vv = sp.simplify(sp.integrate(dv, xs))
+                a, b, c, d = _lxe(u), _lxe(dv), _lxe(du), _lxe(vv)
+                if all((a, b, c, d)):
+                    how = [(f'نشتق $u$: $\\frac{{d}}{{d{v}}}\\left({a}\\right) = {c}$ يعني $du = {c}\\,d{v}$',
+                            f'Differentiate $u$: $\\frac{{d}}{{d{v}}}\\left({a}\\right) = {c}$, so $du = {c}\\,d{v}$'),
+                           (f'نكامل $dv$: $\\int {b}\\,d{v} = {d}$ يعني $v = {d}$',
+                            f'Integrate $dv$: $\\int {b}\\,d{v} = {d}$, so $v = {d}$'),
+                           (f'نعوض في $uv - \\int v\\,du$: $\\left({a}\\right)\\left({d}\\right) - \\int \\left({d}\\right)\\left({c}\\right)d{v}$',
+                            f'Plug into $uv - \\int v\\,du$: $\\left({a}\\right)\\left({d}\\right) - \\int \\left({d}\\right)\\left({c}\\right)d{v}$')]
+            m = re.match(r'^بالتعويض: u = (.+?) ، du = ', tx)
+            if m and not how:
+                U = P(m.group(1)); xs = autov_of(U); du = sp.simplify(sp.diff(U, xs))
+                a, c = _lxe(U), _lxe(du)
+                if a and c:
+                    how = [(f'نشتق: $\\frac{{du}}{{d{xs}}} = {c}$ يعني $du = {c}\\,d{xs}$', f'Differentiate: $\\frac{{du}}{{d{xs}}} = {c}$, so $du = {c}\\,d{xs}$'),
+                           (f'نحط $u$ مكان $ {a} $ و $du$ مكان $ {c}\\,d{xs} $ في التكامل', f'Replace ${a}$ by $u$ and ${c}\\,d{xs}$ by $du$ in the integral'),
+                           (f'نكامل بالنسبة لـ $u$ ثم نرجّع $u = {a}$', f'Integrate in $u$, then substitute back $u = {a}$')]
+            m = re.match(r'^نعوض الحدود: F\((.+?)\) − F\((.+?)\) = ', tx)
+            if m and Fprev and not how:
+                B, A = P(m.group(1)), P(m.group(2)); F = P(Fprev); xs = autov_of(F)
+                fb, fa = sp.simplify(F.subs(xs, B)), sp.simplify(F.subs(xs, A))
+                Fl, Bl, Al, fbl, fal = _lxe(F), _lxe(B), _lxe(A), _lxe(fb), _lxe(fa)
+                if all((Fl, Bl, Al, fbl, fal)):
+                    how = [(f'الحد الأعلى: نعوض $ {xs} = {Bl} $ في $F = {Fl}$ فيطلع $F\\left({Bl}\\right) = {fbl}$', f'Upper bound: put ${xs} = {Bl}$ in $F = {Fl}$, giving $F\\left({Bl}\\right) = {fbl}$'),
+                           (f'الحد الأدنى: نعوض $ {xs} = {Al} $ فيطلع $F\\left({Al}\\right) = {fal}$', f'Lower bound: put ${xs} = {Al}$, giving $F\\left({Al}\\right) = {fal}$'),
+                           (f'نطرح: $F\\left({Bl}\\right) - F\\left({Al}\\right) = {fbl} - \\left({fal}\\right) = {_lxe(sp.simplify(fb - fa))}$', f'Subtract: $F\\left({Bl}\\right) - F\\left({Al}\\right) = {fbl} - \\left({fal}\\right) = {_lxe(sp.simplify(fb - fa))}$')]
+            if tx.startswith('تحقق: نشتق الناتج') and Fprev and not how:
+                F = P(Fprev); xs = autov_of(F); d0 = sp.diff(F, xs); d1 = sp.simplify(d0)
+                Fl, d0l, d1l = _lxe(F), _lxe(d0), _lxe(d1)
+                if all((Fl, d0l, d1l)):
+                    how = [(f'نشتق الناتج حد حد: $\\frac{{d}}{{d{xs}}}\\left({Fl}\\right) = {d0l}$', f'Differentiate the result term by term: $\\frac{{d}}{{d{xs}}}\\left({Fl}\\right) = {d0l}$'),
+                           (f'نبسّط: $ {d1l} $ وده هو التكامل الأصلي', f'Simplify: ${d1l}$, which is the original integrand')]
+            if how:
+                s['how'] = [h[0] for h in how]; s['howEn'] = [h[1] for h in how]
+        except Exception:
+            pass
+    return steps
+
+def autov_of(e):
+    fs = sorted(e.free_symbols, key=lambda q: q.name)
+    return sp.Symbol('x') if (not fs or sp.Symbol('x') in fs) else fs[0]
+
 def add_why(steps):
     for s in steps:
         w = WHY.get(s.get('en', ''))
@@ -234,7 +298,7 @@ def finalize(r, kind, a='', b=''):
                     steps.append(dict(t=lb[2], ar=lb[0], en=lb[1], segs=[dict(k='t', v=lb[2])])); continue
             steps.append(dict(t=s, ar=ar, en=en, segs=seg_step(s)))
     steps = [s for s in steps if any(g.get('k') == 'm' for g in (s.get('segs') or [])) or re.search(r'[=∫→≈^√′∑]', str(s.get('t', '')))]
-    r['steps'] = add_why(steps)
+    r['steps'] = add_how(add_why(steps))
     res = r.get('result', '')
     if isinstance(res, str) and res and 'latex' not in r:
         try:

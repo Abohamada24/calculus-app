@@ -12,6 +12,9 @@ _GREEK = {n: sp.Symbol(n) for n in ('theta', 'phi', 'rho', 'omega', 'alpha', 'be
 LOCALS = dict({'x': x, 'y': y, 'z': z, 't': t, 'e': sp.E, 'pi': sp.pi, 'ln': sp.log,
           'arcsin': sp.asin, 'arccos': sp.acos, 'arctan': sp.atan, 'inf': sp.oo,
           'oo': sp.oo, 'sec': sp.sec, 'csc': sp.csc, 'cot': sp.cot, 'abs': sp.Abs, 'Abs': sp.Abs,
+          'coth': sp.coth, 'sech': sp.sech, 'csch': sp.csch, 'arcsinh': sp.asinh, 'arccosh': sp.acosh, 'arctanh': sp.atanh,
+          'arccoth': sp.acoth, 'arcsech': sp.asech, 'arccsch': sp.acsch, 'arsinh': sp.asinh, 'arcosh': sp.acosh, 'artanh': sp.atanh,
+          'arccot': lambda a: sp.pi/2 - sp.atan(a), 'arcsec': sp.asec, 'arccsc': sp.acsc, 'asec': sp.asec, 'acsc': sp.acsc, 'acot': lambda a: sp.pi/2 - sp.atan(a),
           'tanh': sp.tanh, 'sinh': sp.sinh, 'cosh': sp.cosh, 'exp': sp.exp, 'sqrt': sp.sqrt,
           'sin': sp.sin, 'cos': sp.cos, 'tan': sp.tan, 'log': sp.log, 'Gam': sp.gamma}, **_GREEK)
 for _c in ('C1', 'C2', 'C3'):
@@ -20,7 +23,7 @@ for _c in 'abcdfghkmnpqrsuvw':
     LOCALS.setdefault(_c, sp.Symbol(_c))
 DEFS = {}      # name -> (args tuple, expr)
 SESSION = {'ans': None, 'angle': 'rad'}
-FUNCS = ['arcsin', 'arccos', 'arctan', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh', 'sin', 'cos', 'tan',
+FUNCS = ['arcsinh', 'arccosh', 'arctanh', 'arccoth', 'arcsech', 'arccsch', 'arsinh', 'arcosh', 'artanh', 'arccot', 'arcsec', 'arccsc', 'asec', 'acsc', 'acot', 'coth', 'sech', 'csch', 'arcsin', 'arccos', 'arctan', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh', 'sin', 'cos', 'tan',
          'sec', 'csc', 'cot', 'ln', 'log', 'exp', 'sqrt', 'abs']
 _FRE = '|'.join(FUNCS)
 _DIG = str.maketrans('٠١٢٣٤٥٦٧٨٩٫،', '0123456789.,')
@@ -172,6 +175,7 @@ def _check_power_size(s):
             base_ = pre[max(i_, 0):]
             if not re.search(r'[A-Za-z]', base_): continue
             lim = 1000
+            if re.search(r'(?:tan|cot|sin|cos|sec|csc)\s*$', pre[:max(i_, 0)]) : lim = 1000000
         else:
             lim = 10000
         if e_ > lim: raise InputError("الأس كبير جداً على مقدار فيه متغير (الحد %d). صغّر الأس." % lim)
@@ -188,7 +192,7 @@ def _check_power_size(s):
     if re.search(r'(\d+)\s*!', s) and any(int(v) > 20000 for v in re.findall(r'(\d+)\s*!', s)): raise InputError("الرقم كبير جداً للمضروب.")
 
 _OPW = ('diff', 'integral', 'lim', 'limit', 'solve', 'laplace', 'ilaplace', 'fourier', 'simplify', 'factor', 'expand', 'apart', 'together', 'taylor', 'plot', 'analyze', 'analyse', 'crit')
-_FNW = ('sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'sinh', 'cosh', 'tanh', 'arcsin', 'arccos', 'arctan', 'asin', 'acos', 'atan', 'ln', 'log', 'exp', 'sqrt', 'abs', 'det', 'factorial')
+_FNW = ('arcsinh', 'arccosh', 'arctanh', 'arccoth', 'arcsech', 'arccsch', 'arsinh', 'arcosh', 'artanh', 'arccot', 'arcsec', 'arccsc', 'asec', 'acsc', 'acot', 'coth', 'sech', 'csch', 'sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'sinh', 'cosh', 'tanh', 'arcsin', 'arccos', 'arctan', 'asin', 'acos', 'atan', 'ln', 'log', 'exp', 'sqrt', 'abs', 'det', 'factorial')
 def _check_words(s):
     """كلمة عملية/دالة من غير حاجة بعدها: ممنوع تتفك لحروف (d*i*f*f)"""
     for m in re.finditer(r'(?<![A-Za-z_0-9])([A-Za-z]+)(?![A-Za-z_0-9])', s):
@@ -768,7 +772,28 @@ def _rule_ar_raw(r, st, lvl=0):
             st.append(f"{pad}نعوّض في القانون {S(sp.simplify(r.u * v_))} − ∫ {S(sp.simplify(v_ * du_))} dx")
             _rule_ar(r.second_step, st, lvl + 1)
         elif n == 'CyclicPartsRule':
-            st.append(f"{pad}تجزيء متكرر بيرجع للتكامل الأصلي، نحل معادلة فيه")
+            I_ = S(r.integrand)
+            st.append(f"{pad}هنجزّئ مرتين، والتكامل الأصلي هيرجع تاني فنحله كمعادلة")
+            sg = 1
+            for k_, pr in enumerate(r.parts_rules):
+                v_ = pr.v_step.eval(); du_ = sp.diff(pr.u, r.variable)
+                st.append(f"{pad}تجزيء {k_ + 1}: u = {S(pr.u)} ، dv = {S(pr.dv)} d{r.variable} ، فيطلع du = {_dcoef(sp.simplify(du_))}d{r.variable} و v = {S(sp.simplify(v_))}")
+            sm = sum(((-1) ** k_) * pr.u * pr.v_step.eval() for k_, pr in enumerate(r.parts_rules))
+            st.append(f"{pad}بعد التجزيئين: K = {S(sp.simplify(sm))} + ({S(sp.simplify(r.coefficient))}) * K  حيث K = ∫ {I_} d{r.variable}")
+            st.append(f"{pad}نجمع الـ K في طرف واحد: (1 − ({S(sp.simplify(r.coefficient))})) * K = {S(sp.simplify(sm))}")
+            st.append(f"{pad}نقسم على المعامل: K = {S(sp.simplify(sm / (1 - r.coefficient)))}")
+        elif n in ('TrigRule', 'HyperbolicRule', 'SinhRule', 'CoshRule'):
+            st.append(f"{pad}قاعدة معروفة للدوال المثلثية/الزائدية: ∫ {S(r.integrand)} d{r.variable} = {S(sp.simplify(mi.manualintegrate(r.integrand, r.variable)))}")
+        elif n == 'NestedPowRule':
+            st.append(f"{pad}قاعدة القوة على القوس: ∫ {S(r.integrand)} d{r.variable}")
+        elif n in ('SqrtQuadraticRule', 'ReciprocalSqrtQuadraticRule', 'SqrtQuadraticDenomRule', 'CompleteSquareRule'):
+            st.append(f"{pad}جذر أو مقام تربيعي: نكمّل المربع أو نعوّض تعويض مثلثي (x = a sinθ ، a tanθ ، a secθ حسب الإشارة)")
+            if hasattr(r, 'substep'): _rule_ar(r.substep, st, lvl + 1)
+            else: st.append(f"{pad}نحصل على: {S(_logabs(sp.simplify(mi.manualintegrate(r.integrand, r.variable)), r.variable))}")
+        elif n == 'ArcsinhRule':
+            st.append(f"{pad}صيغة جاهزة: ∫ 1/√(1+x²) = arcsinh x")
+        elif n == 'DerivativeRule':
+            st.append(f"{pad}التكامل هنا هو مشتقة دالة معروفة، فبنرجعها زي ما هي")
         elif n in ('ExpRule',):
             st.append(f"{pad}تكامل أسّي: ∫ {S(r.base ** r.exp)} d{r.variable} = {S(r.base ** r.exp)}" + ("" if r.base == sp.E else f"/ln({S(r.base)})"))
         elif n == 'ReciprocalRule':
@@ -788,14 +813,14 @@ def _rule_ar_raw(r, st, lvl=0):
             st.append(f"{pad}تعويض مثلثي: {S(r.theta) if hasattr(r,'theta') else ''} (حسب صورة الجذر)")
             _rule_ar(r.substep, st, lvl + 1)
         elif n == 'PiecewiseRule' or n == 'DontKnowRule':
-            st.append(f"{pad}نكمل بطريقة رمزية")
+            st.append(f"{pad}مفيش قاعدة مباشرة هنا، فنحسب ∫ {S(r.integrand)} d{r.variable} بالطريقة الرمزية")
         elif hasattr(r, 'substep'):
-            st.append(f"{pad}خطوة: {n}")
+            st.append(f"{pad}نبسّط التكامل بخطوة جبرية: {S(r.integrand)}")
             _rule_ar(r.substep, st, lvl + 1)
         else:
-            st.append(f"{pad}خطوة: {n}")
+            st.append(f"{pad}نحسب ∫ {S(r.integrand)} d{r.variable} بقاعدة جاهزة")
     except Exception:
-        st.append(f"{pad}خطوة: {n}")
+        st.append(f"{pad}نحسب ∫ {S(r.integrand)} d{r.variable} بقاعدة جاهزة")
 
 def _rule_consistent(r):
     """هل علاقة الخطوة صحيحة رياضياً؟ True / False / None (مش قادر أفحص)."""
@@ -986,7 +1011,7 @@ def _integral_sym(expr, a=None, b=None):
             _n0 = len(st); _rule_ar(rule, st)
             st[_n0:] = [re.sub(r'(?<![A-Za-z])_u\b', 'u', s_).replace('d_u', 'du') for s_ in st[_n0:]]
         except BaseException:
-            st.append("نستخدم الحل الرمزي مباشرة")
+            st.append(f"مفيش قاعدة مباشرة تنطبق على ∫ {S(f)} d{x}، فبنحسبها بالطريقة الرمزية ونتحقق منها بالاشتقاق")
         F = sp.integrate(f, x)
     if F.has(sp.Piecewise) or F.has(sp.meijerg):
         try:
@@ -1006,6 +1031,12 @@ def _integral_sym(expr, a=None, b=None):
     st.append(f"المتغير المستخدم: {x}") if str(x)!="x" else None
     F = F if (_us or F.has(sp.erf)) else sp.simplify(F)
     st.append(f"الدالة الأصلية: {S(F)} + C")
+    if a in (None, ''):
+        try:
+            if _num_same(sp.diff(F, x), f, x) is True:
+                st.append(f"تحقق: نشتق الناتج d/d{x} فنرجع بالظبط للدالة الأصلية {S(f)} ✓")
+        except Exception:
+            pass
     if a not in (None, ''):
         A, B = P(a), P(b)
         val = F.subs(x, B) - F.subs(x, A)
@@ -1145,8 +1176,25 @@ def _dcoef(c):
     t = S(c)
     return t + '·' if (c.is_Atom or c.is_Mul or c.is_Pow or c.func.__name__ in ('exp','sin','cos','tan','log')) else '(' + t + ')·'
 
+def _tricks_try(f, x, A, B):
+    import tricks as _tk
+    for fn in (lambda: _tk.abssplit(f, x, A, B, S), lambda: _tk.lnsincos(f, x, A, B, S), lambda: _tk.king(f, x, A, B, S), lambda: _tk.parity(f, x, A, B, S, lambda g_, x_, lo, hi: sp.integrate(g_, (x_, lo, hi))), lambda: _tk.xh(f, x, A, B, S, lambda g_, x_, lo, hi: sp.integrate(g_, (x_, lo, hi)))):
+        try:
+            r, ex = _run_capped(fn, 6)
+        except Exception:
+            r = None
+        if r is not None and r.get('ok'): return r
+    return None
+
 def integral(expr, a=None, b=None):
     if a in (None, ''):
+        try:
+            _f0 = P(expr); _x0 = autovar(_f0)
+            import tricks as _tk
+            _r0, _e0 = _run_capped(lambda: _tk.trigratio(_f0, _x0, None, None, S), 6)
+            if _r0 is not None and _r0.get('ok'): return _r0
+        except Exception:
+            pass
         try:
             r0, ex0 = _run_capped(lambda: _integral_rational(expr), 8)
             if r0 is not None and r0.get('ok') and r0.get('check') == '✓': return r0
@@ -1159,6 +1207,25 @@ def integral(expr, a=None, b=None):
         raise ex
     f = P(expr); x = autovar(f)
     A, B = P(a), P(b)
+    _rt = _tricks_try(f, x, A, B)
+    if _rt is None:
+        try:
+            import tricks as _tk
+            _rt0, _ = _run_capped(lambda: _tk.trigratio(f, x, A, B, S), 6)
+            if _rt0 is not None and _rt0.get('ok'): _rt = _rt0
+        except Exception:
+            _rt = None
+    if _rt is not None and 'قيمة مطلقة' in str(_rt.get('title')): return _rt
+    if _rt is not None:
+        _big = any(p.exp.is_Integer and abs(int(p.exp)) > 60 for p in f.atoms(sp.Pow))
+        if _big: return _rt
+        try:
+            _nm, _ne = _numeric_definite(f, x, A, B)
+            _sv = complex(sp.N(PR(_rt['result'].replace('·', '*'))))
+            if _nm is not None and abs(_sv - complex(_nm)) <= 1e-6 * (1 + abs(_sv)):
+                _rt['check'] = 'تحقق عددي ✓'; return _rt
+        except Exception:
+            pass
     num = nerr = None
     try:
         num, nerr = _numeric_definite(f, x, A, B)
