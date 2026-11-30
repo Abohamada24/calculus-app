@@ -470,15 +470,21 @@ def derivative(expr, order=1, var='x'):
         if order > 1:
             st.append(f"— المشتقة رقم {k+1} —")
         raw = _d(cur, v, st)
-        simp = sp.simplify(raw)
-        try:
-            _n2, _d2 = sp.fraction(sp.cancel(sp.together(simp)))
-            _c2 = _n2 / sp.factor(_d2)
-            if sp.count_ops(_c2) <= sp.count_ops(simp) + 2 and sp.simplify(_c2 - simp) == 0: simp = _c2
-        except Exception: pass
-        simp = _abs_tidy(simp, v)
-        if sp.simplify(raw - simp) == 0 and S(raw) != S(simp):
-            st.append(f"نجمّع ونبسّط الناتج: {S(simp)}")
+        if sp.count_ops(raw) > 150:
+            # دوال تقيلة (ضرب/قسمة عوامل كتير، جذور متداخلة، لوغاريتمات مركبة):
+            # simplify الكامل بيكلف وقت أسّي، والناتج الخام من _d مضغوط أصلاً
+            # ومتحقق منه رقمياً عند كل عقدة ورمزياً في الآخر.
+            simp = raw
+        else:
+            simp = sp.simplify(raw)
+            try:
+                _n2, _d2 = sp.fraction(sp.cancel(sp.together(simp)))
+                _c2 = _n2 / sp.factor(_d2)
+                if sp.count_ops(_c2) <= sp.count_ops(simp) + 2 and sp.simplify(_c2 - simp) == 0: simp = _c2
+            except Exception: pass
+            simp = _abs_tidy(simp, v)
+            if sp.simplify(raw - simp) == 0 and S(raw) != S(simp):
+                st.append(f"نجمّع ونبسّط الناتج: {S(simp)}")
         cur = simp
     chk = sp.diff(f, v, int(order))
     ok = _same_v(cur, chk, v) if f.has(sp.Abs) else same(cur, chk)

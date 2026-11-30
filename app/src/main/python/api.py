@@ -1069,22 +1069,32 @@ def _roots_tex(out):
     parts = r.split(' ، ')
     rows = []
     for p in parts:
-        m = re.fullmatch(r'\s*([A-Za-z]\w*)\s*=\s*(.+)', p)
+        m = re.fullmatch(r'\s*([A-Za-z]\w*)\s*(=|≈)\s*(.+)', p)
         if not m: return
-        v, e = m.group(1), PR(m.group(2))
+        v, sep = m.group(1), m.group(2)
+        if sep == '≈':
+            # جذور عددية تقريبية: القيمة المعروضة هي نفسها الناتج، تُنسَّق كما هي.
+            t = m.group(3).replace('−', '-').replace('·', '*').replace(' ', '')
+            t = re.sub(r'(?<![A-Za-z])i(?![A-Za-z])', 'I', t)
+            z = complex(sp.N(sp.sympify(t, locals={'I': sp.I}), 15))
+            if abs(z.imag) < 1e-12 * max(1, abs(z.real)): dec = '%.8g' % z.real
+            else: dec = '%.8g %s %.8g i' % (z.real, '+' if z.imag >= 0 else '-', abs(z.imag))
+            rows.append((v, dec.replace('-', '{-}'), dec, True))
+            continue
+        v, e = v, PR(m.group(3))
         tx = fixtex(sp.latex(e))
         z = complex(sp.N(e.subs(sp.Symbol('i'), sp.I), 15))
         if abs(z.imag) < 1e-12 * max(1, abs(z.real)): dec = '%.8g' % z.real
         else: dec = '%.8g %s %.8g i' % (z.real, '+' if z.imag >= 0 else '-', abs(z.imag))
         if len(tx) > 400: tx = r'\text{(see decimal)}'
-        rows.append((v, tx, dec))
+        rows.append((v, tx, dec, False))
     lines = []
-    for i, (v, tx, dec) in enumerate(rows):
+    for i, (v, tx, dec, apx) in enumerate(rows):
         lines.append(v + '_{' + str(i + 1) + '} = ' + tx)
-        if not re.fullmatch(r'-?\d+', tx.replace(' ', '')) and not re.fullmatch(r'-?\\frac\{\d+\}\{\d+\}', tx.replace(' ', '')):
+        if not apx and not re.fullmatch(r'-?\d+', tx.replace(' ', '')) and not re.fullmatch(r'-?\\frac\{\d+\}\{\d+\}', tx.replace(' ', '')):
             lines.append(r'\quad\approx ' + dec.replace('-', '{-}'))
     out['rootsTex'] = r'\begin{array}{l}' + r' \\ '.join(lines) + r'\end{array}'
-    out['roots'] = [dict(v=v, dec=dec) for v, tx, dec in rows]
+    out['roots'] = [dict(v=v, dec=dec) for v, tx, dec, apx in rows]
     out.pop('decimal', None)
 
 def run(kind, a="", b="", c="", d=""):
