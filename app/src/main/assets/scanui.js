@@ -7,9 +7,9 @@ function panel(){var o=document.getElementById('scanbox');if(o){o.classList.remo
  o=el('div','position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:130;display:flex;align-items:center;justify-content:center;padding:14px');o.id='scanbox';
  o.innerHTML='<div style="background:#1f2430;color:#fff;border-radius:14px;padding:14px;width:100%;max-width:440px;max-height:92vh;overflow:auto;direction:rtl">'
  +'<div style="font-weight:bold;margin-bottom:8px">مسح صورة</div>'
- +'<canvas id="scanimg" style="width:100%;max-height:260px;object-fit:contain;background:#fff;border-radius:8px;touch-action:none"></canvas>'
- +'<div style="font-size:12px;margin:6px 0">اسحب لتحديد المسألة</div>'
- +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="sec" id="scango" style="font-weight:bold;background:#0b83ef">ابدأ المسح</button><button class="sec" id="scanall">الصورة كاملة</button></div><div id="scanstat" style="font-size:12px;color:#9db4d4;min-height:16px;margin-top:4px">حدد المنطقة ثم اضغط ابدأ المسح</div>'
+ +'<canvas id="scanimg" style="width:100%;height:44vh;min-height:200px;background:#ddd;border-radius:8px;touch-action:none"></canvas>'
+ +'<div style="font-size:12px;margin:6px 0">اسحب لتحديد المسألة وبإصبعين كبّر وصغّر</div>'
+ +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="sec" id="scango" style="font-weight:bold;background:#0b83ef">ابدأ المسح</button><button class="sec" id="scanzin" aria-label="zoom in" style="font-size:18px;min-width:44px">+</button><button class="sec" id="scanzout" aria-label="zoom out" style="font-size:18px;min-width:44px">−</button><button class="sec" id="scanall">الصورة كاملة</button></div><div id="scanstat" style="font-size:12px;color:#9db4d4;min-height:16px;margin-top:4px">حدد المنطقة ثم اضغط ابدأ المسح</div>'
  +'<select id="scanlines" dir="ltr" style="max-width:100%;margin:6px"></select>'
  +'<div style="font-size:12px;color:#ffd17d">القراءة تجريبية راجع الرموز قبل الإدخال</div>'
  +'<div style="margin-top:8px;font-size:13px;color:#9db4d4">النص المقروء الخام</div>'
@@ -23,7 +23,12 @@ function panel(){var o=document.getElementById('scanbox');if(o){o.classList.remo
  document.getElementById('scanretry').onclick=function(){TOKEN++;busy(false);o.classList.add('hide');scanOpen()};
  document.getElementById('scanok').onclick=function(){var t=document.getElementById('scanfix').value.trim();o.classList.add('hide');if(!t){toast('فاضي');return}pasteIn(t)};
  return o}
-function paint(){var cv=document.getElementById('scanimg'),g=cv.getContext('2d');if(!SOURCE)return;cv.width=SOURCE.width;cv.height=SOURCE.height;g.drawImage(SOURCE,0,0);if(CROP){g.strokeStyle='#0b83ef';g.lineWidth=Math.max(2,cv.width/300);g.strokeRect(CROP[0],CROP[1],CROP[2]-CROP[0],CROP[3]-CROP[1])}}
+var VIEW=null,PTRS={},PINCH=null;
+function cvBox(cv){var r=cv.getBoundingClientRect(),d=Math.min(2,window.devicePixelRatio||1);return{w:Math.max(100,Math.round(r.width*d)),h:Math.max(100,Math.round(r.height*d)),r:r}}
+function fitView(){var cv=document.getElementById('scanimg'),b=cvBox(cv);var s=Math.min(b.w/SOURCE.width,b.h/SOURCE.height);VIEW={s:s,fit:s,ox:(b.w-SOURCE.width*s)/2,oy:(b.h-SOURCE.height*s)/2}}
+function clampView(b){var v=VIEW,W=SOURCE.width*v.s,H=SOURCE.height*v.s;v.ox=Math.min(b.w*0.85,Math.max(b.w*0.15-W,v.ox));v.oy=Math.min(b.h*0.85,Math.max(b.h*0.15-H,v.oy))}
+function zoomAt(cx,cy,f){var cv=document.getElementById('scanimg'),b=cvBox(cv);if(!VIEW)fitView();var v=VIEW,ns=Math.max(v.fit*0.9,Math.min(v.fit*14,v.s*f));var px=(cx-v.ox)/v.s,py=(cy-v.oy)/v.s;v.s=ns;v.ox=cx-px*ns;v.oy=cy-py*ns;clampView(b);paintSoon()}
+function paint(){var cv=document.getElementById('scanimg');if(!SOURCE||!cv)return;var b=cvBox(cv);if(cv.width!==b.w||cv.height!==b.h){cv.width=b.w;cv.height=b.h;if(!VIEW)fitView()}if(!VIEW)fitView();clampView(b);var g=cv.getContext('2d'),v=VIEW;g.fillStyle='#dcdcdc';g.fillRect(0,0,cv.width,cv.height);g.imageSmoothingEnabled=true;g.drawImage(SOURCE,v.ox,v.oy,SOURCE.width*v.s,SOURCE.height*v.s);if(CROP){g.strokeStyle='#0b83ef';g.lineWidth=Math.max(2,cv.width/300);g.strokeRect(v.ox+CROP[0]*v.s,v.oy+CROP[1]*v.s,(CROP[2]-CROP[0])*v.s,(CROP[3]-CROP[1])*v.s);g.fillStyle='rgba(11,131,239,.12)';g.fillRect(v.ox+CROP[0]*v.s,v.oy+CROP[1]*v.s,(CROP[2]-CROP[0])*v.s,(CROP[3]-CROP[1])*v.s)}}
 function paintSoon(){if(PQ)return;PQ=requestAnimationFrame(function(){PQ=0;paint()})}
 function busy(on,msg){var g=document.getElementById('scango'),t=document.getElementById('scanstat');window.__scanbusy=!!on;if(g){g.disabled=!!on;g.style.opacity=on?.5:1}if(t&&msg!=null)t.textContent=msg}
 function pickBand(i){var r=BANDS[i];if(!r)return;document.getElementById('scanraw').textContent=r.raw||'…';document.getElementById('scanfix').value=r.text;window.__scanlast={raw:r.raw,fix:r.text,bands:BANDS.length,box:CROP};updatePreview()}
@@ -37,14 +42,24 @@ function recognize(){if(!SOURCE)return;var b=bank();if(!b)return;var bx=CROP||[0
  function step(){if(my!==TOKEN)return;if(i>=zs.length){var best=[],score=-Infinity;attempts.forEach(function(rs){var n=0,v=0;rs.forEach(function(r){if(r.n>n){n=r.n;v=r.conf}});var sc=n?Math.log(1+n)-v*5:-Infinity;if(sc>score){score=sc;best=rs}});busy(false,'');finish(best);return}
   try{SCAN.setAlpha(zs[i][1]);attempts.push(attempt(zs[i][0],bx,b))}catch(e){attempts.push([])}SCAN.setAlpha(0);i++;var t=document.getElementById('scanstat');if(t){t.textContent='جاري القراءة '+i+'/'+zs.length;if(window.I18N&&I18N.walk)I18N.walk(t)}setTimeout(step,16)}
  setTimeout(step,30)}
-function showResult(img){panel();var W=img.naturalWidth||img.width,H=img.naturalHeight||img.height,sc=Math.min(1,1600/Math.max(W,H));SOURCE=document.createElement('canvas');SOURCE.width=Math.max(1,Math.round(W*sc));SOURCE.height=Math.max(1,Math.round(H*sc));var g=SOURCE.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,SOURCE.width,SOURCE.height);g.drawImage(img,0,0,SOURCE.width,SOURCE.height);CROP=null;TOKEN++;busy(false,'حدد المنطقة ثم اضغط ابدأ المسح');paint();
- var cv=document.getElementById('scanimg');function pt(e){var r=cv.getBoundingClientRect();return[Math.max(0,Math.min(cv.width,(e.clientX-r.left)*cv.width/r.width)),Math.max(0,Math.min(cv.height,(e.clientY-r.top)*cv.height/r.height))]}
- cv.onpointerdown=function(e){TOKEN++;busy(false);DOWN=pt(e);cv.setPointerCapture&&cv.setPointerCapture(e.pointerId);e.preventDefault()};cv.onpointermove=function(e){if(!DOWN)return;var p=pt(e);CROP=[Math.min(DOWN[0],p[0]),Math.min(DOWN[1],p[1]),Math.max(DOWN[0],p[0]),Math.max(DOWN[1],p[1])];paintSoon()};cv.onpointerup=function(){if(!DOWN)return;DOWN=null;if(CROP&&CROP[2]-CROP[0]>8&&CROP[3]-CROP[1]>8){paint()}else{CROP=null;paint()}};cv.onpointercancel=function(){DOWN=null};document.getElementById('scanall').onclick=function(){CROP=null;TOKEN++;busy(false);paint()};document.getElementById('scango').onclick=function(){recognize()};
+function showResult(img){panel();var W=img.naturalWidth||img.width,H=img.naturalHeight||img.height,sc=Math.min(1,1600/Math.max(W,H));SOURCE=document.createElement('canvas');SOURCE.width=Math.max(1,Math.round(W*sc));SOURCE.height=Math.max(1,Math.round(H*sc));var g=SOURCE.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,SOURCE.width,SOURCE.height);g.drawImage(img,0,0,SOURCE.width,SOURCE.height);CROP=null;VIEW=null;TOKEN++;busy(false,'حدد المنطقة ثم اضغط ابدأ المسح');setTimeout(paint,0);paint();
+ var cv=document.getElementById('scanimg');VIEW=null;PTRS={};PINCH=null;
+ function cc(e){var r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]}
+ function pt(e){if(!VIEW)fitView();var c=cc(e);return[Math.max(0,Math.min(SOURCE.width,(c[0]-VIEW.ox)/VIEW.s)),Math.max(0,Math.min(SOURCE.height,(c[1]-VIEW.oy)/VIEW.s))]}
+ function two(){var k=Object.keys(PTRS);if(k.length<2)return null;var a=PTRS[k[0]],b=PTRS[k[1]];return{d:Math.hypot(a.x-b.x,a.y-b.y)||1,x:(a.x+b.x)/2,y:(a.y+b.y)/2}}
+ cv.onpointerdown=function(e){TOKEN++;busy(false);PTRS[e.pointerId]={x:e.clientX,y:e.clientY};try{cv.setPointerCapture&&cv.setPointerCapture(e.pointerId)}catch(_e){}e.preventDefault();if(Object.keys(PTRS).length>=2){DOWN=null;PINCH=two()}else DOWN=pt(e)};
+ cv.onpointermove=function(e){if(!PTRS[e.pointerId])return;PTRS[e.pointerId]={x:e.clientX,y:e.clientY};if(Object.keys(PTRS).length>=2){var n=two();if(PINCH&&n){var r=cv.getBoundingClientRect(),k=cv.width/r.width,b=cvBox(cv);if(!VIEW)fitView();var v=VIEW,ocx=(PINCH.x-r.left)*k,ocy=(PINCH.y-r.top)*k,ncx=(n.x-r.left)*k,ncy=(n.y-r.top)*k;var ns=Math.max(v.fit*0.9,Math.min(v.fit*14,v.s*n.d/PINCH.d));var px=(ocx-v.ox)/v.s,py=(ocy-v.oy)/v.s;v.s=ns;v.ox=ncx-px*ns;v.oy=ncy-py*ns;clampView(b);paintSoon()}PINCH=n;return}
+  if(!DOWN)return;var p=pt(e);CROP=[Math.min(DOWN[0],p[0]),Math.min(DOWN[1],p[1]),Math.max(DOWN[0],p[0]),Math.max(DOWN[1],p[1])];paintSoon()};
+ function up(e){var had=Object.keys(PTRS).length;delete PTRS[e.pointerId];if(had>=2){PINCH=null;DOWN=null;paint();return}if(!DOWN)return;DOWN=null;if(CROP&&(CROP[2]-CROP[0])*VIEW.s>10&&(CROP[3]-CROP[1])*VIEW.s>10){paint()}else{CROP=null;paint()}}
+ cv.onpointerup=up;cv.onpointercancel=function(e){delete PTRS[e.pointerId];DOWN=null;PINCH=null};
+ cv.onwheel=function(e){e.preventDefault();var c=cc(e);zoomAt(c[0],c[1],e.deltaY<0?1.2:1/1.2)};
+ document.getElementById('scanzin').onclick=function(){zoomAt(cv.width/2,cv.height/2,1.5)};document.getElementById('scanzout').onclick=function(){zoomAt(cv.width/2,cv.height/2,1/1.5)};
+ document.getElementById('scanall').onclick=function(){CROP=null;VIEW=null;TOKEN++;busy(false);paint()};document.getElementById('scango').onclick=function(){recognize()};
  if(window.I18N&&I18N.walk)I18N.walk(document.getElementById('scanbox'));
 }
 function loadSrc(src){var im=new Image();im.onload=function(){showResult(im)};im.onerror=function(){toast('الصورة مش مقروءة')};im.src=src}
 window.__native_image=function(b64){loadSrc('data:image/jpeg;base64,'+b64)};
-window.scanFromSrc=loadSrc;
+window.scanFromSrc=loadSrc;window.__scanview=function(){return VIEW?{s:VIEW.s,fit:VIEW.fit,ox:VIEW.ox,oy:VIEW.oy}:null};window.__scancrop=function(){return CROP};
 window.scanOpen=function(){if(window.Native&&Native.pickImage){try{Native.pickImage();return}catch(e){}}
  var i=document.getElementById('scanfile');if(!i){i=document.createElement('input');i.type='file';i.accept='image/*';i.id='scanfile';i.style.display='none';i.onchange=function(){var f=i.files&&i.files[0];if(f){var u=URL.createObjectURL(f);loadSrc(u)}i.value=''};document.body.appendChild(i)}i.click()};
 /* ---------- long-press selection ---------- */
