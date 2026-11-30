@@ -2,6 +2,14 @@
 
 All notable changes, newest first. Each version has its own [GitHub release](https://github.com/Abohamada24/calculus-app/releases) with the APK and source zip. Starts at v0.8.
 
+## v0.17
+
+### Fixes: transform reliability classes (Laplace, inverse Laplace, Fourier, Z)
+- Inverse Laplace wrongly returned "تعذّر الحساب" for correct answers when a pole had real part above the fixed numeric check point (e.g. 5/(s-9)^2 = 5·t·e^(9t)). Verification now picks a point right of all poles (ROC) using exact symbolic root finding. 184 generated regression cases.
+- Inverse Z crashed (IndexError) on negative poles like z/(z+2) because z was assumed positive; alternating sequences now work. 
+- Inverse Fourier returned 2π times the correct value, and Fourier/inverse Fourier lost the |·| in Lorentzian pairs (1/(a²+t²) ↔ π/a·e^(−a|ω|)); parity is now checked numerically. 69 generated Fourier/Z cases.
+- New permanent suites: tests/laplace_class.py (184 cases), tests/trans_class.py (69 cases).
+
 ## v0.16
 
 ### New: guided mode for beginners (P0.1 of the usability audit)
