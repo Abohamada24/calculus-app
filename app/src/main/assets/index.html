@@ -101,7 +101,7 @@ body.nc{background:var(--bg)}
 <!-- الحاسبة -->
 <div class="page" id="p_calc">
  <div id="disp">
-  <div class="ind"><span id="i_ang">DEG</span><span id="i_cx">CPLX</span><span id="i_sh" style="color:#2a9d6f"></span><span style="flex:1"></span><button class="hb" aria-label="السجل" onclick="showTab('hist')">🕘</button><button onclick="openSheet()" id="stepbtn" class="hide">التفاصيل ▲</button></div>
+  <div class="ind"><span id="i_ang">DEG</span><span id="i_cx">CPLX</span><span id="i_sh" style="color:#2a9d6f"></span><span style="flex:1"></span><button class="hb" aria-label="تراجع" id="b_undo" onclick="inUndo()">↶</button><button class="hb" aria-label="إعادة" id="b_redo" onclick="inRedo()">↷</button><button class="hb" aria-label="السجل" onclick="showTab('hist')">🕘</button><button onclick="openSheet()" id="stepbtn" class="hide">التفاصيل ▲</button></div>
   <math-field id="mq" math-virtual-keyboard-policy="manual" inputmode="none" virtualkeyboardmode="manual"></math-field><input id="q" class="hide" inputmode="none" enterkeyhint="done" placeholder="اكتب نص (اشتق x^2 …)" autocomplete="off" autocapitalize="off" spellcheck="false">
   <div class="prev" id="prev"></div><div class="perr" id="perr"></div><div class="chips" id="ac"></div>
   <div id="ansbox"></div>
@@ -508,7 +508,7 @@ function show(r,el,input,fromHist){LAST=r;if(el=='out_calc'){LIVESHOWN=false;$('
    var hasM=lastM>=0;segs.forEach(function(g,j){if(g.k!='m'&&hasM)return;var e=document.createElement('div');if(g.k=='m'){e.className='mm';var w=document.createElement('span');if(j==lastM)w.className='hl';tex(g.v,w);e.appendChild(w)}else{e.className='tx';var tv=g.v;if(!hasM){var ci=tv.indexOf(':');if(ci>=0&&ci<30&&/[A-Za-z\u0600-\u06ff]{3,}/.test(tv.slice(0,ci)))tv=tv.slice(ci+1).trim();e.style.direction='ltr';e.style.textAlign='center'}if(!hasM)ptexEl(e,tv);else e.textContent=dig(tv)}d.appendChild(e)});tl.appendChild(d)});
   var shb=document.createElement('button');shb.className='sec';shb.style.margin='8px 0';shb.textContent='مشاركة الحل بالخطوات';shb.onclick=function(){sh((input||'')+'\n\n'+r.steps.map(function(s,i){return (i+1)+'. '+(s.ar||'')+'\n   '+(s.t!=null?s.t:(s.segs||[]).map(function(g){return g.v}).join(' '))}).join('\n')+'\n\n= '+(r.result||''))};c.appendChild(shb);
   if(r.result||r.latex){var rb=document.createElement('div');rb.className='rblock';var rv=document.createElement('div');if(r.latex)tex(r.latex,rv,true);else ptexEl(rv,r.result);rb.appendChild(rv);c.appendChild(rb)}}
- if(r.ok&&(r.result||r.latex)&&!r.practice){var rp=document.createElement('button');rp.className='sec';rp.style.marginTop='8px';rp.textContent='⚠ الحل غلط؟ بلّغ';rp.onclick=function(){sh('بلاغ عن حل خاطئ\nالمدخل: '+input+'\nالناتج: '+r.result+'\nالنوع: '+(r.kind||'')+'\nالإصدار 0.12')};c.appendChild(rp)}
+ if(r.ok&&(r.result||r.latex)&&!r.practice){var rp=document.createElement('button');rp.className='sec';rp.style.marginTop='8px';rp.textContent='⚠ الحل غلط؟ بلّغ';rp.onclick=function(){sh('بلاغ عن حل خاطئ\nالمدخل: '+input+'\nالناتج: '+r.result+'\nالنوع: '+(r.kind||'')+'\nالإصدار 0.12.1')};c.appendChild(rp)}
  if(!fromHist&&input)addHist(input,r)}
 function cp(t){if(window.Native&&Native.copy)Native.copy(t);else if(navigator.clipboard)navigator.clipboard.writeText(t)}
 function probTex(el,s){el.innerHTML='';var m=/^([^:]{1,40}):\s*([\s\S]*)$/.exec(s||'');if(m){var l=document.createElement('span');l.textContent=m[1]+': ';el.appendChild(l);var x=document.createElement('span');x.className='tp';x.style.display='block';ptexEl(x,m[2]);el.appendChild(x)}else ptexEl(el,s||'')}
@@ -523,6 +523,12 @@ var MXI=['pm_r','pm_p','zl','pdl'],MX=/(y=f\(x\)|r=f\(θ\)|z = f\(x,y\)|f'\(x\))
 function mxDo(){MXI.forEach(function(id){var el=$(id);if(!el)return;if(el._o==null)el._o=el.innerHTML;var w=document.createTreeWalker(el,4),ns=[],n;while((n=w.nextNode()))ns.push(n);ns.forEach(function(n){var m=MX.exec(n.data);if(!m)return;var sp=document.createElement('span');sp.setAttribute('data-nt','');sp.style.display='inline-block';ptexEl(sp,m[0]);var p=n.parentNode;p.insertBefore(document.createTextNode(n.data.slice(0,m.index)),n);p.insertBefore(sp,n);p.insertBefore(document.createTextNode(n.data.slice(m.index+m[0].length)),n);p.removeChild(n)})})}
 if(window.I18N){var _sl=I18N.setLang;I18N.setLang=function(l){MXI.forEach(function(id){var el=$(id);if(el&&el._o!=null)el.innerHTML=el._o});var r=_sl.apply(this,arguments);try{mxDo()}catch(e){}return r}}
 setTimeout(function(){try{mxDo()}catch(e){}},300);
+var UH=[''],UI=0,ULOCK=0;
+function uPush(){if(ULOCK)return;var v=mf.value;if(v===UH[UI])return;UH=UH.slice(0,UI+1);UH.push(v);if(UH.length>200)UH.shift();UI=UH.length-1}
+function uGo(k){var j=UI+k;if(j<0||j>=UH.length)return;UI=j;ULOCK=1;try{mf.setValue(UH[UI],{silenceNotifications:true});mf.executeCommand('moveToMathfieldEnd')}catch(e){}ULOCK=0;onType()}
+function inUndo(){try{if(TXT){q.focus();document.execCommand('undo');onType()}else uGo(-1)}catch(e){}}
+function inRedo(){try{if(TXT){q.focus();document.execCommand('redo');onType()}else uGo(1)}catch(e){}}
+setTimeout(function(){mf.addEventListener('input',uPush)},400);
 function uqp(){var t=$('uq_t');if(!t){t=document.createElement('div');t.id='uq_t';t.className='tp';$('uq').parentNode.insertBefore(t,$('uq').nextSibling)}ptexUnits(t,$('uq').value)}
 setTimeout(function(){var u=$('uq');if(u){u.addEventListener('input',uqp);uqp()}},0);
 function pvw(id){var i=$(id);if(!i)return;if(i._mf){return}
@@ -554,7 +560,7 @@ function histShow(){var s=$('hs').value.toLowerCase(),o=$('hist');o.innerHTML=''
 ['اشتق x^2*sin(x)','∫ x*e^x dx','integral of x^2 من 0 الى 3','lim x->0 sin(x)/x','x^2-5x+6=0','x^2-4>0','x+y=5; x-y=1',"y''-3y'+2y=0",'تايلور e^x','[[1,2],[3,4]]','5 kN * 3 m','f(x)=x^2+1','2,4,6,8','C(10,3)'].forEach(function(e){var b=document.createElement('button');b.setAttribute('aria-label',e);ptexEl(b,e);b.onclick=function(){setE(e);solve()};$('ex').appendChild(b)});
 // ---------- تكامل متعدد ----------
 var MR=[['y','0','x'],['x','0','1']];
-function mrows(){var h='';MR.forEach(function(r,i){h+='<div class="row"><div><label>'+(i==0?'داخلي ':i==1?'خارجي ':'')+'متغير</label><input value="'+esc(r[0])+'" oninput="MR['+i+'][0]=this.value;mprev()"></div><div><label>من</label><input value="'+esc(r[1])+'" oninput="MR['+i+'][1]=this.value;mprev()"></div><div><label>إلى</label><input value="'+esc(r[2])+'" oninput="MR['+i+'][2]=this.value;mprev()"></div></div>'});$('mrows').innerHTML=h;mprev()}
+function mrows(){var h='';MR.forEach(function(r,i){h+='<div class="row"><div><label>'+(i==0?'داخلي ':i==1?'خارجي ':'')+'متغير</label><input id="mv'+i+'" value="'+esc(r[0])+'" oninput="MR['+i+'][0]=this.value;mprev()"></div><div><label>من</label><input id="ml'+i+'" value="'+esc(r[1])+'" oninput="MR['+i+'][1]=this.value;mprev()"></div><div><label>إلى</label><input id="mh'+i+'" value="'+esc(r[2])+'" oninput="MR['+i+'][2]=this.value;mprev()"></div></div>'});$('mrows').innerHTML=h;MR.forEach(function(r,i){try{pvw('mv'+i);pvw('ml'+i);pvw('mh'+i)}catch(e){}});mprev()}
 function mprev(){var f=$('mf').value;var s='';MR.slice().reverse().forEach(function(r,i){s+='\\int_{'+r[1]+'}^{'+r[2]+'}'});var d=MR.map(function(r){return 'd'+r[0]}).join('\\,');tex(s+' ('+f.replace(/\*/g,'\\cdot ')+')\\,'+d,$('mprev'),true)}
 $('mf').addEventListener('input',mprev);
 function addRow(){if(MR.length<3){MR.push(['z','0','1']);mrows()}}function delRow(){if(MR.length>1){MR.pop();mrows()}}
