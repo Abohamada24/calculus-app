@@ -249,6 +249,7 @@ public class MainActivity extends Activity {
         web = new WebView(this);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
+        s.setTextZoom(100); // layout is sized by the app, not by the phone's font-size setting
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(true);
         s.setAllowFileAccessFromFileURLs(false);
