@@ -2,6 +2,19 @@
 
 All notable changes, newest first. Each version has its own [GitHub release](https://github.com/Abohamada24/calculus-app/releases) with the APK and source zip. Starts at v0.8.
 
+## v0.26
+
+### New: scan an expression from an image (printed text)
+- New camera button in the input row. Pick a photo or screenshot, or take one. Recognition runs fully offline in plain JavaScript (about 285 KB bank of glyph prototypes built from open fonts). No new permissions, no network.
+- The panel shows the image, the raw recognized text, and an editable corrected text. Insert puts it into the input as typeset math.
+- Linear single-line printed expressions only (no stacked fractions or exponents yet). Measured on held-out rendered fonts: clean 99/100, small 98, noisy 94, rotated 98, large 99. Not measured on real photos yet.
+
+### New: long-press selection
+- Long-press any element in the input to select it. Drag to extend. A bar offers copy, copy LaTeX, cut, paste and select all.
+
+### Paste
+- Pasting plain text such as `x^2+3x` is converted to typeset math before insertion (8 cases tested).
+
 ## v0.25
 
 ### New: Bode, Nyquist and phase portraits
