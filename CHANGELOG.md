@@ -2,6 +2,19 @@
 
 All notable changes, newest first. Each version has its own [GitHub release](https://github.com/Abohamada24/calculus-app/releases) with the APK and source zip. Starts at v0.8.
 
+## v0.15
+
+### Fixed (two language classes)
+- **Steps fell back to English in 5 languages**: the step-by-step explanations were fully translated only in Arabic and English; Spanish, French, German, Portuguese and Turkish had about a quarter of the sentence fragments, so most steps came out in English. All 1344 fragments are now translated in every language. Measured on a 776-string corpus of real app results: identical-to-English rate dropped from ~75% to under 2% (the rest are cognates like "Taylor"), zero Arabic leaks in any language. Regression suite: tests/i18n/steps_class.js.
+- **The "why" popup was English-only in 5 languages**: the 37 rule explanations ("?" button) now have Spanish, French, German, Portuguese and Turkish translations, picked per app language with English as fallback.
+
+### Fixed
+- README install section named the APK `d-dx-<version>-arm64-v8a.apk`; releases actually ship `calculus-<version>-arm64.apk`.
+
+### Tests
+- Engine unchanged byte-for-byte from v0.14 (hash-verified); its full green battery carries. Re-run this round: step suite 0 fails, why 0, why-typeset 0, valid 0, differential forms 252/0, keypad press 0 failures, language leak 0 on 3072 real strings in all 6 languages, new steps_class suite green.
+- Not verified on a real device (headless Chrome only).
+
 ## v0.14
 
 ### Fixed (two bug classes)

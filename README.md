@@ -45,7 +45,7 @@ Built for engineering students. A built-in keypad (no system keyboard) enters ma
 | `d/dx (x² sin x)` | product rule steps |
 
 ## Install
-1. Open the [latest release](../../releases/latest) and download `d-dx-<version>-arm64-v8a.apk`
+1. Open the [latest release](../../releases/latest) and download `calculus-<version>-arm64.apk`
    (most modern phones). Releases ship this APK and the source zip.
 2. Allow installs from your browser or file manager when Android asks.
 3. Open **d/dx**. No setup, no sign-in.
