@@ -2,6 +2,20 @@
 
 All notable changes, newest first. Each version has its own [GitHub release](https://github.com/Abohamada24/calculus-app/releases) with the APK and source zip. Starts at v0.8.
 
+## v0.14
+
+### Fixed (two bug classes)
+- **Very long functions were too slow**: a derivative of a product/quotient of many factors (nested roots, composite logs, inverse trig) ran a full internal simplification that could take over 40 seconds and hit the time limit. Heavy results now skip that step and keep the already-compact raw form, still checked numerically at every node and symbolically at the end. The reported case went from 43 s to 5 s and the answer got shorter. Generated test: 400 cases, all pass, each checked against a reference CAS at complex points.
+- **Numeric roots shown without typesetting**: equations solved by numeric fallback (most cubic/quartic and higher, e.g. x^7-x-1=0) showed their roots as plain text, because only exact "x = ..." results were typeset. Approximate "x ≈ ..." roots now get the same typeset rows. Generated test: 61 cases, all pass.
+
+### Improved
+- **More TeX aliases accepted** in pasted/typed input: \leqslant, \geqslant, \neq, \not=, \ast, {1\over 2} and limits toward +\infty now read exactly like their standard forms. 68/68 variant cases pass.
+
+### Tests
+- All Python suites pass: gen 61/0, poly_roots 120/0, laplace 122/0, nested integrals 140/0, practice 144/0, vars 480/0, linear algebra 40/0, why 135/0, campaign all categories, audit clean. UI: keypad press 162/0, language leak clean.
+- One honest limitation stands: integrals with no closed form (e.g. x*sin(x)/(1+x^2)) say so instead of guessing.
+- Not verified on a real device (headless Chrome only).
+
 ## v0.13.1
 
 ### Fixed (three bug classes)
