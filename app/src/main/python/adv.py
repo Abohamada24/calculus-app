@@ -150,7 +150,12 @@ def solve_any(text):
             real = [rt for rt in roots if abs(sp.im(rt)) < 1e-12]
             cplx = [rt for rt in roots if abs(sp.im(rt)) >= 1e-12]
             res = " ، ".join("%s ≈ %s" % (v, sp.N(sp.re(rt), 12)) for rt in real) or "مفيش جذور حقيقية"
-            if cplx: st.append("جذور مركبة: " + " ، ".join(str(sp.N(c, 8)) for c in cplx))
+            if cplx:
+                st.append("جذور مركبة موجودة كمان وبتظهر في النتيجة")
+                _cx = []
+                for c_ in cplx:
+                    z_ = complex(c_); _cx.append("%s ≈ %.8g %s %.8g·i" % (v, z_.real, '+' if z_.imag >= 0 else '−', abs(z_.imag)))
+                res = (res + " ، " if real else "") + " ، ".join(_cx)
             return dict(ok=True, title="حل المعادلة (عددي تقريبي)", steps=st, result=res, check="قيم تقريبية؛ تحققنا بالتعويض في المعادلة" if all(abs(sp.N(f.subs(v, rt))) < 1e-8 for rt in real) else "")
     raise InputError("الحل أخد وقت طويل جداً. جرّب معادلة أبسط.")
 
@@ -239,10 +244,31 @@ def _equation(s):
         nums = _numeric_roots(f, v)
         if nums:
             st.append("الحل الرمزي مش متاح، فبنستخدم حل عددي (طريقة نيوتن) على فترات")
+            res_ = " ، ".join(f"{v} ≈ {q:.8g}" for q in nums)
+            try:
+                if poly is not None and poly.degree() >= 3:
+                    for rt in poly.nroots(n=15, maxsteps=200):
+                        c_ = complex(rt)
+                        if abs(c_.imag) >= 1e-9 * max(1, abs(c_.real)):
+                            res_ += f" ، {v} ≈ {c_.real:.8g} {'+' if c_.imag >= 0 else '−'} {abs(c_.imag):.8g}·i"
+            except Exception:
+                pass
             return dict(ok=True, title="حل معادلة (عددي)", steps=st,
-                        result=" ، ".join(f"{v} ≈ {q:.8g}" for q in nums), check="حل تقريبي")
+                        result=res_, check="حل تقريبي")
         return dict(ok=False, title="حل معادلة", steps=st, result="لا يوجد حل حقيقي (أو مقدرتش أوصله)", check="")
-    res = " ، ".join(f"{v} = {S(q)}" for q in sols)
+    def _show(q):
+        t = S(q)
+        if not q.free_symbols and len(t) > 34:
+            try:
+                c = complex(sp.N(q, 15))
+                if abs(c.imag) < 1e-12 * max(1, abs(c.real)): return f"{v} ≈ {c.real:.10g}"
+                return f"{v} ≈ {c.real:.8g} {'+' if c.imag >= 0 else '−'} {abs(c.imag):.8g}·i"
+            except Exception:
+                return f"{v} = {t}"
+        return f"{v} = {t}"
+    _long = [q for q in sols if not q.free_symbols and len(S(q)) > 34]
+    if _long: st.append("الجذور بالصيغة الجبرية الدقيقة طويلة (Cardano)، فبنعرضها بالتقريب العددي")
+    res = " ، ".join(_show(q) for q in sols)
     try:
         for q in sols[:3]:
             if not q.free_symbols and abs(complex(sp.N(f.subs(v, q)))) < 1e-8:
