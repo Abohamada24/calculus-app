@@ -1,0 +1,25 @@
+plugins {
+    id 'com.android.application'
+    id 'com.chaquo.python'
+}
+android {
+    namespace 'com.ahmed.calculus'
+    compileSdk 34
+    defaultConfig {
+        applicationId "com.ahmed.calculus"
+        minSdk 24
+        targetSdk 34
+        versionCode 44
+        versionName "0.7"
+        ndk { def a = (project.findProperty("abis") ?: "arm64-v8a").split(","); a.each { abiFilters.add(it) } }
+    }
+    packaging { jniLibs { useLegacyPackaging = true } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.debug } }
+}
+chaquopy {
+    defaultConfig {
+        version "3.10"
+        
+    }
+}
