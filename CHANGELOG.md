@@ -2,6 +2,15 @@
 
 All notable changes, newest first. Each version has its own [GitHub release](https://github.com/Abohamada24/calculus-app/releases) with the APK and source zip. Starts at v0.8.
 
+## v0.29
+
+### Derivative notation, bracketed integrands, steps that fit, scan zoom
+
+- **dx/dt notation**: ((dx)/(dt)), (dx/dt), d/dt(x) and the partial-derivative symbol are all read as the derivative, however they are typed. Linear systems like (dx/dt)=2x-y, (dy/dt)=x solve at once. Class test: 208 notation variants of 5 systems and 3 single equations, all equal to the canonical answer.
+- **Bracketed integrands**: "integral of (...)" with the integrand in brackets was rejected ("of is not a known function"). That broke 1/(1+tan^6000 x) from 0 to pi/2 typed on the keypad. Fixed. The value pi/4 is returned for every n tested (1 to 9999, 77 cases). tan^6 x and tan^(6)x without brackets after tan now parse. An indefinite integral with a huge power now answers at once that it has no simple form, instead of waiting 12 seconds.
+- **Steps fit the screen**: math lines shrink to the width of the phone, text wraps, and the app no longer follows the phone's font-size setting for its layout.
+- **Scan crop**: pinch with two fingers to zoom, drag with two fingers to move, plus and minus buttons. The selection box stays in image coordinates.
+
 ## v0.28
 
 ### Real steps, trick integrals, trig panel, safer scan
