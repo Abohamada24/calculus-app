@@ -2,6 +2,13 @@
 
 All notable changes, newest first. Each version has its own [GitHub release](https://github.com/Abohamada24/calculus-app/releases) with the APK and source zip. Starts at v0.8.
 
+## v0.19
+
+### Fix: typesetting leaks
+- Variables dialog: letters and Greek symbols are now typeset math, not plain text.
+- Checked matrix cells and multi-integral spacing (dz dy dx): already typeset correctly.
+- Tests: tests/ui/gvars.js (4). Engine unchanged.
+
 ## v0.18
 
 ### New: interactive graph + full transform reference tables
