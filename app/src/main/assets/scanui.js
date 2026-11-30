@@ -1,26 +1,43 @@
 /* scan-from-image panel + long-press selection bar. Loaded after the main script. */
 (function(){
-var BANK=null;
+var BANK=null, SOURCE=null, CROP=null, DOWN=null, BANDS=[];
 function bank(){if(!BANK&&window.SCANBANK&&window.SCAN)BANK=SCAN.loadBank(window.SCANBANK);return BANK}
 function el(t,css,txt){var d=document.createElement(t);if(css)d.style.cssText=css;if(txt!=null)d.textContent=txt;return d}
 function panel(){var o=document.getElementById('scanbox');if(o){o.classList.remove('hide');return o}
  o=el('div','position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:130;display:flex;align-items:center;justify-content:center;padding:14px');o.id='scanbox';
  o.innerHTML='<div style="background:#1f2430;color:#fff;border-radius:14px;padding:14px;width:100%;max-width:440px;max-height:92vh;overflow:auto;direction:rtl">'
  +'<div style="font-weight:bold;margin-bottom:8px">مسح صورة</div>'
- +'<canvas id="scanimg" style="width:100%;max-height:150px;object-fit:contain;background:#fff;border-radius:8px"></canvas>'
+ +'<canvas id="scanimg" style="width:100%;max-height:260px;object-fit:contain;background:#fff;border-radius:8px;touch-action:none"></canvas>'
+ +'<div style="font-size:12px;margin:6px 0">اسحب لتحديد المسألة</div>'
+ +'<button class="sec" id="scanall">الصورة كاملة</button><select id="scanlines" dir="ltr" style="max-width:100%;margin:6px"></select>'
+ +'<div style="font-size:12px;color:#ffd17d">القراءة تجريبية راجع الرموز قبل الإدخال</div>'
  +'<div style="margin-top:8px;font-size:13px;color:#9db4d4">النص المقروء الخام</div>'
  +'<div id="scanraw" dir="ltr" style="font-family:monospace;font-size:17px;background:#111;border-radius:8px;padding:8px;min-height:24px;user-select:text;word-break:break-all"></div>'
- +'<div style="margin-top:8px;font-size:13px;color:#9db4d4">بعد التصحيح (عدّل لو فيه غلط)</div>'
+ +'<div style="margin-top:8px;font-size:13px;color:#9db4d4"><span>بعد التصحيح</span> <span style="opacity:.7">عدل لو فيه غلط</span></div>'
+ +'<div id="scanpreview" dir="ltr" style="overflow:auto;padding:8px"></div>'
  +'<input id="scanfix" dir="ltr" style="width:100%;box-sizing:border-box;font-size:18px;background:#111;color:#fff;border:1px solid #4aa3ff;border-radius:8px;padding:8px" autocomplete="off" autocapitalize="off" spellcheck="false">'
  +'<div style="display:flex;gap:8px;margin-top:10px"><button class="sec" id="scanok" style="flex:1">إدخال</button><button class="sec" id="scanretry" style="flex:1">صورة تانية</button><button class="sec" id="scanno" style="flex:1">إلغاء</button></div></div>';
- document.body.appendChild(o);
+ document.body.appendChild(o);[].forEach.call(o.querySelectorAll('button'),function(b){b.style.background='#35445f';b.style.color='#fff'});
  document.getElementById('scanno').onclick=function(){o.classList.add('hide')};
  document.getElementById('scanretry').onclick=function(){o.classList.add('hide');scanOpen()};
  document.getElementById('scanok').onclick=function(){var t=document.getElementById('scanfix').value.trim();o.classList.add('hide');if(!t){toast('فاضي');return}pasteIn(t)};
  return o}
-function showResult(img){var o=panel();var cv=document.getElementById('scanimg');var W=img.naturalWidth||img.width,H=img.naturalHeight||img.height;var sc=Math.min(1,1600/Math.max(W,H));var w=Math.max(1,Math.round(W*sc)),h=Math.max(1,Math.round(H*sc));cv.width=w;cv.height=h;var g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(img,0,0,w,h);
- var raw='',fix='';try{var b=bank();if(b){var id=g.getImageData(0,0,w,h);var gray=SCAN.toGray(id.data,w,h);raw=SCAN.read(gray,w,h,b);fix=SCAN.fixup(raw)}}catch(e){raw='';fix=''}
- document.getElementById('scanraw').textContent=raw||'—';var f=document.getElementById('scanfix');f.value=fix;window.__scanlast={raw:raw,fix:fix};if(!raw)toast('مفيش نص واضح')}
+function paint(){var cv=document.getElementById('scanimg'),g=cv.getContext('2d');if(!SOURCE)return;cv.width=SOURCE.width;cv.height=SOURCE.height;g.drawImage(SOURCE,0,0);if(CROP){g.strokeStyle='#0b83ef';g.lineWidth=Math.max(2,cv.width/300);g.strokeRect(CROP[0],CROP[1],CROP[2]-CROP[0],CROP[3]-CROP[1])}}
+function pickBand(i){var r=BANDS[i];if(!r)return;document.getElementById('scanraw').textContent=r.raw||'…';document.getElementById('scanfix').value=r.text;window.__scanlast={raw:r.raw,fix:r.text,bands:BANDS.length,box:CROP};updatePreview()}
+function updatePreview(){var f=document.getElementById('scanfix'),p=document.getElementById('scanpreview');if(!f||!p)return;try{if(window.ptexEl)ptexEl(p,f.value)}catch(e){p.textContent=''}f.oninput=updatePreview}
+function recognize(){if(!SOURCE)return;var b=bank();if(!b)return;var bx=CROP||[0,0,SOURCE.width,SOURCE.height],ww=bx[2]-bx[0],hh=bx[3]-bx[1];if(ww<4||hh<4)return;
+ var attempts=[];[1,1.5,2].forEach(function(z){var sc=Math.min(z,1800/ww,1200/hh,Math.sqrt(1800000/(ww*hh)));var c=document.createElement('canvas');c.width=Math.round(ww*sc);c.height=Math.round(hh*sc);var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(SOURCE,bx[0],bx[1],ww,hh,0,0,c.width,c.height);var gray=SCAN.toGray(g.getImageData(0,0,c.width,c.height).data,c.width,c.height);var rs=SCAN2D.readImage(gray,c.width,c.height,b);if(rs.length===1&&!/root\(|sqrt\(|\(\(/.test(rs[0].text)){var flat=SCAN.fixup(SCAN.read(gray,c.width,c.height,b));var pow=rs[0].text.match(/\^\(([^()]*)\)/g)||[];if(!pow.length||pow.some(function(t){return /[=*,.]/.test(t)||/\^\([-+]\)/.test(t)})){rs[0].text=flat;rs[0].raw=SCAN.read(gray,c.width,c.height,b)}}attempts.push(rs)});
+ // Distances are a ranking aid, not an accuracy estimate.
+ var best=[],score=-Infinity;attempts.forEach(function(rs){var n=0,v=0;rs.forEach(function(r){if(r.n>n){n=r.n;v=r.conf}});var sc=n?Math.log(1+n)-v*5:-Infinity;if(sc>score){score=sc;best=rs}});BANDS=best;
+ var sel=document.getElementById('scanlines');sel.textContent='';var chosen=0;best.forEach(function(r,i){var op=document.createElement('option');op.value=i;op.textContent=String(i+1);sel.appendChild(op);if(r.n>(best[chosen]||{n:0}).n)chosen=i});sel.style.display=best.length>1?'inline-block':'none';sel.value=chosen;sel.onchange=function(){pickBand(+sel.value)};
+ if(best.length)pickBand(chosen);else{document.getElementById('scanraw').textContent='…';document.getElementById('scanfix').value='';window.__scanlast={raw:'',fix:''};toast('مفيش نص واضح')}
+}
+function showResult(img){panel();var W=img.naturalWidth||img.width,H=img.naturalHeight||img.height,sc=Math.min(1,1600/Math.max(W,H));SOURCE=document.createElement('canvas');SOURCE.width=Math.max(1,Math.round(W*sc));SOURCE.height=Math.max(1,Math.round(H*sc));var g=SOURCE.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,SOURCE.width,SOURCE.height);g.drawImage(img,0,0,SOURCE.width,SOURCE.height);CROP=null;paint();
+ var cv=document.getElementById('scanimg');function pt(e){var r=cv.getBoundingClientRect();return[Math.max(0,Math.min(cv.width,(e.clientX-r.left)*cv.width/r.width)),Math.max(0,Math.min(cv.height,(e.clientY-r.top)*cv.height/r.height))]}
+ cv.onpointerdown=function(e){DOWN=pt(e);cv.setPointerCapture&&cv.setPointerCapture(e.pointerId);e.preventDefault()};cv.onpointermove=function(e){if(!DOWN)return;var p=pt(e);CROP=[Math.min(DOWN[0],p[0]),Math.min(DOWN[1],p[1]),Math.max(DOWN[0],p[0]),Math.max(DOWN[1],p[1])];paint()};cv.onpointerup=function(){if(!DOWN)return;DOWN=null;if(CROP&&CROP[2]-CROP[0]>8&&CROP[3]-CROP[1]>8)recognize();else{CROP=null;paint()}};cv.onpointercancel=function(){DOWN=null};document.getElementById('scanall').onclick=function(){CROP=null;paint();recognize()};
+ try{recognize()}catch(e){window.__scanlast={raw:'',fix:''};toast('مفيش نص واضح')}
+ if(window.I18N&&I18N.walk)I18N.walk(document.getElementById('scanbox'));
+}
 function loadSrc(src){var im=new Image();im.onload=function(){showResult(im)};im.onerror=function(){toast('الصورة مش مقروءة')};im.src=src}
 window.__native_image=function(b64){loadSrc('data:image/jpeg;base64,'+b64)};
 window.scanFromSrc=loadSrc;
