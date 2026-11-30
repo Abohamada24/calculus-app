@@ -9,8 +9,8 @@ android {
         applicationId "com.ahmed.calculus"
         minSdk 24
         targetSdk 34
-        versionCode 67
-        versionName "0.26"
+        versionCode 68
+        versionName "0.27"
         ndk { def a = (project.findProperty("abis") ?: "arm64-v8a").split(","); a.each { abiFilters.add(it) } }
     }
     packaging { jniLibs { useLegacyPackaging = true } }
