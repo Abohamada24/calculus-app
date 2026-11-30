@@ -1,0 +1,157 @@
+# Changelog
+
+All notable changes, newest first. Each version has its own [GitHub release](https://github.com/Abohamada24/calculus-app/releases) with the APK and source zip. Starts at v0.8.
+
+
+## v0.12.2
+
+### Fixed
+- **Cubic and quartic equations**: roots with very long exact forms (Cardano radicals), for example `x^3-2x-5=0`, are now shown as numbers (`x ≈ 2.0946`, plus the complex pair). Short exact roots (`x=2`, `x=-1/2 ± √3 i/2`) stay exact.
+- **Complex roots** were dropped on the numeric fallback path. They are now listed too.
+
+### Tests
+- New `tests/poly_roots_suite.py`: 120 random cubic and quartic equations. Every shown root satisfies the equation and every distinct root is listed. 120/120.
+- Other Python suites, `tests/var_suite.py` (480), 612 converter cases and the headless keypad UI 54/54 are green.
+
+**Honest notes**
+- Headless Chrome only. Not verified in the real Android WebView.
+- Found with a second opinion from z.ai (checked against the app first: its other claims, such as missing equation solving, were wrong).
+- Still to do: translated new labels for es/fr/de/pt/tr, input-corruption classes (`,63sqrt(...)`, `xxx9`) not reproduced.
+- Only the arm64 APK and the source zip are attached. Debug-signed. No INTERNET permission.
+
+
+## v0.12.1
+
+### New
+- **Variables**: type `a=5` and press =, then use `a` in later inputs: `2a`, `a*2+1`, `sin(a)`, `a+b`, `b=a^2+1`. Letters a to w and A to W can be stored. x, y, z, t stay free for calculus. Known words (sin, pi, ...) are never replaced.
+- **Undo / redo**: two buttons next to history on the calculator, one step per edit.
+- **Multi-integral page**: the function, variables and limits are typeset math-fields.
+
+### Tests
+- New `tests/var_suite.py`: 480 generated cases (random letters, values like 5, -3, 1/2, pi, sqrt(2), 16 expression shapes), each compared with a direct sympy evaluation. 0 fails.
+- All other Python suites, 612 converter cases and headless keypad UI 54/54 are green.
+
+**Honest notes**
+- Headless Chrome only. Not verified in the real Android WebView.
+- Matrix cells (numbers) and the Variables dialog letters stay plain on purpose.
+- Still to do: translated new labels for es/fr/de/pt/tr, competitor gap check, input-corruption classes (`,63sqrt(...)`, `xxx9`) still not reproduced.
+- Only the arm64 APK and the source zip are attached. Debug-signed. No INTERNET permission.
+
+
+## v0.12
+
+### New / changed
+- **Typeset everywhere**: Plot (labels and inputs), Tools fields, Units (live preview and chips), and the Analysis page (results, steps, summary). Words stay text, math is typeset, offline.
+- **Analysis steps**: proper titles (Domain, Range, x-intercepts, y-intercept, derivatives, critical points, inflection points, concavity, asymptotes). The wrong "Intersection points 3." labels are gone.
+- **Nested integrals**: the integral template now converts to the engine at any depth (2, 3, ...) and with any limit, including nested braces like `x(1+x)^2`. Before, 3-level integrals and such limits gave "Could not compute".
+- **Non-elementary inner integrals**: if the symbolic route is slow or not elementary, the app shows a numerical value marked with an approximation sign.
+
+### Tests
+- New `tests/nested_int_suite.py`: 140 generated 2- and 3-level cases (all orderings of x, y, z, limits that depend on outer variables, polynomial/trig/exp integrands), each checked against an independent numeric integration. 140/140.
+- Math-field round trip: 19/19 expressions parse the same after typing into the field.
+- 612 function-class converter cases, all other Python suites, and the headless keypad UI 54/54 are green.
+
+**Honest notes**
+- Headless Chrome only. Not verified in the real Android WebView.
+- Not in this release: variable assignment (`a=5`), an undo button, math-fields on the Multi/Variables/Sum/Product/Limit pages and matrix cells, translated new labels for es/fr/de/pt/tr. These are planned next.
+- Only the arm64 APK and the source zip are attached. Debug-signed. No INTERNET permission.
+
+
+## v0.11.1
+
+### Fixed
+- **Keyboard on math fields**: tapping the practice answer box or an equivalence-checker input now opens the built-in math keyboard (digits, x, powers, fractions, roots, trig, Greek). Before, no keyboard opened on the phone.
+- **Differential-form ODEs**: `dx(2t-3) - dt(3x-2) = 0` was read as algebra with variables `dx` and `dt` and gave a wrong answer. It is now solved as an ODE. Also works for `(..)dx`, `dx/dt = ..`, `dx/dy = ..`, `dz/dy = ..`, `x dx + t dt = 0`, with any of x, y, z, t.
+
+### Tests
+- New `tests/diffform_suite.py`: 252 generated cases (6 variable pairs, 5 equation types, up to 5 placements). Each answer is substituted back into the ODE and checked numerically. 252/252.
+- Other Python suites unchanged and green. Headless keypad UI 54/54.
+
+**Honest notes**
+- Headless Chrome only. The keyboard fix is not verified in the real Android WebView.
+- Still to come in v0.12: typeset audit of the Plot, Tools, Units and other pages, and the analysis page text fixes.
+- Only the arm64 APK and the source zip are attached. Debug-signed. No INTERNET permission.
+
+
+## v0.11
+
+### New
+- **Typeset math everywhere**: expressions now show as real math (fractions, powers, roots, integrals, limits, matrices, units), not plain text. This covers the quick-example chips, practice question, the calculator text line, plain results, history and the library. Offline: bundled KaTeX and a new converter (`ptex.js`). No INTERNET.
+- **Practice answer box and equivalence-checker inputs are math fields**: you type and see real math as you go.
+- Fixed: practice tabs overflowing (now wrap), and the level dropdown showing "mean" (now "Medium").
+- Fixed: lists after a comma (like `x^2*y, 63sqrt(x)`) now typeset as math.
+
+### Tests
+- New `tests/ptex_test.js` and a check over 994 expressions taken from all test suites (65 library formulas included): no raw `^` or `*` left in typeset output. About 960 are real math and all render. The rest are keypad key sequences or code fragments, which fall back to plain text.
+- Python suites unchanged and green (valid, la 40/40, paste, ode_form, ineq 12/12, pf 18/18, rep, analyze 42/42, share 95/95, practice 144, step, why). Headless keypad UI 54/54. The engine answers are unchanged.
+
+**Honest notes**
+- Tested headless here only, not on a real phone. Typing in the new math fields with the phone keyboard is not verified.
+- Units input and library search stay plain text boxes (they take words and units); the preview under them is typeset.
+- The `xxx9` and `,63sqrt(...)` input lines are still not reproduced. The second looks like keys pressed in sequence.
+- Only the arm64 APK and the source zip are attached. Debug-signed. No INTERNET permission.
+
+
+## v0.10
+
+### New
+- **"Why this step"**: a small `?` button next to each step title that has a known rule (power, product, quotient, chain, sum, by parts, u-substitution, L'Hopital, factoring, quadratic formula, separation of variables, and more, 38 rules). Tap it to see one line on why the rule is used. Arabic and English; other languages show the English line for now.
+
+### Tests
+- Python suites: valid, paste, ode_form, ineq, pf, gen 61/61 (48 multi-root), analyze 42/42, share 95/95, rep, la 40/40. The engine answers are unchanged.
+- New generated "why" suite: 135 generated inputs (derivatives with product/quotient/chain, integrals, quadratics, limits), 871 steps, 370 got a reason (all steps with a named rule), 0 empty or missing text. Unnamed generic steps (Result, Step, Simplify) have no reason by design.
+- Headless UI: keypad suite 54/54, plus two checks that the real UI shows the product-rule and power-rule reasons.
+
+**Honest notes**
+- Tested headless here only, not on a real phone.
+- The `xxx9` input line from a phone is still not reproduced.
+- Only the arm64 APK and the source zip are attached to this release. Other architectures only if time allows.
+- Debug-signed. No INTERNET permission.
+
+
+## v0.9
+
+### New
+- **Share solution with steps**: a new button under the steps shares the input, every step and the result as plain text (share sheet on Android, copy on desktop).
+- Bug-report text now says version 0.9.
+
+### Tests
+- Python suites: valid, la, paste, ode_form, ineq 12/12, pf 18/18, ode 25/25, hang, laplace, rep, analyze 42/42, gen 61/61 (48 multi-root), practice, plus the new share suite.
+- New generated share-with-steps suite: 95 generated cases (derivatives, integrals, quadratics, limits, Laplace, analysis), every step has a title and clean plain text, 0 fails.
+- New generated keypad-insertion suite for the `xxx9` class seen on a phone: 36 random cubics typed key by key (coefficient, x, square or power key, sign, x, equals, number). The input line came out right in all 36 (e.g. `9x^(3)+9x=8`), 0 fails. That input bug is still not reproduced, so it is not fixed.
+- Headless UI keypad suite 54/54, plus the share button check.
+
+**Honest notes**
+- Tested headless here only, not on a real phone.
+- Only the share button and version changed in the app since v0.8; the engine is the same as v0.8.
+- Translations of the new button are Arabic only (English/others use the Arabic label for now).
+- Desktop zips (Linux, Windows, macOS) come from the Desktop builds workflow; Windows and macOS are unsigned and untested on a real machine.
+- Debug-signed. No INTERNET permission.
+
+
+## v0.8
+
+### New
+- **Practice generator** with 3 difficulty levels (easy, medium, hard) for derivatives, integrals, limits and equations. Every answer is computed and checked by the engine, not stored.
+- **Function analysis**: domain, range, intercepts, extrema, inflection points, concavity and asymptotes (type `analyze x^3-3x`, or use the Tools menu).
+
+**Fixes**
+- `integral x^(2) e^(x) dx` was read as a definite integral from x to 2. Limits now only count when both are numbers, pi or oo.
+- Equations with several roots (for example `9x^3-9x=9`) now show one typeset root per line with a decimal value for each, including complex roots. Before, it was one long text line cut off at the screen edge.
+- A stray "3" shown above a step (a lone number in a sentence turned into a math block).
+- Step titles looked like "Move terms (1" because right-to-left text flipped the number and bracket. The number and title are now isolated.
+- Integration by parts: "du = 1dx" now reads "du = dx", and the substitution step is typeset.
+- Very long expressions go to plain text instead of risking a stuck renderer (limit 6000 characters, macro expansion capped).
+
+### Tests
+- Campaign 212/212, plus 11 other Python suites, 54 headless UI keypad cases and 2 new ones.
+- New generated tests: 61 equation/step cases (48 multi-root, every root substituted back numerically), 144 practice cases (each correct answer accepted, a wrong one rejected), 42 function-analysis cases (extrema and range checked numerically).
+
+**Honest notes**
+- Tested headless here only, not on a real phone.
+- The `xxx9` input line seen on a phone at 2:55 was not reproduced with the keypad. It is not fixed.
+- Translations of the new labels are English in es/fr/de/pt/tr (no native review).
+- Debug-signed. No INTERNET permission.
+
+### Desktop (new)
+Desktop zips for Linux, Windows and macOS are attached (built by GitHub Actions from this repo). Unzip and run `dx-calculus`; it opens the app in your browser, offline, on 127.0.0.1 only. Linux was tested. Windows and macOS builds compile and start in CI but are unsigned and not tested on a real machine, so the OS may warn on first run.

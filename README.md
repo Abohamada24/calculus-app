@@ -1,45 +1,70 @@
-# d/dx — free offline calculus solver for Android
+<p align="center"><img src="docs/banner.png" alt="d/dx banner" width="100%"></p>
+
+<p align="center">
+<a href="../../releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/Abohamada24/calculus-app"></a>
+<a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-blue"></a>
+<img alt="platform" src="https://img.shields.io/badge/platform-Android%20%7C%20desktop-3ddc84">
+<img alt="offline" src="https://img.shields.io/badge/internet%20permission-none-success">
+<img alt="languages" src="https://img.shields.io/badge/languages-7-orange">
+<img alt="ads" src="https://img.shields.io/badge/ads-none-lightgrey">
+</p>
+
+# d/dx: free offline calculus solver for Android
 
 **Type it. Solve it. See every step.** Derivatives, integrals, limits, differential equations and Laplace transforms
-with step-by-step solutions, no account, no ads, and no internet needed. The app does not even have the INTERNET permission.
+with step-by-step solutions. No account, no ads, and the app does not even have the INTERNET permission.
+Built for engineering students. A built-in keypad (no system keyboard) enters math, and results are typeset as real math.
 
-English by default, plus Arabic, Spanish, French, German, Portuguese and Turkish.
-MIT licensed. [Download the APK from Releases](../../releases).
+<p align="center">
+<img src="docs/screenshots/integral.png" width="260" alt="Integral with steps and graph">
+<img src="docs/screenshots/cubic.png" width="260" alt="Cubic equation and keypad">
+<img src="docs/screenshots/limit.png" width="260" alt="Limit with steps">
+</p>
+<sub>Screenshots are real renders of the current UI in headless Chrome (same page the Android WebView loads), not mock-ups.</sub>
 
----
+## Features
+- **Calculus**: derivatives, single and multiple integrals (nested to any depth), limits, series, differential equations, Laplace / Fourier / Z transforms.
+- **Step by step**, with a `?` button that explains why each rule is used (38 rules).
+- **Algebra**: equations, systems, inequalities, cubic and quartic roots (long Cardano forms shown as numbers), complex numbers, matrices, vectors.
+- **Variables and memory**: `a=5` then use `a` later, Ans, registers, undo / redo, history and library.
+- **Function analysis**: domain, range, intercepts, extrema, inflection points, asymptotes. Plots with zoom.
+- **Practice generator** in three difficulty levels; every answer is computed, not stored.
+- **Units**, exact / decimal toggle, share solution with steps.
+- **Typeset math everywhere**, offline (KaTeX and MathLive bundled).
+- **Languages**: English (default), Arabic (right-to-left), Spanish, French, German, Portuguese, Turkish.
+- **Private**: no INTERNET permission, everything runs on the device with an embedded SymPy engine.
 
-## Details
-Built for engineering students. A built-in keypad (no system keyboard) lets you enter math, and the answer shows inline with
-steps: derivatives, integrals (single and multiple), limits, series, equations, differential equations, Laplace / Fourier
-transforms, matrices, vectors, units, plots and more. Everything is computed on the device by an embedded SymPy engine.
-
-Default language: **English**. Also Arabic, Spanish, French, German, Portuguese, Turkish
-(Settings > Language).
-
-## Languages: honest status
-- English and Arabic: complete (all screens and all step wording).
-- Spanish, French, German, Portuguese, Turkish: all screens, menus, keypad labels, settings and step rule titles.
-  Long step sentences and some error messages still appear in English in these five.
-- All translations were made by an AI and were **not reviewed by native speakers**. Turkish is the least certain.
-  Wording corrections are welcome.
-
-## Download
-APKs are in the Releases (or the `apk/` folder). Pick the one for your phone:
-| File | For |
+## Usage examples
+| Type | You get |
 |---|---|
-| `d-dx-v0.8-arm64-v8a.apk` | most modern Android phones |
-| `d-dx-v0.8-armeabi-v7a.apk` | older 32-bit ARM phones |
-| `d-dx-v0.8-x86_64.apk` / `-x86.apk` | emulators, x86 Android devices |
-| `d-dx-v0.8-universal.apk` | all of the above in one (bigger) |
+| `∫ x e^x dx` | `(x - 1) e^x` with the by-parts steps and a graph |
+| `lim x→0 (√(x+1) - 1)/x` | `1/2` with the conjugate steps |
+| `x³ - 2x - 5 = 0` | `x ≈ 2.0946` plus the complex pair |
+| `a=5` then `2a + 1` | `11` |
+| `d/dx (x² sin x)` | product rule steps |
 
-The APKs are signed with a **debug key** (not a Play Store release). Android will ask to allow installs from this source.
-Earlier versions of the app were tested by the user on one real phone. The per-architecture builds were built and
-signature-checked but not run on devices, and v0.8 itself was tested only in a headless browser, not on a phone.
+## Install
+1. Open the [latest release](../../releases/latest) and download `d-dx-<version>-arm64-v8a.apk`
+   (most modern phones). Releases ship this APK and the source zip.
+2. Allow installs from your browser or file manager when Android asks.
+3. Open **d/dx**. No setup, no sign-in.
 
-## Desktop (Windows, macOS, Linux)
-Same engine and screen, offline, runs in your browser on 127.0.0.1. See [`desktop/README.md`](desktop/README.md).
-Ready-made zips come from the "Desktop builds" workflow (Actions tab). Linux was tested by the author;
+Other CPU types (`armeabi-v7a`, `x86_64`, `x86`, universal) are not published; build one yourself:
+`gradle assembleRelease -Pabis=armeabi-v7a` (see below). The APKs are signed with a **debug key** (not a Play Store build).
+
+### Desktop (Windows, macOS, Linux)
+Same engine and screen, offline, in your browser on 127.0.0.1. See [`desktop/README.md`](desktop/README.md).
+Zips come from the "Desktop builds" workflow (Actions tab). Linux was tested by the author;
 **Windows and macOS builds are untested on real machines and unsigned.**
+
+## Tested coverage (honest)
+- 13 Python suites (valid, steps, linear algebra, ODE forms, inequalities, paste, nested integrals 140, polynomial roots 120, and more).
+- 480 variable cases, 612 typeset-converter cases, 54 keypad UI checks in headless Chrome.
+- Bugs are treated as classes: a general fix, generated cases, kept as regression tests (see the [changelog](CHANGELOG.md)).
+- **Not covered**: the Android WebView on every device. The author tested on one real phone; most versions are checked only in headless Chrome.
+
+## Roadmap
+See [`ROADMAP.md`](ROADMAP.md): interactive graph, PDF export of steps, scan input, Bode / Nyquist, and more.
 
 ## Build from source
 Requirements: JDK 17, Android SDK (build-tools, platform 34), Gradle 8.7.
@@ -47,20 +72,19 @@ Requirements: JDK 17, Android SDK (build-tools, platform 34), Gradle 8.7.
 gradle assembleRelease                      # arm64-v8a by default
 gradle assembleRelease -Pabis=arm64-v8a,x86_64
 ```
-Layout: `app/src/main/assets/index.html` (UI), `i18n.js` + `i18n_data.js` (languages),
-`app/src/main/python/` (math engine), `tests/` (test suites).
+Layout: `app/src/main/assets/index.html` (UI), `i18n.js` + `i18n_data.js` (languages), `app/src/main/python/` (math engine), `tests/`.
+Run tests from `app/src/main/python`: `PYTHONPATH=. python3 ../../../../tests/valid_suite.py`. UI tests live in `tests/ui`.
+The vendored `sympy` (1.12) and `mpmath` (1.3.0) folders are not committed (size); copy them from PyPI or use the full source zip of a release.
 
-Tests (from `app/src/main/python`): `PYTHONPATH=. python3 ../../../../tests/valid_suite.py`, `campaign.py`, `step_suite.py`, ...
-UI tests in `tests/ui` run in headless Chrome with a small bridge (`srv.py`, `shim.js`).
+## Languages: honest status
+English and Arabic are complete. Spanish, French, German, Portuguese and Turkish cover all screens, menus and rule titles;
+long step sentences and some errors still show in English. All translations are AI-made and **not reviewed by native speakers** (Turkish is least certain).
+
+## Contributing
+See [`CONTRIBUTING.md`](CONTRIBUTING.md). Bug reports with the exact input and a screenshot are the most useful thing.
 
 ## Third-party components
 SymPy (BSD-3-Clause), mpmath (BSD), MathLive (MIT), KaTeX (MIT), Chaquopy (Python on Android).
-See each project for license text.
 
 ## License
-MIT License (see `LICENSE`). Copyright (c) Abohamada24.
-
-## Source layout note
-The vendored `sympy` (1.12) and `mpmath` (1.3.0) folders under `app/src/main/python/` are not committed here because of the
-size. Copy them from PyPI releases of those versions (or use the full source zip attached to the v0.7 release, which
-contains them) before building.
+MIT, see [`LICENSE`](LICENSE). Copyright (c) Abohamada24.
