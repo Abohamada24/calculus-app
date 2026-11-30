@@ -5,6 +5,7 @@ import sympy as sp
 import engine as E
 import odes as ODS
 import adv as A
+import ctrl as CTL
 import trans as TRN
 import units as U
 from engine import x, y, z, t, P, PR, S, same, InputError, norm, SESSION, DEFS
@@ -564,6 +565,8 @@ def smart(text, opts=None):
     if re.fullmatch(r'[\d\s.]*\d\s*\.\s*\.+\s*\d[\d\s.]*', raw): raise InputError("⚠ نقطتين ورا بعض")
     if re.fullmatch(r'\s*\d+,\d+\s*[+\-*/^]\s*[\d,]+(?:\s*[+\-*/^]\s*[\d,]+)*\s*', raw) and raw.count(',') == 1:
         raw = raw.replace(',', '.')
+    _ct = CTL.ctrl_parse(raw)
+    if _ct: return dict(route='ctrl', args=(_ct[0], _ct[1]))
     _nf = A.numfacts_parse(raw)
     if _nf: return dict(route='numfacts', args=(_nf[0], str(_nf[1])))
     _pr = _routine_route(raw) or _partial_route(raw)
@@ -1021,6 +1024,7 @@ def exec_route(route, args, kind_hint=None):
     if route == 'ode': return ODS.solve_ode(args[0] + (', ' + args[1] if len(args) > 1 and args[1] else '')), 'ode', args[0]
     if route == 'odesys': return ODS.solve_system(args[0]), 'odesys', args[0]
     if route == 'comb': return A.comb(args[0]), 'comb', args[0]
+    if route == 'ctrl': return CTL.run(args[0], args[1]), 'ctrl', args[1]
     if route == 'numfacts': return A.numfacts(args[0], int(args[1])), 'numfacts', args[1]
     if route == 'base': return A.base_conv(args[0]), 'base', args[0]
     if route == 'units':
@@ -1053,6 +1057,11 @@ def _label(msg):
     if 'متباعد' in m: return 'متباعد'
     if 'غير معرّف' in m: return 'غير معرّف'
     if m.strip().startswith('⚠') and len(m.strip()) < 40 and 'تعذّر' not in m: return m.strip().split('  ')[0]
+    if 'دالة تحويل' in m or 'دالة كسرية' in m: return '⚠ دالة التحويل'
+    if 'المعادلتين' in m: return '⚠ المعادلتان'
+    if 'درجة المقام' in m: return '⚠ درجة المقام'
+    if 'المتغيرات x و y' in m: return '⚠ المتغيرات'
+    if 'الدرجة كبيرة' in m: return '⚠ درجة كبيرة'
     if 'العدد كبير جداً' in m: return '⚠ عدد كبير'
     if 'عدد صحيح موجب' in m: return '⚠ عدد صحيح موجب'
     if 'الأس كبير' in m: return '⚠ الأس كبير'
