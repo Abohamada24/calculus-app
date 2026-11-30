@@ -2,6 +2,14 @@
 
 All notable changes, newest first. Each version has its own [GitHub release](https://github.com/Abohamada24/calculus-app/releases) with the APK and source zip. Starts at v0.8.
 
+## v0.24
+
+### New: number facts
+- Type `factor 360`, `prime factors of 360`, `حلل 360`, `is 97 prime`, `97 prime?`, `divisors of 12` or `قواسم 12` (numbers up to 10^15). Result is the factorization (for example 2³·3²·5), primality verdict, or the divisor list.
+- A lone integer (2 to 15 digits) now also shows prime factors or "prime", the number of divisors and the sum of divisors.
+- Steps are short and typeset (`360 ÷ 2 = 180` ...). New strings are in all 6 languages.
+- Tests: tests/numfacts_suite.py (1404 parse/result cases plus 1023 step-arithmetic checks), tests/ui/gnf.js (UI plus 17 strings x 6 languages). Engine answers for existing operations unchanged.
+
 ## v0.23
 
 ### Fix: keypad input corruption (two classes)
