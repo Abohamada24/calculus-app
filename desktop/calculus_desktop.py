@@ -8,7 +8,7 @@ import http.server, json, os, secrets, sys, threading, urllib.parse, webbrowser
 HERE = os.path.dirname(os.path.abspath(__file__))
 BASE = getattr(sys, '_MEIPASS', None)
 if BASE:  # PyInstaller bundle
-    PY, ASSETS = os.path.join(BASE, 'python'), os.path.join(BASE, 'assets')
+    PY, ASSETS = os.path.join(BASE, 'engine'), os.path.join(BASE, 'assets')
 else:
     PY = os.path.join(HERE, '..', 'app', 'src', 'main', 'python')
     ASSETS = os.path.join(HERE, '..', 'app', 'src', 'main', 'assets')

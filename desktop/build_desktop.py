@@ -8,7 +8,7 @@ assets = os.path.join(root, 'app', 'src', 'main', 'assets')
 # add only the engine's own modules; sympy and mpmath come from pip
 mods = [f for f in os.listdir(py) if f.endswith('.py')]
 cmd = [sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean', '--name', 'dx-calculus', '--onedir',
-       '--add-data', assets + sep + 'assets', '--add-data', py + sep + 'python', '--paths', py,
+       '--add-data', assets + sep + 'assets', '--add-data', py + sep + 'engine', '--paths', py,
        '--collect-submodules', 'sympy', '--collect-data', 'sympy', '--collect-submodules', 'mpmath']
 cmd += [os.path.join(root, 'desktop', 'calculus_desktop.py')]
 print(' '.join(cmd)); sys.exit(subprocess.call(cmd, cwd=os.path.join(root, 'desktop')))
