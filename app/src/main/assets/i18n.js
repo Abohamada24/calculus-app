@@ -39,6 +39,7 @@ function T(s,lang){
  CACHE[ck]=r;return r
 }
 function RT(en){var d=(DATA.rules||{})[LANG];return(d&&d[en])||en}
+function WT(en){if(LANG==='ar')return en;var d=(DATA.why||{})[LANG];return(d&&d[en])||en}
 var SKIP={curves:1,surface:1,region:1,points:1,_ar:1};
 function W(o,key){
  if(typeof o==='string')return HAS.test(o)?T(o):o;
@@ -101,5 +102,5 @@ function setLang(l){
 }
 /* dialogs */
 ['alert','confirm','prompt'].forEach(function(f){var o=window[f];if(!o)return;window[f]=function(m,d){return o.call(window,T(String(m)),d)}});
-window.I18N={T:T,res:res,RT:RT,setLang:setLang,get lang(){return LANG},LANGS:LANGS,walk:walk,HAS:HAS,RUN:RUN,norm:norm,_build:build};
+window.I18N={T:T,res:res,RT:RT,WT:WT,setLang:setLang,get lang(){return LANG},LANGS:LANGS,walk:walk,HAS:HAS,RUN:RUN,norm:norm,_build:build};
 })();
