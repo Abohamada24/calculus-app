@@ -2,6 +2,13 @@
 
 All notable changes, newest first. Each version has its own [GitHub release](https://github.com/Abohamada24/calculus-app/releases) with the APK and source zip. Starts at v0.8.
 
+## v0.23
+
+### Fix: keypad input corruption (two classes)
+- Typing `)`, `+`, `×` or `=` while the cursor sits in an empty box (for example after pressing `√` with nothing typed) no longer puts the symbol inside the box. It now leaves the box first. Before: `(63√)×2` became `(63√{)×2}`.
+- The fixed-power keys (`x²`, `x³`, `x⁻¹`) now leave the exponent after inserting it, so the next digit is no longer swallowed into the power. Before: `x²` then `9` gave `x^29`; now `x²·9`.
+- Tests: tests/ui/gexit.js, 105 generated key sequences (30 power-key cases x3 bases, 12 empty-box cases, 3 plain-typing controls and more). Engine unchanged.
+
 ## v0.22
 
 ### README
