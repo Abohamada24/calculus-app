@@ -187,7 +187,7 @@ def _check_power_size(s):
         if int(m.group(2)) > 20000: raise InputError("الرقم كبير جداً للمضروب.")
     if re.search(r'(\d+)\s*!', s) and any(int(v) > 20000 for v in re.findall(r'(\d+)\s*!', s)): raise InputError("الرقم كبير جداً للمضروب.")
 
-_OPW = ('diff', 'integral', 'lim', 'limit', 'solve', 'laplace', 'ilaplace', 'fourier', 'simplify', 'factor', 'expand', 'apart', 'together', 'taylor', 'plot')
+_OPW = ('diff', 'integral', 'lim', 'limit', 'solve', 'laplace', 'ilaplace', 'fourier', 'simplify', 'factor', 'expand', 'apart', 'together', 'taylor', 'plot', 'analyze', 'analyse', 'crit')
 _FNW = ('sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'sinh', 'cosh', 'tanh', 'arcsin', 'arccos', 'arctan', 'asin', 'acos', 'atan', 'ln', 'log', 'exp', 'sqrt', 'abs', 'det', 'factorial')
 def _check_words(s):
     """كلمة عملية/دالة من غير حاجة بعدها: ممنوع تتفك لحروف (d*i*f*f)"""
@@ -753,13 +753,13 @@ def _rule_ar_raw(r, st, lvl=0):
             st.append(f"{pad}نقسم التكامل لمجموع تكاملات")
             for s_ in r.substeps: _rule_ar(s_, st, lvl + 1)
         elif n == 'URule':
-            st.append(f"{pad}بالتعويض: u = {S(r.u_func)} ، du = {S(sp.diff(r.u_func, r.variable))} d{r.variable}")
+            st.append(f"{pad}بالتعويض: u = {S(r.u_func)} ، du = {_dcoef(sp.diff(r.u_func, r.variable))}d{r.variable}")
             _rule_ar(r.substep, st, lvl + 1)
         elif n == 'PartsRule':
             v_ = sp.integrate(r.dv, r.variable); du_ = sp.diff(r.u, r.variable)
             st.append(f"{pad}بالتجزيء ∫u dv = u·v − ∫v du ، نختار u = {S(r.u)} (نشتقها) و dv = {S(r.dv)} dx (نكاملها)")
-            st.append(f"{pad}du = {S(sp.simplify(du_))} dx ، v = {S(sp.simplify(v_))}")
-            st.append(f"{pad}u·v − ∫v du = {S(sp.simplify(r.u * v_))} − ∫ {S(sp.simplify(v_ * du_))} dx")
+            st.append(f"{pad}du = {_dcoef(sp.simplify(du_))}dx ، v = {S(sp.simplify(v_))}")
+            st.append(f"{pad}نعوّض في القانون {S(sp.simplify(r.u * v_))} − ∫ {S(sp.simplify(v_ * du_))} dx")
             _rule_ar(r.second_step, st, lvl + 1)
         elif n == 'CyclicPartsRule':
             st.append(f"{pad}تجزيء متكرر بيرجع للتكامل الأصلي، نحل معادلة فيه")
@@ -1133,6 +1133,12 @@ def _integral_rational(expr):
     return dict(ok=True, title="تكامل (كسور جزئية)", steps=steps, result=S(F) + " + C", latex=api.fixtex(sp.latex(F)) + "+C",
                 check="✓" if nv else ("" if nv is None else "⚠"))
 
+def _dcoef(c):
+    if c == 1: return ''
+    if c == -1: return '-'
+    t = S(c)
+    return t + '·' if (c.is_Atom or c.is_Mul or c.is_Pow or c.func.__name__ in ('exp','sin','cos','tan','log')) else '(' + t + ')·'
+
 def integral(expr, a=None, b=None):
     if a in (None, ''):
         try:
@@ -1261,6 +1267,77 @@ def gradient(expr, vars_='x,y'):
     hes = sp.hessian(f, vs)
     st.append(f"مصفوفة هيسيان: {S(hes.tolist())}")
     return dict(ok=True, title="التدرج (gradient)", steps=st, result="∇f = " + res, check="")
+
+def _setfmt(s):
+    from sympy import Interval, Union, FiniteSet, EmptySet, Reals
+    if s == Reals: return "(-∞, ∞)"
+    if s == EmptySet or s is sp.S.EmptySet: return "∅"
+    if isinstance(s, Union): return " ∪ ".join(_setfmt(a) for a in s.args)
+    if isinstance(s, FiniteSet): return "{" + ", ".join(S(a) for a in s.args) + "}"
+    if isinstance(s, Interval):
+        l, r = ("(" if s.left_open or s.start.is_infinite else "["), (")" if s.right_open or s.end.is_infinite else "]")
+        return f"{l}{S(s.start).replace('oo','∞')}, {S(s.end).replace('oo','∞')}{r}"
+    return S(s)
+
+def analyze(expr):
+    """Function analysis: domain, range, intercepts, extrema, concavity, inflection, asymptotes (single variable)."""
+    from sympy.calculus.util import continuous_domain, function_range, singularities
+    f = P(expr); fv = sorted(f.free_symbols, key=str)
+    if len(fv) > 1: raise InputError("تحليل الدالة بيشتغل لدالة في متغير واحد")
+    v = fv[0] if fv else x
+    R = sp.S.Reals; st = []; out = []
+    def real_sols(g):
+        try: sols = sp.solve(g, v)
+        except Exception: return []
+        return sorted([q for q in sols if q.is_real], key=lambda q: float(q))
+    dom = continuous_domain(f, v, R)
+    st.append(f"المجال: D = {_setfmt(dom)}"); out.append(f"المجال: {_setfmt(dom)}")
+    try:
+        rng = function_range(f, v, dom); st.append(f"المدى: R = {_setfmt(rng)}"); out.append(f"المدى: {_setfmt(rng)}")
+    except Exception: pass
+    xi = real_sols(f); st.append("التقاطع مع محور x: " + (" ، ".join(f"{v} = {S(q)}" for q in xi) or "لا يوجد"))
+    try:
+        y0 = f.subs(v, 0)
+        if y0.is_real and y0.is_finite: st.append(f"التقاطع مع محور y: f(0) = {S(y0)}")
+    except Exception: pass
+    d1 = sp.simplify(sp.diff(f, v)); d2 = sp.simplify(sp.diff(d1, v))
+    st.append(f"f' = {S(d1)}"); st.append(f"f'' = {S(d2)}")
+    ext = []
+    for q in real_sols(d1):
+        if q not in dom: continue
+        c = sp.simplify(d2.subs(v, q)); val = sp.simplify(f.subs(v, q))
+        if c.is_number and c > 0: k = "قيمة صغرى محلية"
+        elif c.is_number and c < 0: k = "قيمة عظمى محلية"
+        else:
+            h = sp.Rational(1, 1000); a_, b_ = d1.subs(v, q - h), d1.subs(v, q + h)
+            k = "قيمة صغرى محلية" if (a_ < 0 and b_ > 0) else "قيمة عظمى محلية" if (a_ > 0 and b_ < 0) else "غير حاسم"
+        ext.append(f"{v}={S(q)}: {k} ({S(val)})"); st.append(f"نقطة حرجة عند {v} = {S(q)}: f = {S(val)} ، {k}")
+    out.append("القيم القصوى: " + (" | ".join(ext) or "لا يوجد"))
+    infl = []
+    for q in real_sols(d2):
+        if q not in dom: continue
+        a, b = sp.simplify(d2.subs(v, q - sp.Rational(1, 1000))), sp.simplify(d2.subs(v, q + sp.Rational(1, 1000)))
+        try:
+            if (a > 0) != (b > 0) and a != 0 and b != 0: infl.append(f"{v}={S(q)} ({S(sp.simplify(f.subs(v, q)))})")
+        except TypeError: pass
+    st.append("نقاط الانعطاف: " + (" ، ".join(infl) or "لا يوجد")); out.append("الانعطاف: " + (" ، ".join(infl) or "لا يوجد"))
+    try:
+        cu = sp.solveset(d2 > 0, v, dom); cd = sp.solveset(d2 < 0, v, dom)
+        st.append(f"f'' > 0 (مقعرة لأعلى) على: {_setfmt(cu)}"); st.append(f"f'' < 0 (مقعرة لأسفل) على: {_setfmt(cd)}")
+    except Exception: pass
+    asy = []
+    try:
+        for q in singularities(f, v, R):
+            if q.is_real and (sp.limit(f, v, q, '+').is_infinite or sp.limit(f, v, q, '-').is_infinite): asy.append(f"{v} = {S(q)} (رأسي)")
+        Lp, Lm = sp.limit(f, v, sp.oo), sp.limit(f, v, -sp.oo)
+        if Lp.is_finite and Lm.is_finite and sp.simplify(Lp - Lm) == 0: asy.append(f"y = {S(Lp)} (أفقي)")
+        else:
+            for L, nm in ((Lp, '+∞'), (Lm, '-∞')):
+                if L.is_finite and L.is_real: asy.append(f"y = {S(L)} (أفقي عند {nm})")
+    except Exception: pass
+    asy = list(dict.fromkeys(asy))
+    st.append("خطوط التقارب: " + (" ، ".join(asy) or "لا يوجد")); out.append("التقارب: " + (" ، ".join(asy) or "لا يوجد"))
+    return dict(ok=True, title="تحليل الدالة", steps=st, result=" | ".join(out), check="")
 
 def critical(expr):
     f = P(expr); fv = sorted(f.free_symbols, key=str)
@@ -1469,6 +1546,7 @@ def run(kind, a="", b="", c="", d=""):
         elif kind == 'taylor': r = taylor(a, b or '0', c or 5)
         elif kind == 'grad': r = gradient(a, b or 'x,y')
         elif kind == 'crit': r = critical(a)
+        elif kind == 'analyze': r = analyze(a)
         elif kind == 'tangent': r = tangent(a, b)
         elif kind == 'implicit': r = implicit(a)
         elif kind == 'ode': r = ode(a, b)

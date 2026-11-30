@@ -88,6 +88,13 @@ def seg_step(t):
         raw = ' '.join(run).strip(' ،,:')
         run.clear()
         if not raw: return
+        _mp = re.fullmatch(r'(.+?)\s*[−-]\s*∫\s*(.+?)\s+d([a-z])', raw)
+        if _mp and '=' not in raw:
+            try:
+                segs.append(dict(k='m', v=fixtex(sp.latex(PR(_mp.group(1)))) + r' - \int ' + fixtex(sp.latex(PR(_mp.group(2)))) + r'\, d' + _mp.group(3)))
+                return
+            except Exception:
+                pass
         if '∫' in raw:
             try:
                 body_ = raw.split('∫', 1)[1].strip()
@@ -135,6 +142,10 @@ def seg_step(t):
             flush()
             if tk: segs.append(dict(k='t', v=tk))
     flush()
+    # a bare integer between words is text, unless it is the only math in the step
+    if sum(1 for g in segs if g['k'] == 'm' and not re.fullmatch(r'-?\d+', g['v'].strip())) >= 1:
+        for g in segs:
+            if g['k'] == 'm' and re.fullmatch(r'\d+', g['v'].strip()): g['k'] = 't'
     # دمج النصوص المتجاورة
     merged = []
     for s_ in segs:
@@ -283,6 +294,7 @@ KW = [
     ('solve', ['حل', 'solve']),
     ('plot', ['ارسم', 'رسم', 'plot', 'graph']),
     ('taylor', ['تايلور', 'ماكلورين', 'taylor', 'maclaurin']),
+    ('analyze', ['تحليل الدالة', 'حلل الدالة', 'analyze', 'analyse', 'analysis']),
     ('crit', ['عظمى', 'صغرى', 'critical']),
     ('laplace', ['لابلاس', 'laplace']),
     ('det', ['محدد', 'det', 'determinant']),
@@ -352,7 +364,7 @@ def _routine_route(raw):
         if not all(re.fullmatch(r'[A-Za-z]\w*', p) for p in params) or len(params) > 6:
             raise InputError("⚠ أسماء المتغيرات غلط")
         if not (1 <= len(steps) <= 10): raise InputError("⚠ الخطوات من 1 لـ 10")
-        if nm in E._safe_globals() or nm in E.FUNCS or nm in E.DEFS or nm.lower() in ('int', 'diff', 'lim', 'solve', 'sum', 'integral', 'routine', 'def'):
+        if nm in E._safe_globals() or nm in E.FUNCS or nm in E.DEFS or nm.lower() in ('int', 'diff', 'lim', 'solve', 'sum', 'integral', 'routine', 'def', 'analyze', 'analyse'):
             raise InputError("⚠ الاسم %s محجوز" % nm)
         return dict(route='routine', args=('def', nm, json.dumps([params, steps], ensure_ascii=False)))
     m = re.match(r'^\s*([A-Za-z]\w*)\s*\((.*)\)\s*$', raw, re.S)
@@ -548,7 +560,7 @@ def smart(text, opts=None):
         if m and re.match(r'^-?[\d.]+$|^-?(?:pi|oo)$', m.group(1)) and re.match(r'^-?[\d.]+$|^-?(?:pi|oo)$', m.group(2)):
             return dict(route='int', args=(m.group(3), m.group(1), m.group(2)))
         m = re.match(r'^_?\(?\s*(-?[\w.]+)\s*\)?\s*\^\s*\(?\s*(-?[\w.]+)\s*\)?\s+(.+)$', s)
-        if m and re.match(r'^[\d\-\w.]+$', m.group(1)):
+        if m and re.match(r'^-?(?:[\d.]+|pi|oo)$', m.group(1)) and re.match(r'^-?(?:[\d.]+|pi|oo)$', m.group(2)):
             return dict(route='int', args=(m.group(3), m.group(1), m.group(2)))
         return dict(route='int', args=(s, '', ''))
     if kind == 'limit':
@@ -571,7 +583,7 @@ def smart(text, opts=None):
     if kind == 'taylor':
         _m = re.match(r'^(.*\S)\s+(-?\d+(?:\.\d+)?)\s+(\d+)$', s)
         if _m: return dict(route='taylor', args=(_m.group(1), _m.group(2), str(min(int(_m.group(3)), 30))))
-    if kind in ('apart', 'together', 'conv', 'simplify', 'factor', 'expand', 'plot', 'taylor', 'crit', 'laplace', 'ilaplace', 'fourier', 'ztrans', 'iztrans', 'ftrans', 'iftrans'):
+    if kind in ('apart', 'together', 'conv', 'simplify', 'factor', 'expand', 'plot', 'taylor', 'crit', 'analyze', 'laplace', 'ilaplace', 'fourier', 'ztrans', 'iztrans', 'ftrans', 'iftrans'):
         return dict(route=kind, args=(s,))
     if kind == 'solve':
         return dict(route='solve', args=(s,))
@@ -879,6 +891,7 @@ def exec_route(route, args, kind_hint=None):
         n = args[2] if len(args) > 2 else 5
         return E.taylor(args[0], args[1] if len(args) > 1 else '0', n), 'taylor', args[0]
     if route == 'crit': return E.critical(args[0]), 'crit', args[0]
+    if route == 'analyze': return E.analyze(args[0]), 'analyze', args[0]
     if route == 'laplace': return TRN.laplace(args[0]), 'laplace', args[0]
     if route == 'ilaplace': return TRN.ilaplace(args[0]), 'ilaplace', args[0]
     if route == 'ztrans': return TRN.ztransform(args[0]), 'ztrans', args[0]
@@ -946,6 +959,31 @@ def _terse(out):
         elif r.startswith('غير معرّف'): out['result'] = 'غير معرّف'
     return out
 
+def _roots_tex(out):
+    """Multi-root solve results: one typeset root per line plus a decimal approximation (numerically checked)."""
+    r = out.get('result')
+    if not (out.get('ok') and out.get('kind') == 'solve' and isinstance(r, str) and ' ، ' in r): return
+    parts = r.split(' ، ')
+    rows = []
+    for p in parts:
+        m = re.fullmatch(r'\s*([A-Za-z]\w*)\s*=\s*(.+)', p)
+        if not m: return
+        v, e = m.group(1), PR(m.group(2))
+        tx = fixtex(sp.latex(e))
+        z = complex(sp.N(e.subs(sp.Symbol('i'), sp.I), 15))
+        if abs(z.imag) < 1e-12 * max(1, abs(z.real)): dec = '%.8g' % z.real
+        else: dec = '%.8g %s %.8g i' % (z.real, '+' if z.imag >= 0 else '-', abs(z.imag))
+        if len(tx) > 400: tx = r'\text{(see decimal)}'
+        rows.append((v, tx, dec))
+    lines = []
+    for i, (v, tx, dec) in enumerate(rows):
+        lines.append(v + '_{' + str(i + 1) + '} = ' + tx)
+        if not re.fullmatch(r'-?\d+', tx.replace(' ', '')) and not re.fullmatch(r'-?\\frac\{\d+\}\{\d+\}', tx.replace(' ', '')):
+            lines.append(r'\quad\approx ' + dec.replace('-', '{-}'))
+    out['rootsTex'] = r'\begin{array}{l}' + r' \\ '.join(lines) + r'\end{array}'
+    out['roots'] = [dict(v=v, dec=dec) for v, tx, dec in rows]
+    out.pop('decimal', None)
+
 def run(kind, a="", b="", c="", d=""):
     if kind != 'smart' and kind not in ('live', 'overview', 'ovsec'): E.FORCEVAR = None
     key = (kind, a, b, c, d, SESSION['angle'], str(SESSION['ans']), tuple(sorted((k, str(v[1])) for k, v in E.DEFS.items())), tuple(sorted((k, str(v)) for k, v in ROUTINES.items())))
@@ -972,6 +1010,8 @@ def run(kind, a="", b="", c="", d=""):
         out.pop('latex', None); out.pop('decimal', None)
     elif out.get('ok') and isinstance(out.get('latex'), str) and re.search(r'\\tilde\{\\infty\}|\\text\{NaN\}|NaN', out['latex']):
         out['latex'] = ''; out['result'] = 'غير معرّف (قسمة على صفر أو خارج مجال الدالة)'
+    try: _roots_tex(out)
+    except Exception: out.pop('rootsTex', None)
     out = _terse(out)
     s = json.dumps(out, ensure_ascii=False, default=str)
     if out.get('ok') and kind not in ('practice',):
@@ -1030,7 +1070,7 @@ def _run(kind, a, b, c, d):
     elif kind == 'plot3d': r, k, aa = plot3d(a, b), 'plot3d', a
     elif kind == 'region': r, k, aa = region(b), 'region', a
     elif kind == 'ovsec': r, k, aa = exec_route('ovsec', (a, b))
-    elif kind in ('apart', 'together', 'simplify', 'factor', 'expand', 'solve', 'crit', 'laplace', 'ilaplace', 'ztrans', 'iztrans', 'ftrans', 'iftrans', 'ode', 'odesys', 'comb', 'base', 'units', 'stats'):
+    elif kind in ('apart', 'together', 'simplify', 'factor', 'expand', 'solve', 'crit', 'analyze', 'laplace', 'ilaplace', 'ztrans', 'iztrans', 'ftrans', 'iftrans', 'ode', 'odesys', 'comb', 'base', 'units', 'stats'):
         r, k, aa = exec_route('ode_ivp' if (kind == 'ode' and TRN.is_ivp(a)) else kind, (a, b) if (kind == 'ode' and not TRN.is_ivp(a)) else (a,))
     elif kind == 'taylor': r, k, aa = exec_route('taylor', (a, b or '0', c or 5))
     elif kind == 'matrix': r, k, aa = exec_route('matrix', (b, a, c))

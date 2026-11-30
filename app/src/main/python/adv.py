@@ -1089,37 +1089,57 @@ def equiv(a, b):
 
 
 def practice(topic):
+    """Practice generator: topic[:level]; level 1 easy, 2 medium, 3 hard. Answers are computed by SymPy, never stored."""
     r = random.Random()
+    topic, _, lv = str(topic).partition(':')
+    lv = int(lv) if lv in ('1', '2', '3') else 2
+    n = lambda a, b: r.randint(a, b)
     if topic == 'diff':
-        pool = [lambda: f"{r.randint(2,9)}*x^{r.randint(2,5)}+{r.randint(1,9)}*x", lambda: f"x^{r.randint(2,4)}*sin({r.randint(1,3)}*x)",
-                lambda: f"e^({r.randint(2,4)}*x)*x", lambda: f"ln(x^2+{r.randint(1,5)})", lambda: f"(x^2+{r.randint(1,4)})/(x-{r.randint(1,4)})"]
-        pr = r.choice(pool)()
-        ans = sp.diff(P(pr), x)
-        prob = "اشتق: " + S(P(pr))
+        pools = {1: [lambda: f"{n(2,9)}*x^{n(2,5)}+{n(1,9)}*x", lambda: f"{n(2,9)}*x^{n(2,4)}-{n(1,9)}", lambda: f"sin({n(2,5)}*x)", lambda: f"e^({n(2,4)}*x)"],
+                 2: [lambda: f"x^{n(2,4)}*sin({n(1,3)}*x)", lambda: f"e^({n(2,4)}*x)*x", lambda: f"ln(x^2+{n(1,5)})", lambda: f"(x^2+{n(1,4)})/(x-{n(1,4)})"],
+                 3: [lambda: f"sin(x^{n(2,3)}+{n(1,3)}*x)*e^({n(1,3)}*x)", lambda: f"ln(x)/(x^{n(2,3)}+{n(1,4)})", lambda: f"arctan({n(2,4)}*x)*x^{n(2,3)}", lambda: f"(x^2+{n(1,3)})^{n(3,5)}*cos(x)"]}
+        pr = r.choice(pools[lv])(); prob = "اشتق: " + S(P(pr))
     elif topic == 'int':
-        pool = [lambda: f"{r.randint(2,9)}*x^{r.randint(1,4)}+{r.randint(1,9)}", lambda: f"cos({r.randint(2,5)}*x)", lambda: "x*e^x",
-                lambda: f"1/(x+{r.randint(1,5)})", lambda: "x*sin(x)"]
-        pr = r.choice(pool)()
-        ans = sp.integrate(P(pr), x)
-        prob = "كامل: " + S(P(pr))
+        pools = {1: [lambda: f"{n(2,9)}*x^{n(1,4)}+{n(1,9)}", lambda: f"cos({n(2,5)}*x)", lambda: f"e^({n(2,5)}*x)", lambda: f"1/(x+{n(1,5)})"],
+                 2: [lambda: "x*e^x", lambda: "x*sin(x)", lambda: f"x*cos({n(2,4)}*x)", lambda: f"x/(x^2+{n(1,5)})"],
+                 3: [lambda: f"x^2*e^({n(1,3)}*x)", lambda: f"e^x*sin({n(1,3)}*x)", lambda: f"1/(x^2+{n(1,4)}*x+{n(5,9)})", lambda: f"x*ln(x)"]}
+        pr = r.choice(pools[lv])(); prob = "كامل: " + S(P(pr))
+    elif topic == 'solve':
+        a, b, c = r.sample(range(-6, 7), 3)
+        if lv == 1: pr = f"(x-{a})*(x-{b})"
+        elif lv == 2: pr = f"(x-{a})*(x-{b})*(x-{c})"
+        else:
+            rs = r.sample(range(-5, 6), 4); pr = "*".join(f"(x-{q})" for q in rs)
+        pr = str(sp.expand(P(pr))); prob = "حل المعادلة: " + S(P(pr)) + " = 0"; topic = 'solve'
     else:
-        a = r.randint(1, 6)
-        pr = f"(x^2-{a*a})/(x-{a})"
-        ans = sp.Integer(2 * a)
-        prob = f"النهاية لما x تقرب من {a}: {pr}"
-        topic = 'limit'
-    return dict(ok=True, title="تدريب", steps=[], result="", problem=prob, expr=pr, topic=topic, practice=True)
+        a = n(1, 6)
+        if lv == 1: pr = f"(x^2-{a*a})/(x-{a})@{a}"
+        elif lv == 2: pr = f"sin({n(2,5)}*x)/x@0"
+        else:
+            k = n(1, 3); pr = f"(e^({k}*x)-1-{k}*x)/x^2@0"
+        prob = f"النهاية لما x تقرب من {pr.split('@')[1]}: {pr.split('@')[0]}"; topic = 'limit'
+    return dict(ok=True, title="تدريب", steps=[], result="", problem=prob, expr=pr, topic=topic, level=lv, practice=True)
 
 
 def check_answer(topic, expr, user):
+    if topic == 'solve':
+        f = P(expr); ans = sp.solve(f, x)
+        try:
+            U = [P(t) for t in re.split(r'[,;،]|\s+أو\s+|\bor\b', user) if t.strip()]
+        except Exception: U = []
+        ok = bool(U) and len(U) == len(set(map(sp.srepr, U))) and all(any(same(a_, u_) for a_ in ans) for u_ in U) and len(U) == len(ans)
+        return dict(ok=True, correct=bool(ok), expected=" ، ".join(S(a_) for a_ in ans), title="نتيجة التدريب", steps=[], result=("إجابة صحيحة 🎉" if ok else "إجابة غير صحيحة، الصح: " + " ، ".join(S(a_) for a_ in ans)))
+    if topic == 'limit':
+        fx, _, at = expr.partition('@')
+        ans = sp.limit(P(fx), x, P(at)) if at else sp.limit(P(fx), x, 0)
+        U = P(user)
+        ok = same(ans, U)
+        return dict(ok=True, correct=bool(ok), expected=S(ans), title="نتيجة التدريب", steps=[], result=("إجابة صحيحة 🎉" if ok else "إجابة غير صحيحة، الصح: " + S(ans)))
     f = P(expr)
     if topic == 'diff':
         ans = sp.diff(f, x)
-    elif topic == 'int':
-        ans = sp.integrate(f, x)
     else:
-        m = re.search(r'-?\d+', expr)
-        ans = sp.limit(f, x, int(re.search(r'x\^2-(\d+)', expr).group(1)) ** 0.5 if False else sp.sqrt(int(re.search(r'x\^2-(\d+)', expr).group(1))))
+        ans = sp.integrate(f, x)
     U = P(user)
     ok = same(ans, U) or (topic == 'int' and sp.simplify(ans - U).is_constant())
     return dict(ok=True, correct=bool(ok), expected=S(ans), title="نتيجة التدريب", steps=[], result=("إجابة صحيحة 🎉" if ok else "إجابة غير صحيحة، الصح: " + S(ans)))
