@@ -2,6 +2,16 @@
 
 All notable changes, newest first. Each version has its own [GitHub release](https://github.com/Abohamada24/calculus-app/releases) with the APK and source zip. Starts at v0.8.
 
+## v0.25
+
+### New: Bode, Nyquist and phase portraits
+- `bode 10/(s*(s+1)*(s+10))` (also `بود ...`): two stacked plots, magnitude in dB and phase in degrees against log10 of the frequency. Shows poles, zeros, phase margin, gain margin and stability.
+- `nyquist 1/(s+1)^2` (also `نايكويست ...`): Nyquist curve for ω > 0 (solid) and ω < 0 (dashed) with the -1 point marked, equal axis scale, closed-loop poles and closed-loop stability.
+- `phase portrait x'=y; y'=-x` (also `phase x'=...; y'=...` and `مستوى الطور`): trajectories with direction arrows, equilibrium points and their type (saddle, centre, stable or unstable node or spiral). Equal axis scale.
+- Transfer functions may be written as `H(s)=...`; the denominator degree must be at least the numerator degree (up to 10). Repeated roots work.
+- Plots with equal axis scale now keep circles round. New strings in all 6 languages, short Arabic error labels.
+- Tests: tests/ctrl_suite.py (376 generated cases: stability, magnitude/phase against direct evaluation, Nyquist mirror symmetry, closed-loop stability, textbook margins, linear phase portraits classified against eigenvalues with tangent checks, nonlinear equilibria, hard cases, error labels), tests/ui/gcs.js (UI plus 27 strings x 6 languages). Existing engine answers unchanged.
+
 ## v0.24
 
 ### New: number facts
