@@ -8,7 +8,6 @@ Plans, not promises. Ideas come from user feedback and from reading other open p
 ## Next
 - **Interactive graph**: sliders for parameters, pinch zoom, tap on an extremum to read it.
 - Translate the long step sentences in es, fr, de, pt, tr.
-- Show `exp(x)` as `e^x` in steps (typeset leak found in v0.13).
 
 ## Later
 - Scan or handwriting input (needs an offline model; size and licence to be checked).

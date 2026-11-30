@@ -2,6 +2,17 @@
 
 All notable changes, newest first. Each version has its own [GitHub release](https://github.com/Abohamada24/calculus-app/releases) with the APK and source zip. Starts at v0.8.
 
+## v0.13.1
+
+### Fixed (three bug classes)
+- **TeX spacing merged tokens**: `\int x\cos x\,dx` was read as `cos(x dx)` and solved wrongly, because `\,`, `\;`, `\!` and `\ ` were deleted instead of separating. Generated test: 1080 cases, 900 wrong before, 0 now. Keypad input was not affected.
+- **Plain-text math in step explanations** (the `?` button): now typeset. A suite checks all 74 texts.
+- **Step labels of 2 letters** (`so:` in English) were not recognised, so `exp(x)` showed as text. Fixed.
+
+### Tests
+- valid, step, share (95), paste and why suites pass. Language leak 20/20, keypad press 0 failures, PDF export cases 11/11, step prefix cases 10/10. Engine answers unchanged.
+- Not verified on a real device (headless Chrome only).
+
 ## v0.13
 
 ### New
