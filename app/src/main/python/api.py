@@ -650,9 +650,11 @@ def smart(text, opts=None):
     if st.startswith('[['):
         M = A.parse_matrix(st)
         return dict(route='matrix', args=('det' if M.is_square else 'rref', st, ''), suggest=[dict(l=n_, k='matrix', a=n_, b=st) for n_ in ('det', 'inv', 'rank', 'rref', 'eig', 'transpose', 'lu', 'qr')])
+    st = ODS.fixdp(st)
     if '=' in st and re.search(ODS._DRE + r'|(?<![A-Za-z])d\d?[xyzt]\s*\)?\s*/', st):
+        raw_ = st
         st = ODS.diffnorm(st)
-        return dict(route='ode_ivp' if TRN.is_ivp(st) else 'ode', args=(st,) if TRN.is_ivp(st) else (st, ''))
+        return dict(route='ode_ivp' if TRN.is_ivp(st) else 'ode', args=(raw_,) if TRN.is_ivp(st) else (raw_, ''))
     if re.search(r"[a-z]'\s*=.*;", st):
         return dict(route='odesys', args=(st,))
     if TRN.is_ivp(st) or re.search(r"y'|y''|y'''|y\s*\(x\)'", st) and '=' in st and not re.search(r"[a-z]'\s*=.*;", st):

@@ -14,9 +14,38 @@ _DN = {'x': sp.Symbol('Q'), 'y': sp.Symbol('W'), 'z': sp.Symbol('V'), 't': sp.Sy
 _FORM = {}
 _DRE = r'(?:(?<![A-Za-z])|(?<=[xyzt]))d([xyzt])(?![A-Za-z0-9(])'
 
+
+_BACK = {}
+_TOK = r"(?<![A-Za-z\\])([xyz])(?![A-Za-z])"
+def _remap(s, mp):
+    return re.sub(_TOK, lambda m: mp.get(m.group(1), m.group(1)), s)
+
+def fixdp(t):
+    """dx(...) و (...)dx : لو فيه تفاضلين او اكتر والمعادلة فيها = نعتبر dx تفاضل مش d*x"""
+    if '=' in t and len(re.findall(r'(?<![A-Za-z])d[xyzt](?![A-Za-z0-9])', t)) >= 2:
+        t = re.sub(r'((?<![A-Za-z])d[xyzt])\s*\(', r'\1*(', t)
+    return t
+
 def diffnorm(text):
+    _BACK.clear()
+    pm = re.search(r"(?<![A-Za-z])d\^?\{?\d?\}?\(?([a-z])\)?\s*/\s*\(?d\(?([xyzt])\)?(?![A-Za-z0-9(])", text)
+    if pm and pm.group(1) != pm.group(2) and not (pm.group(1) == 'y' and pm.group(2) == 'x') and len(re.findall(r"(?<![A-Za-z])d\^?\{?\d?\}?\(?[a-z]\)?\s*/\s*\(?d", text)) == 1:
+        N_, D_ = pm.group(1), pm.group(2)
+        body = re.sub(r"(?<![A-Za-z])d\^?\{?\d?\}?\(?[a-z]\)?\s*/\s*\(?d\(?[xyzt]\)?\^?\{?\d?\}?\)?", "@", text)
+        vs = set(re.findall(r"(?<![A-Za-z])([xyzt])(?![A-Za-z])", re.sub(r"[A-Za-z]{2,}", "", body)))
+        if vs <= {N_, D_}:
+            mp = {D_: 'x', N_: 'y'}
+            def rv(m):
+                return mp.get(m.group(1), m.group(1))
+            t2 = re.sub(r"(?<![A-Za-z])([xyzt])(?![A-Za-z])", rv, text.replace(pm.group(0), "dy/dx", 1))
+            r0 = _diffnorm(t2)
+            _BACK[r0] = {'x': D_, 'y': N_}
+            return r0
+    return _diffnorm(text)
+
+def _diffnorm(text):
     """dy/dx -> y' ، d2y/dx2 -> y'' ، M dx + N dy = 0 -> N y' + M = 0"""
-    t = text.replace('∂', 'd').replace('²', '2')
+    t = fixdp(text.replace('∂', 'd').replace('²', '2'))
     def hi(m):
         n = int(m.group(1) or 1)
         return m.group(2) + "'" * n
@@ -29,21 +58,39 @@ def diffnorm(text):
             def sub(z):
                 return re.sub(_DRE, lambda m: ('*' if m.start() > 0 and (m.string[m.start() - 1].isalnum() or m.string[m.start() - 1] == ')') else '') + '(' + _DN[m.group(1)].name + ')', z)
             e = E.P(sub(lhs)) - E.P(sub(rhs))
-            dx, dy, dt = _DN['x'], _DN['y'], _DN['t']
             e = sp.expand(e)
-            if e.has(dx) and e.has(dy) and not e.has(dt):
-                M = e.coeff(dx); N = e.coeff(dy)
-                if sp.expand(e - M * dx - N * dy) != 0: raise InputError("⚠ مش صيغة M dx + N dy")
-                out.append(("(%s)*y' + (%s) = 0" % (E.S(N), E.S(M))).replace('·', '*'))
-                _FORM[out[-1]] = (M, N)
-                continue
-            if e.has(dt) and e.has(dx) and not e.has(dy):
-                M = e.coeff(dx); N = e.coeff(dt)
-                out.append(("(%s)*x' + (%s) = 0" % (E.S(M), E.S(N))).replace('·', '*'))
-                continue
-            raise InputError("⚠ dx/dy مش في صيغة مفهومة")
+            pres = [k for k in 'xyzt' if e.has(_DN[k])]
+            if len(pres) != 2: raise InputError("⚠ dx/dy مش في صيغة مفهومة")
+            I = 't' if 't' in pres else pres[0]
+            D = pres[1] if pres[0] == I else pres[0]
+            CD = e.coeff(_DN[D]); CI = e.coeff(_DN[I])
+            if sp.expand(e - CD * _DN[D] - CI * _DN[I]) != 0: raise InputError("⚠ مش صيغة M dx + N dy")
+            sy = {k: sp.Symbol(k) for k in 'xyzt'}
+            tmp = {'x': sp.Symbol('Xtmp'), 'y': sp.Symbol('Ytmp')}
+            mp = {sy[D]: tmp['y']}
+            if I != 't': mp[sy[I]] = tmp['x']
+            fin = {tmp['y']: sy['y'], tmp['x']: sy['x']}
+            CD2 = CD.subs(mp, simultaneous=True).subs(fin)
+            CI2 = CI.subs(mp, simultaneous=True).subs(fin)
+            out.append(("(%s)*y' + (%s) = 0" % (E.S(CD2), E.S(CI2))).replace('·', '*'))
+            back = {'y': D}
+            if I != 't': back['x'] = I
+            _BACK[out[-1]] = back
+            if D == 'y' and I == 'x': _FORM[out[-1]] = (CI, CD)
+            continue
         out.append(p_)
     r_ = ', '.join(out)
+    if len(out) == 1 and r_ not in _BACK and not re.search(r"y'|y\s*\(", r_):
+        pr = set(re.findall(r"(?<![A-Za-z])([xz])'", r_))
+        if len(pr) == 1:
+            a = pr.pop()
+            if a == 'x' and not re.search(r'(?<![A-Za-z])t(?![A-Za-z])', r_) and re.search(r'(?<![A-Za-z])y(?![A-Za-z])', r_):
+                mp = {'x': 'y', 'y': 'x'}
+            else:
+                mp = {a: 'y'}
+            r2 = _remap(r_, mp)
+            _BACK[r2] = {v_: k_ for k_, v_ in mp.items()}
+            return r2
     return r_
 
 def _prep(text):
@@ -102,9 +149,22 @@ def _hom(coefs, v):
 
 def _clean(e): return sp.simplify(e)
 
+def _backmap(r, bk):
+    r = dict(r)
+    for k in ('result', 'latex'):
+        if isinstance(r.get(k), str): r[k] = _remap(r[k], bk)
+    st = []
+    for s_ in r.get('steps', []):
+        s_ = dict(s_); s_['segs'] = [dict(g, v=_remap(g['v'], bk)) if g.get('k') == 'm' and isinstance(g.get('v'), str) else g for g in s_.get('segs', [])]
+        st.append(s_)
+    r['steps'] = st
+    return r
+
 def solve_ode(text):
     key = diffnorm(text)
+    bk = _BACK.get(key)
     r = _solve_ode(text)
+    if bk and r.get('ok'): r = _backmap(r, bk)
     if key in _FORM and r.get('ok'):
         M, N = _FORM[key]
         try:
@@ -124,9 +184,9 @@ def solve_ode(text):
 
 def _solve_ode(text):
     eqs, ics = _prep(text)
-    if len(eqs) > 1: return solve_system(text)
+    if len(eqs) > 1: return solve_system(', '.join(eqs + ics))
     eq = eqs[0]
-    v = _varof(text)
+    v = _varof(' , '.join(eqs + ics))
     order = _order(eq)
     if order == 0: raise InputError("⚠ ناقص")
     if order > 4: raise InputError("⚠ رتبة")
