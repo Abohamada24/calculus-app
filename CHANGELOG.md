@@ -1,3 +1,9 @@
+## v0.31.5-dev
+- Solver: when isolating y from a separable ODE is slow or branchy (cubic in y, trig log forms), show the verified implicit relation quickly instead of a long explicit formula (y'=(x^2+1)/(y^2+1): 16 s -> 0.3 s), with constant solutions included and the green check.
+- Solver: separable fast path retries separation after factoring (fixes no-check-mark case y'=-((e^y+1)^2e^-y)/((e^x+1)^3e^-x), 7.7 s no mark -> 3.8 s with mark).
+- Solver: family sampling status tries interior constants (a family real only for C in a narrow window, e.g. (-1,0), keeps its green mark).
+- Solver: textbook constant naming exp(C1)*A -> C1*A on the fast path; capped the isolate-y solve in the separable steps.
+
 # Changelog
 
 All notable changes, newest first. Each version has its own [GitHub release](https://github.com/Abohamada24/calculus-app/releases) with the APK and source zip. Starts at v0.8.
