@@ -542,6 +542,33 @@ def _hom_steps():
             _st("نرجع للمتغير الأصلي", ('m', r"v=\frac{y}{x}"), ('t', "نعوض عن المتغير الجديد بنسبة المتغيرين")),
             _st("نطاق الحل", ('m', r"x>0,\;y>0"), ('t', "الحل صالح حيث الجذور واللوغاريتمات معرّفة فقط"))]
 
+def _fast_separable(F, Ys, v, yv, order):
+    """Fast path for y' = f(x) g(y) where BOTH factors depend on a variable (dsolve + classify take seconds on e.g. (e^y+1)^2 e^-y dx + (e^x+1)^3 e^-x dy = 0,
+    over the phone's time limit). Returns Eq(y(x), explicit) with constant C1, or None to fall back to the general path (anything not clean)."""
+    if order != 1: return None
+    try:
+        Fe = sp.expand(F); N_ = Fe.coeff(Ys[1]); M_ = sp.expand(Fe - N_ * Ys[1])
+        if N_ == 0 or N_.has(Ys[1]) or M_.has(Ys[1]): return None
+        y = Ys[0]; g = -M_ / N_
+        if not (g.has(v) and g.has(y)): return None
+        d = sp.separatevars(g, [v, y], dict=True)
+        if not d or v not in d or y not in d: return None
+        X = d[v] * d.get('coeff', 1); Y = d[y]
+        if Y.has(v) or X.has(y): return None
+        r, _e = E._run_capped(lambda: (sp.integrate(1 / Y, y), sp.integrate(X, v)), 3)
+        if not r: return None
+        Iy, Ix = r
+        if Iy.has(sp.Integral) or Ix.has(sp.Integral): return None
+        C1 = sp.Symbol('C1')
+        s, _e = E._run_capped(lambda: sp.solve(sp.Eq(Iy, Ix + C1), y), 3)
+        if not s or len(s) != 1: return None
+        ex_ = s[0]
+        if ex_.has(sp.I) or ex_.has(sp.Piecewise) or ex_.has(y): return None
+        return sp.Eq(yv, ex_)
+    except Exception:
+        return None
+
+
 def _solve_ode(text):
     _SEPY[:] = []; _SEPROOTS[:] = []; _SEPH[:] = []; _SEPREL[:] = []
     eqs, ics = _prep(text)
@@ -590,16 +617,19 @@ def _solve_ode(text):
             return r
         except Exception:
             pass
+    _fast = _fast_separable(F, Ys, v, yv, order)
     hints = ()
-    try: hints = sp.classify_ode(ode_eq, yv)
-    except Exception: pass
+    if _fast is not None: hints = ('separable',)
+    else:
+        try: hints = sp.classify_ode(ode_eq, yv)
+        except Exception: pass
     _ex = None
     if order == 1 and F.has(Ys[1]):
         try:
             Fe = sp.expand(F); N_ = Fe.coeff(Ys[1]); M_ = sp.expand(Fe - N_ * Ys[1])
             if N_ != 0 and M_ != 0 and not M_.has(Ys[1]) and not N_.has(Ys[1]) and sp.simplify(sp.diff(M_, Ys[0]) - sp.diff(N_, v)) == 0: _ex = (M_, N_)
         except Exception: _ex = None
-    sol, ex = E._run_capped(lambda: sp.dsolve(ode_eq, yv), 4 if _ex else 12)
+    sol, ex = (_fast, None) if _fast is not None else E._run_capped(lambda: sp.dsolve(ode_eq, yv), 4 if _ex else 12)
     _ex_steps = []
     if sol is None and order == 1:
         # fallback: exact equation M + N y' = 0 with M_y = N_x -> potential function F(x,y) = C1
@@ -790,11 +820,11 @@ def _solve_ode(text):
         ok_ = _resid_ok(rel)
         return dict(ok=True, rel=True, title="معادلة تفاضلية", steps=steps, result=S(rel.lhs) + " = " + S(rel.rhs), latex=_fx(rel.lhs.subs(yv, _ys)) + "=" + _fx(rel.rhs.subs(yv, _ys)), check="✓" if ok_ else "")
     gen = sol.rhs
-    if order == 1 and _SEPY and any('separable' in h for h in hints):
+    if order == 1 and _SEPY and _fast is None and any('separable' in h for h in hints):
         try:
             c1_ = [c for c in gen.free_symbols if str(c).startswith('C')]
             if len(c1_) == 1:
-                Ks = sp.Symbol('K'); kk = sp.solve(sp.simplify(gen.subs(c1_[0], Ks) - _SEPY[0].subs(sp.Symbol('C'), sp.Symbol('C'))), Ks)
+                Ks = sp.Symbol('K'); kk = (E._run_capped(lambda: sp.solve(sp.simplify(gen.subs(c1_[0], Ks) - _SEPY[0].subs(sp.Symbol('C'), sp.Symbol('C'))), Ks), 1.5)[0] or [])   # cosmetic step: capped
                 if len(kk) == 1 and not kk[0].has(v) and kk[0] != sp.Symbol('C'):
                     steps.append(_st("نعيد تسمية الثابت", ('m', _fx(c1_[0]) + "=" + _fx(kk[0])), ('t', "الثابت الجديد اختياري فنكتبه بنفس الرمز")))
         except Exception: pass
