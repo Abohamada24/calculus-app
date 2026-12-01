@@ -17,8 +17,10 @@ print('domain-limited',odes._fam_ok(F3,[Y0,Y1],x,[dom])); assert odes._fam_ok(F3
 # saturating complex family (1/tanh>1 inside arcsin): never real, sampling status fails
 satf=-sp.asin(1/sp.tanh(C+x**2/2))+3*sp.pi/2
 print('saturating',odes._fam_ok(F2,[Y0,Y1],x,[satf])); assert not odes._fam_ok(F2,[Y0,Y1],x,[satf])
-# integration: explicit families are NOT removed when the status fails; relation is added
-r=odes._solve_ode("y'=sin(y)*x"); print('keeps explicit',('arcsin' in r['result']),'relation',('Abs' in r['result'])); assert 'arcsin' in r['result'] and 'Abs' in r['result'] and r['check']==''
+# integration (0.31.5): the fast separable path returns the verified implicit relation directly - the asin branches are real for
+# no constant, so no unverified explicit family is shown - plus the constant solutions, with the green check. Before: the never-real
+# asin family was kept, the relation added, no check. Strictly stronger pinning of the same class.
+r=odes._solve_ode("y'=sin(y)*x"); print('relation',('Abs' in r['result']),'constants',('y = 0' in r['result']),'no-unverified-explicit',('arcsin' not in r['result']),'check',r['check']); assert 'Abs' in r['result'] and 'y = 0' in r['result'] and 'arcsin' not in r['result'] and r['check']=='✓'
 # same-constant IVP: the IVP answer is one function with the constant fitted, not different constants per point
 r=odes._solve_ode("y'=(y^2-1)*x, y(0)=2"); print('ivp',r['result']); assert 'C1' not in r['result'] and r['check']
 print('ok2')

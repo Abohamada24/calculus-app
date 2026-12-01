@@ -3,9 +3,12 @@
 import sys, os, json, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'app', 'src', 'main', 'python'))
 import api
-# KNOWN, existing before the fast path and NOT fixed (old code: 7.7 s no check mark / 16.0 s cubic Cardano / 12.3 s Lambert W); printed, not asserted
-KNOWN = ["y'=-((e^y+1)^2e^(-y))/((e^x+1)^3e^(-x))", "y'=(x^2+1)/(y^2+1)", "e^x*y*y'=e^(-y)+e^(-2x-y)"]
-C = ["(e^y+1)^2e^(-y)dx+(e^x+1)^3e^(-x)dy=0", "(e^(2x)+3e^x+3+e^(-x))y'+e^y+2+e^(-y)=0", "y'=x*e^(-y)", "dy/dx=y*cos(x)", "y'=(1+y^2)/(1+x^2)", "x*y'=4y", "(1+x^2)dy+(1+y^2)dx=0"]
+# KNOWN, existing before the fast path and NOT fixed (old code: 12.3 s Lambert W, empty check); printed, not asserted
+KNOWN = ["e^x*y*y'=e^(-y)+e^(-2x-y)"]
+# the last two were KNOWN-SLOW before this round: the negative-rational case (old: 7.7 s, no check mark; new: ~4 s, check mark) and
+# the cubic case (old: 16 s Cardano; new: ~0.3 s, implicit relation with check mark). Asserted now, never loosened.
+C = ["(e^y+1)^2e^(-y)dx+(e^x+1)^3e^(-x)dy=0", "(e^(2x)+3e^x+3+e^(-x))y'+e^y+2+e^(-y)=0", "y'=x*e^(-y)", "dy/dx=y*cos(x)", "y'=(1+y^2)/(1+x^2)", "x*y'=4y", "(1+x^2)dy+(1+y^2)dx=0",
+     "y'=-((e^y+1)^2e^(-y))/((e^x+1)^3e^(-x))", "y'=(x^2+1)/(y^2+1)"]
 bad = 0
 for s in C:
     t = time.time(); r = json.loads(api.run('smart', s)); dt = time.time() - t
