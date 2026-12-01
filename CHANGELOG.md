@@ -1,3 +1,8 @@
+## v0.31.6-dev
+- Limits: the variable letter now drives the limit. lim h->0 (2(x+h)^2-(2x^2))/h used to answer 2h (it computed x->0); now 4x. Fixes every difference quotient and standard limit written in h, t, n, u, ... including one-sided, with the steps and the live preview showing the right variable.
+- Solver: separable ODEs whose isolation of y gives several short real branches show the branches explicitly again (y=(1±sqrt(..))/2), while never-real or long branch sets still get the verified implicit relation (repairs a 0.31.5 regression caught by diffform_suite).
+- Tests: limvar_suite (non-x limit variables, 42 cases).
+
 ## v0.31.5-dev
 - Solver: when isolating y from a separable ODE is slow or branchy (cubic in y, trig log forms), show the verified implicit relation quickly instead of a long explicit formula (y'=(x^2+1)/(y^2+1): 16 s -> 0.3 s), with constant solutions included and the green check.
 - Solver: separable fast path retries separation after factoring (fixes no-check-mark case y'=-((e^y+1)^2e^-y)/((e^x+1)^3e^-x), 7.7 s no mark -> 3.8 s with mark).
