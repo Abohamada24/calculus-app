@@ -343,7 +343,7 @@ _SEPH = []
 _STEP_STRICT = False   # tests set True so a step-generation exception is not swallowed
 _SEPREL = []
 
-def _sep_steps(F, Ys, v):
+def _sep_steps(F, Ys, v, _skip_y=False):   # _skip_y: the caller already knows isolating y is slow (fast path timed out on it)
     """separable first-order: y' = g(v) h(y). returns steps with the real separated expressions, or []."""
     _SEPY[:] = []; _SEPROOTS[:] = []; _SEPH[:] = []; _SEPREL[:] = []
     try:
@@ -364,10 +364,10 @@ def _sep_steps(F, Ys, v):
             _abr = lambda e_: e_.replace(lambda q_: isinstance(q_, sp.log) and not q_.args[0].is_positive and not isinstance(q_.args[0], sp.Abs), lambda q_: sp.log(sp.Abs(q_.args[0])))
             _SEPREL[:] = [sp.Eq(_abr(r[0]).subs(Ys[0], sp.Function('y')(v)), _abr(r[1]) + sp.Symbol('C'))]   # real-variable relation (the app has no complex mode)
             st.append(_st("نكامل كل طرف", ('m', r"\int " + pw(ihy) + r"\,dy=\int " + pw(gx) + r"\,d" + vs + r"\;\Rightarrow\;" + f(_abr(r[0])) + r"=" + f(_abr(r[1])) + r"+C"), ('t', "نكامل الطرفين ونضيف ثابتا واحدا فقط")))
-        if r is not None and not r[0].has(sp.Integral) and not r[1].has(sp.Integral):
+        if r is not None and not r[0].has(sp.Integral) and not r[1].has(sp.Integral) and not _skip_y:
             try:
-                Cs = sp.Symbol('C'); sy = sp.solve(sp.Eq(r[0], r[1] + Cs), Ys[0])
-                if len(sy) == 1:
+                Cs = sp.Symbol('C'); sy, _se = E._run_capped(lambda: sp.solve(sp.Eq(r[0], r[1] + Cs), Ys[0]), 3)   # capped: isolating y from the log form can hang (y'=sin(y)*x took 7 s here)
+                if sy and len(sy) == 1:
                     _SEPY[:] = [sp.simplify(sy[0])]
                     st.append(_st("نحل لـ", ('m', r"y=" + f(sp.simplify(sy[0]))), ('t', "نعزل المتغير التابع في طرف وحده")))
             except Exception: pass
@@ -406,7 +406,8 @@ def _fam_ok(F, Ys, v, fams):
             cl = [c_ for c_ in (rs0.free_symbols | e_.free_symbols) if str(c_).startswith('C')]
         except Exception: return False
         ok_c = False
-        for cv in (sp.Rational(3, 10), 2, 5, -2, -5, 20, -20, 60, 100, -100):
+        # include interior fractions: a family can be real only for a narrow window of the constant (e.g. C in (-1,0))
+        for cv in (sp.Rational(3, 10), 2, 5, -2, -5, 20, -20, 60, 100, -100, sp.Rational(-1, 2), sp.Rational(1, 2), sp.Rational(-3, 10), sp.Rational(-7, 10), sp.Rational(-1, 10), sp.Rational(-9, 10), sp.Rational(7, 10), sp.Rational(13, 10), sp.Rational(-13, 10), sp.Rational(3, 2), sp.Rational(-3, 2)):
             cs_ = {c_: cv for c_ in cl}; real_pts = 0; bad_pt = False
             for xv_ in xs:
                 try:
@@ -552,6 +553,7 @@ def _fast_separable(F, Ys, v, yv, order):
         y = Ys[0]; g = -M_ / N_
         if not (g.has(v) and g.has(y)): return None
         d = sp.separatevars(g, [v, y], dict=True)
+        if not d or v not in d or y not in d: d = sp.separatevars(sp.factor(g), [v, y], dict=True)
         if not d or v not in d or y not in d: return None
         X = d[v] * d.get('coeff', 1); Y = d[y]
         if Y.has(v) or X.has(y): return None
@@ -561,9 +563,13 @@ def _fast_separable(F, Ys, v, yv, order):
         if Iy.has(sp.Integral) or Ix.has(sp.Integral): return None
         C1 = sp.Symbol('C1')
         s, _e = E._run_capped(lambda: sp.solve(sp.Eq(Iy, Ix + C1), y), 3)
-        if not s or len(s) != 1: return None
+        if not s or len(s) != 1: return ('rel',)   # several branches / too slow: the implicit relation is the quick, honest answer
         ex_ = s[0]
-        if ex_.has(sp.I) or ex_.has(sp.Piecewise) or ex_.has(y): return None
+        if ex_.has(sp.I) or ex_.has(sp.Piecewise) or ex_.has(y) or sp.count_ops(ex_) > 120: return ('rel',)
+        try:   # textbook constant naming: exp(C1)*A -> C1*A (same family; the sign branches live in the constant)
+            _q = sp.simplify(ex_ / sp.exp(C1))
+            if not _q.has(C1): ex_ = sp.simplify(C1 * _q)
+        except Exception: pass
         return sp.Eq(yv, ex_)
     except Exception:
         return None
@@ -618,6 +624,17 @@ def _solve_ode(text):
         except Exception:
             pass
     _fast = _fast_separable(F, Ys, v, yv, order)
+    if isinstance(_fast, tuple):
+        _fast = None
+        if not ic_list:
+            _sp0 = _sep_steps(F, Ys, v, True)
+            if _sp0 and _SEPREL and _rel_ok(F, Ys, v, _SEPREL[0]):
+                rel = _SEPREL[0]; _ys0 = sp.Symbol('y'); _Cc = sp.Symbol('C')
+                rel = sp.Eq(rel.lhs - (rel.rhs - _Cc), _Cc)   # G(x,y) = C: the app's implicit format (x and y on the left, constant on the right)
+                _cst = list(_SEPROOTS)   # constant solutions (roots of the factor we divided by), shown like the main path does
+                _parts = ["y = " + S(q) for q in _cst] + [S(rel.lhs) + " = " + S(rel.rhs)]
+                _lx = ["y=" + _fx(q) for q in _cst] + [_fx(rel.lhs.subs(yv, _ys0)) + "=" + _fx(rel.rhs)]
+                return dict(ok=True, rel=True, title="معادلة تفاضلية", steps=steps + _sp0, result="  ،  ".join(_parts), latex=_stack(_lx), check="✓")
     hints = ()
     if _fast is not None: hints = ('separable',)
     else:
