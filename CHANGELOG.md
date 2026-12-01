@@ -2,6 +2,11 @@
 
 All notable changes, newest first. Each version has its own [GitHub release](https://github.com/Abohamada24/calculus-app/releases) with the APK and source zip. Starts at v0.8.
 
+## v0.31.4-dev
+- Scan: a problem number in front of the equation (13. / (13) / 5) / A. / Q7.) and a stray leading comma are dropped by the reader (reader 0.0.4).
+- Solver: separable equations where both factors depend on a variable, e.g. (e^y+1)^2 e^-y dx + (e^x+1)^3 e^-x dy = 0, take a direct path: about 3 s instead of 7 s here, so they finish inside the phone's time limit.
+- Tests: numprefix_suite, ode_sepfast_suite.
+
 ## v0.31.3-dev
 - Scan: the reader now reads the percent sign, the semicolon and the infinity sign (the keypad had them, the reader did not). Reader 0.0.3; existing prototypes unchanged, floors on all reader suites unchanged.
 - Tests: newkeys_suite (held-out fonts, tuned set), inventory_drift (every keypad character is readable or listed), fuzz_suite (blank/noise/huge/corrupt images, no exceptions).
