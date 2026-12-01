@@ -225,7 +225,7 @@ function readImage(gray,W,H,bank,opt){opt=opt||{};
  var ctx=new Ctx(bank,L.lab,W,H);
  // Split touching ordinary glyphs at narrow vertical necks. Container rules stay intact.
  var base=(refOf(items)||{h:20});var split=[];
- items.forEach(function(it){var w=W_(it),h=H_(it);var dotbody=items.some(function(o){return o!==it&&o.b[3]<=it.b[1]+1&&it.b[1]-o.b[3]<.4*h&&W_(o)<.6*h&&H_(o)<.6*h&&Math.abs(cx(o)-cx(it))<.4*w});if(dotbody){split.push(it);return}var enclosed=items.some(function(o){return o!==it&&inside(o,it,1)});if(!enclosed&&!isBar(it)&&w>1.05*h&&h>6&&h<1.5*base.h){var wd=word(ctx,it);if(wd&&wd.d<15){it._c=wd;split.push(it);return}}if(it._rule||w<1.4*h||w>6*h||h<0.35*base.h||h>1.5*base.h||isBar(it)){split.push(it);return}
+ items.forEach(function(it){var w=W_(it),h=H_(it);var dotbody=items.some(function(o){return o!==it&&o.b[3]<=it.b[1]+1&&it.b[1]-o.b[3]<.4*h&&W_(o)<.6*h&&H_(o)<.6*h&&Math.abs(cx(o)-cx(it))<.4*w});if(dotbody){split.push(it);return}var enclosed=items.some(function(o){return o!==it&&inside(o,it,1)});if(!enclosed&&!isBar(it)&&w>1.05*h&&h>6&&h<1.5*base.h){var wd=word(ctx,it);if(wd&&wd.d<15){var fi=mkFeat(ctx,it,it.b[3]-Math.min(h,0.6*base.h),it.b[3]),ci=S.classifyD(bank,fi.f,fi.e);if(ci.l==='\u221e'&&ci.d<=wd.d+2){split.push(it);return}it._c=wd;split.push(it);return}}if(it._rule||w<1.4*h||w>6*h||h<0.35*base.h||h>1.5*base.h||isBar(it)){split.push(it);return}
  var contains=items.some(function(o){return o!==it&&inside(o,it,1)});if(contains){split.push(it);return}
  var xs=[],minw=Math.max(2,Math.round(h*0.16));for(var x=it.b[0];x<it.b[2];x++){var n=0;for(var y=it.b[1];y<it.b[3];y++)if(L.lab[y*W+x]===it.id)n++;xs.push(n)}
  var cuts=[0];for(var x=minw;x<w-minw;x++){if(xs[x]<=Math.max(1,0.3*h)&&xs[x]<=xs[x-1]&&xs[x]<=xs[x+1]){if(x-cuts[cuts.length-1]>=minw)cuts.push(x)}}cuts.push(w);if(cuts.length<3){split.push(it);return}
@@ -233,18 +233,24 @@ function readImage(gray,W,H,bank,opt){opt=opt||{};
  var dp=[{score:0,parts:[]}];for(var j=1;j<cuts.length;j++){var best=null;for(var k=0;k<j;k++){if(!dp[k])continue;var q=sub(cuts[k],cuts[j]);if(H_(q)<2||W_(q)<2)continue;var f=mkFeat(ctx,q,it.b[3]-Math.min(h,0.6*base.h),it.b[3]),c=S.classifyD(bank,f.f,f.e);var sc=dp[k].score+(c.d+2)*W_(q)/w;if(!best||sc<best.score)best={score:sc,parts:dp[k].parts.concat([q])}}dp[j]=best}
  var end=dp[dp.length-1];if(end&&end.parts.length>1)split=split.concat(end.parts);else split.push(it)
  });
+ // Percent sign: a slash with one ring inside its upper-left and one inside its lower-right. Merged only when the union classifies as percent.
+ (function(){var rm={};split.forEach(function(p,pi){if(rm[pi]||p._rule||isBar(p)||H_(p)<0.5*base.h)return;
+  var ins=[];split.forEach(function(o,oi){if(oi===pi||rm[oi]||o._rule||isBar(o))return;if(H_(o)>0.75*H_(p)||W_(o)>1.1*W_(p)+0.4*H_(p))return;var ex=0.3*W_(p)+2;if(o.b[0]>=p.b[0]-ex&&o.b[2]<=p.b[2]+ex+0.4*H_(p)&&o.b[1]>=p.b[1]-ex&&o.b[3]<=p.b[3]+ex)ins.push(oi)});
+  if(ins.length!==2)return;var u=union([p,split[ins[0]],split[ins[1]]]);var a1=split[ins[0]],a2=split[ins[1]];var up=cy(a1)<cy(a2)?a1:a2,dn=up===a1?a2:a1;if(!(cx(up)<cx(dn)&&cy(up)<cy(p)&&cy(dn)>cy(p)))return;
+  if(H_(u)>1.8*base.h||W_(u)>2.5*H_(u))return;var fu=mkFeat(ctx,u,u.b[3]-Math.min(H_(u),0.6*base.h),u.b[3]),cu=S.classifyD(bank,fu.f,fu.e);
+  if(cu.l==='%'){rm[ins[0]]=1;rm[ins[1]]=1;split[pi]=u}});
+  split=split.filter(function(_,i){return !rm[i]})})();
  // Rejoin glyph fragments separated by a hairline gap (small-print italic 5 flag, loose dots).
  var used={},mrg={};
  split.forEach(function(p,pi){if(p._rule||isBar(p))return;
   var best=null;
   split.forEach(function(o,oi){if(oi===pi||o._rule||isBar(o))return;if(H_(o)>0.85*H_(p)||W_(o)>1.1*W_(p))return;
    var ox=Math.min(o.b[2],p.b[2])-Math.max(o.b[0],p.b[0]);if(ox<0.5*W_(o))return;
-   var vg=o.b[3]<=p.b[1]?p.b[1]-o.b[3]:(p.b[3]<=o.b[1]?o.b[1]-p.b[3]:-2);if(vg>Math.max(2,0.15*H_(p)))return;
-   var u=union([p,o]);if(H_(u)>1.8*base.h||H_(u)>2.2*W_(u))return;
+   var vg=o.b[3]<=p.b[1]?p.b[1]-o.b[3]:(p.b[3]<=o.b[1]?o.b[1]-p.b[3]:-2);var u=union([p,o]);var semi=vg>Math.max(2,0.15*H_(p))&&vg<=0.6*H_(u)&&H_(u)<=1.8*base.h;if(vg>Math.max(2,0.15*H_(p))&&!semi)return;if(!semi&&(H_(u)>1.8*base.h||H_(u)>2.2*W_(u)))return;
    var fu=mkFeat(ctx,u,u.b[3]-Math.min(H_(u),0.6*base.h),u.b[3]),cu=S.classifyD(bank,fu.f,fu.e);
    var fp=mkFeat(ctx,p,p.b[3]-Math.min(H_(p),0.6*base.h),p.b[3]),cp=S.classifyD(bank,fp.f,fp.e);
    var fo=mkFeat(ctx,o,o.b[3]-Math.min(H_(o),0.6*base.h),o.b[3]),co=S.classifyD(bank,fo.f,fo.e);
-   if(cu.d+1<Math.min(cp.d,co.d)&&(!best||cu.d<best.d))best={u:u,d:cu.d,oi:oi}});
+   if(semi&&(cu.l!==';'||cu.d>Math.min(cp.d,co.d)+3||H_(p.b[1]<o.b[1]?o:p)<1.3*H_(p.b[1]<o.b[1]?p:o)))return;if((semi?cu.d<=Math.min(cp.d,co.d)+3:cu.d+1<Math.min(cp.d,co.d))&&(!best||cu.d<best.d))best={u:u,d:cu.d,oi:oi}});
   if(best){used[best.oi]=true;mrg[pi]=best.u}});
  var split2=[];
  split.forEach(function(p,pi){if(used[pi])return;split2.push(mrg[pi]||p)});
