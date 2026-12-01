@@ -200,7 +200,10 @@ function dropText(items,a,W,bank){
  var out=items.filter(function(t,i){return !drop[i]});
  // a lone survivor that is only a fragment of the dropped text (dot, stray stroke) is dropped too
  return out}
-function readImage(gray,W,H,bank,opt){opt=opt||{};
+// Problem-number prefix and stray leading punctuation ("13.", "(13)", "5)", "A.", "Q7.", a lone comma) are never part of the equation.
+function stripNum(s){var o;do{o=s;s=s.replace(/^\s*[,.;:*]+(?=[^0-9\s])/,'').replace(/^\s*(?:\(\d{1,3}\)|\d{1,3}[.)]|[A-Z][a-z]?\d{1,3}[.*)]|[A-Z][.)])(?=[^0-9.\s])/,'')}while(s!==o);return s}
+function readImage(gray,W,H,bank,opt){var rs=readImage0(gray,W,H,bank,opt);rs.forEach(function(r){if(r&&typeof r.text==='string')r.text=stripNum(r.text)});return rs}
+function readImage0(gray,W,H,bank,opt){opt=opt||{};
  var a=S.binarize(gray,W,H),cuts=[];
  // Separate a long fraction rule when low-resolution print joins it to brackets.
  for(var yy=2;yy<H-2;yy++){var xx=0;while(xx<W){if(!a[yy*W+xx]){xx++;continue}var st=xx;while(xx<W&&a[yy*W+xx])xx++;var en=xx;if(en-st<0.65*W)continue;var top=yy,bot=yy+1;while(bot<H&&bot-yy<Math.max(3,0.012*W)){var n=0;for(var z=st;z<en;z++)n+=a[bot*W+z]?1:0;if(n<0.8*(en-st))break;bot++}if(top<0.1*H||bot>0.9*H)continue;cuts.push([st,top,en,bot]);for(var y2=Math.max(0,top-1);y2<Math.min(H,bot+1);y2++)for(var x2=st;x2<en;x2++)a[y2*W+x2]=0;yy=bot;}}
@@ -246,7 +249,7 @@ function readImage(gray,W,H,bank,opt){opt=opt||{};
   var best=null;
   split.forEach(function(o,oi){if(oi===pi||o._rule||isBar(o))return;if(H_(o)>0.85*H_(p)||W_(o)>1.1*W_(p))return;
    var ox=Math.min(o.b[2],p.b[2])-Math.max(o.b[0],p.b[0]);if(ox<0.5*W_(o))return;
-   var vg=o.b[3]<=p.b[1]?p.b[1]-o.b[3]:(p.b[3]<=o.b[1]?o.b[1]-p.b[3]:-2);var u=union([p,o]);var semi=vg>Math.max(2,0.15*H_(p))&&vg<=0.6*H_(u)&&H_(u)<=1.8*base.h;if(vg>Math.max(2,0.15*H_(p))&&!semi)return;if(!semi&&(H_(u)>1.8*base.h||H_(u)>2.2*W_(u)))return;
+   var vg=o.b[3]<=p.b[1]?p.b[1]-o.b[3]:(p.b[3]<=o.b[1]?o.b[1]-p.b[3]:-2);var u=union([p,o]);var semi=vg>Math.max(2,0.15*H_(p))&&vg<=0.6*H_(u)&&H_(u)<=1.8*base.h&&Math.min(H_(p),H_(o))<=0.8*Math.max(H_(p),H_(o))&&W_(u)<=0.9*H_(u);if(vg>Math.max(2,0.15*H_(p))&&!semi)return;if(!semi&&(H_(u)>1.8*base.h||H_(u)>2.2*W_(u)))return;
    var fu=mkFeat(ctx,u,u.b[3]-Math.min(H_(u),0.6*base.h),u.b[3]),cu=S.classifyD(bank,fu.f,fu.e);
    var fp=mkFeat(ctx,p,p.b[3]-Math.min(H_(p),0.6*base.h),p.b[3]),cp=S.classifyD(bank,fp.f,fp.e);
    var fo=mkFeat(ctx,o,o.b[3]-Math.min(H_(o),0.6*base.h),o.b[3]),co=S.classifyD(bank,fo.f,fo.e);
@@ -258,6 +261,6 @@ function readImage(gray,W,H,bank,opt){opt=opt||{};
  bands(items,W,H).forEach(function(bd){ctx.n=0;ctx.sum=0;var raw=parse(ctx,bd.items,0);
   var bb=union(bd.items).b;res.push({raw:engine(raw),text:engine(finish(raw)),conf:ctx.n?ctx.sum/ctx.n:9,n:ctx.n,box:bb})});
  return res}
-root.SCAN2D={readImage:readImage,label:label};
+root.SCAN2D={readImage:readImage,stripNum:stripNum,label:label};
 if(typeof module!='undefined')module.exports=root.SCAN2D;
 })(typeof window!='undefined'?window:globalThis);
