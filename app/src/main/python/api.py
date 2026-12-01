@@ -714,10 +714,10 @@ def smart(text, opts=None):
             dr = ''
             _p2 = m.group(2)
             if m.group(3) is None and len(_p2) > 1 and _p2[-1] in '+-' and re.search(r'[0-9a-z)]$', _p2[:-1]):
-                dr = _p2[-1]; return dict(route='limit', args=(body, _p2[:-1], dr))
+                dr = _p2[-1]; return dict(route='limit', args=(body, _p2[:-1], dr, m.group(1)))
             if m.group(3):
                 dr = '+' if m.group(3) == 'من اليمين' else '-'
-            return dict(route='limit', args=(body, m.group(2), dr))
+            return dict(route='limit', args=(body, m.group(2), dr, m.group(1)))
         raise InputError("اكتب النهاية زي: lim x->2 (x^2-4)/(x-2)  أو  نهاية (x^2-4)/(x-2) عندما x تقرب من 2")
     if kind == 'taylor':
         _m = re.match(r'^(.*\S)\s+(-?\d+(?:\.\d+)?)\s+(\d+)$', s)
@@ -953,7 +953,7 @@ def preview(text):
                 ex = P(sm['args'][0])
                 lt = fixtex(sp.latex(ex))
                 if sm['route'] == 'limit' and len(sm['args']) > 1:
-                    lt = r'\lim_{x \to ' + sp.latex(P(sm['args'][1])) + '} ' + lt
+                    lt = r'\lim_{' + (sm['args'][3] if len(sm['args']) > 3 else 'x') + r' \to ' + sp.latex(P(sm['args'][1])) + '} ' + lt
                 return dict(ok=True, latex=lt)
             if sm.get('route') in ('ode', 'ode_ivp'):
                 lt = ODS.preview_tex(sm['args'][0])
@@ -1064,8 +1064,8 @@ def exec_route(route, args, kind_hint=None):
     if route == 'limit2':
         return E.limit_multi(args[0], (args[1][0], args[1][1]), (args[2], args[3])), 'limit', args[0]
     if route == 'limit':
-        a, b, c = args
-        return E.limit(a, b, c), 'limit', a
+        a, b, c = args[:3]
+        return E.limit(a, b, c, args[3] if len(args) > 3 else None), 'limit', a
     if route == 'simplify': return E.simplify(args[0]), 'simplify', args[0]
     if route == 'apart':
         import pf; return pf.apart_steps(args[0]), 'apart', args[0]

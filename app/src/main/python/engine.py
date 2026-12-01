@@ -607,17 +607,18 @@ def limit_multi(expr, vars_, pts):
         pass
     raise InputError("مقدرتش أحسم النهاية دي (كل المسارات اللي جربتها متطابقة بس مفيش إثبات)")
 
-def limit(expr, point, direction=''):
+def limit(expr, point, direction='', var=None):
     f = P(expr); pt = P(point)
+    xv = sp.Symbol(var) if var and var != 'x' else x; vs = var if var else 'x'   # limit variable (h in a difference quotient); other symbols stay free parameters
     d = {'+': '+', '-': '-', '': '+-'}.get(direction, '+-')
-    st = [f"نهاية {S(f)} لما x تقرب من {S(pt)}" + (" من اليمين" if d == '+' and direction else " من الشمال" if d == '-' else "")]
+    st = [f"نهاية {S(f)} لما {vs} تقرب من {S(pt)}" + (" من اليمين" if d == '+' and direction else " من الشمال" if d == '-' else "")]
     if direction:
-        res = sp.limit(f, x, pt, dir=d)
+        res = sp.limit(f, xv, pt, dir=d)
     else:
-        res = sp.limit(f, x, pt)
+        res = sp.limit(f, xv, pt)
         if pt not in (sp.oo, -sp.oo):
             try:
-                rr = sp.limit(f, x, pt, dir='+'); rl = sp.limit(f, x, pt, dir='-')
+                rr = sp.limit(f, xv, pt, dir='+'); rl = sp.limit(f, xv, pt, dir='-')
                 if rr != rl and not (rr.is_finite and rl.is_finite and sp.simplify(rr - rl) == 0):
                     st.append("من اليمين: " + S(rr) + " ، من اليسار: " + S(rl))
                     return dict(ok=True, title="نهاية", steps=st, result="∄  (يمين = %s ، يسار = %s)" % (S(rr), S(rl)), check="")
@@ -627,13 +628,13 @@ def limit(expr, point, direction=''):
     try:
         if pt in (sp.oo, -sp.oo):
             raise ValueError
-        val = f.subs(x, pt)
+        val = f.subs(xv, pt)
         if val.is_finite and val is not sp.nan and not val.has(sp.zoo) and not val.has(sp.nan):
-            st.append(f"نعوض مباشرة x = {S(pt)}: {S(val)}  (الدالة متصلة هنا)")
+            st.append(f"نعوض مباشرة {vs} = {S(pt)}: {S(val)}  (الدالة متصلة هنا)")
             return dict(ok=True, title="نهاية", steps=st, result=S(res), check="")
         st.append(f"التعويض المباشر بيدّي {S(val)} (شكل غير معيّن/غير معرّف) فلازم نبسّط")
     except Exception:
-        st.append("x بتروح لما لا نهاية: التعويض المباشر مش ممكن")
+        st.append(f"{vs} بتروح لما لا نهاية: التعويض المباشر مش ممكن")
     # 2) تحليل وحذف
     num, den = sp.fraction(sp.together(f))
     if den != 1 and pt not in (sp.oo, -sp.oo):
@@ -643,15 +644,15 @@ def limit(expr, point, direction=''):
         c = sp.cancel(f)
         if S(c) != S(f):
             st.append(f"نحذف العامل المشترك اللي بيصفّر: {S(c)}")
-            v2 = c.subs(x, pt)
+            v2 = c.subs(xv, pt)
             if v2.is_finite:
-                st.append(f"نعوض x = {S(pt)}: {S(v2)}")
+                st.append(f"نعوض {vs} = {S(pt)}: {S(v2)}")
                 return dict(ok=True, title="نهاية", steps=st, result=S(res), check="")
     # 3) نهايات أساسية معروفة
     try:
         if pt == 0 and len(st) < 12:
-            std = [(sp.sin(x) / x, "sin(x)/x = 1"), (sp.tan(x) / x, "tan(x)/x = 1"), ((sp.exp(x) - 1) / x, "(e^x-1)/x = 1"),
-                   (sp.log(1 + x) / x, "ln(1+x)/x = 1"), ((1 - sp.cos(x)) / x ** 2, "(1-cos(x))/x^2 = 1/2"), (sp.asin(x) / x, "asin(x)/x = 1"), (sp.atan(x) / x, "atan(x)/x = 1")]
+            std = [(sp.sin(xv) / xv, "sin(v)/v = 1"), (sp.tan(xv) / xv, "tan(v)/v = 1"), ((sp.exp(xv) - 1) / xv, "(e^v-1)/v = 1"),
+                   (sp.log(1 + xv) / xv, "ln(1+v)/v = 1"), ((1 - sp.cos(xv)) / xv ** 2, "(1-cos(v))/v^2 = 1/2"), (sp.asin(xv) / xv, "asin(v)/v = 1"), (sp.atan(xv) / xv, "atan(v)/v = 1")]
             for pat, nm in std:
                 if sp.simplify(f / pat) == 1 or S(sp.simplify(f)) == S(sp.simplify(pat)):
                     st.append(f"نهاية أساسية معروفة عند 0: {nm}")
@@ -662,7 +663,7 @@ def limit(expr, point, direction=''):
     try:
         if f.has(sp.sqrt) or any(isinstance(q, sp.Pow) and q.exp.is_Rational and not q.exp.is_Integer for q in f.atoms(sp.Pow)):
             n_, d_ = sp.fraction(sp.together(f))
-            n0 = sp.limit(n_, x, pt); d0 = sp.limit(d_, x, pt)
+            n0 = sp.limit(n_, xv, pt); d0 = sp.limit(d_, xv, pt)
             if n0 == 0 and d0 == 0:
                 for part, side in ((n_, 'n'), (d_, 'd')):
                     if part.has(sp.sqrt) or any(q.exp.is_Rational and not q.exp.is_Integer for q in part.atoms(sp.Pow)):
@@ -672,24 +673,24 @@ def limit(expr, point, direction=''):
                             nn = sp.expand(n_ * conj) if side == 'n' else n_ * conj
                             dd = d_ * conj if side == 'n' else sp.expand(d_ * conj)
                             g = sp.cancel(nn / dd)
-                            if _num_same(g, f, x) is not False:
+                            if _num_same(g, f, xv) is not False:
                                 st.append(f"نضرب البسط والمقام في المرافق: {S(conj)}")
                                 st.append("فرق مربعين: (a-b)*(a+b) = a^2-b^2")
                                 st.append(f"بعد الاختصار: {S(g)}")
-                                v2 = g.subs(x, pt)
+                                v2 = g.subs(xv, pt)
                                 if v2.is_finite and not v2.has(sp.nan):
-                                    st.append(f"نعوض x = {S(pt)}: {S(v2)}")
+                                    st.append(f"نعوض {vs} = {S(pt)}: {S(v2)}")
                                     return dict(ok=True, title="نهاية", steps=st, result=S(res), check="")
                             break
     except Exception:
         pass
     # 5) النهاية عند ما لا نهاية لكسر: قسمة على أعلى قوة
     try:
-        if pt in (sp.oo, -sp.oo) and den != 1 and sp.Poly(num, x).degree() >= 0 and sp.Poly(den, x).degree() >= 0:
-            pn, pd = sp.Poly(num, x), sp.Poly(den, x)
+        if pt in (sp.oo, -sp.oo) and den != 1 and sp.Poly(num, xv).degree() >= 0 and sp.Poly(den, xv).degree() >= 0:
+            pn, pd = sp.Poly(num, xv), sp.Poly(den, xv)
             dn, dd_ = pn.degree(), pd.degree()
             ln_, ld_ = pn.LC(), pd.LC()
-            st.append(f"قسمة البسط والمقام على x^{max(dn, dd_)}: درجة البسط = {dn} ، درجة المقام = {dd_}")
+            st.append(f"قسمة البسط والمقام على {vs}^{max(dn, dd_)}: درجة البسط = {dn} ، درجة المقام = {dd_}")
             if dn == dd_: st.append(f"الدرجتان متساويتان: المعاملان الرئيسيان = {S(ln_)}/{S(ld_)}" + ("" if S(ln_ / ld_) == f"{S(ln_)}/{S(ld_)}" else f" = {S(ln_ / ld_)}"))
             elif dn < dd_: st.append("درجة البسط أصغر: النهاية = 0")
             else: st.append("درجة البسط أكبر: النهاية ∞ أو −∞ حسب الإشارة")
@@ -702,13 +703,13 @@ def limit(expr, point, direction=''):
         try:
             cn, cd = num, den
             for it in range(3):
-                n0 = sp.limit(cn, x, pt); d0 = sp.limit(cd, x, pt)
+                n0 = sp.limit(cn, xv, pt); d0 = sp.limit(cd, xv, pt)
                 if (n0 == 0 and d0 == 0) or (n0 in (sp.oo, -sp.oo) and d0 in (sp.oo, -sp.oo)):
                     if it == 0: st.append(f"الشكل {'0/0' if n0 == 0 else '∞/∞'} غير معيّن → قاعدة لوبيتال: lim f/g = lim f'/g' (لو النهاية الجديدة موجودة)")
                     else: st.append(f"لسه الشكل {'0/0' if n0 == 0 else '∞/∞'} → نطبّق لوبيتال مرة تانية")
-                    cn, cd = sp.diff(cn, x), sp.diff(cd, x)
+                    cn, cd = sp.diff(cn, xv), sp.diff(cd, xv)
                     st.append(f"نشتق: ({S(cn)}) / ({S(cd)})")
-                    nn_, dd2 = sp.limit(cn, x, pt), sp.limit(cd, x, pt)
+                    nn_, dd2 = sp.limit(cn, xv, pt), sp.limit(cd, xv, pt)
                     if dd2 != 0 and nn_.is_finite and dd2.is_finite:
                         st.append(f"نعوض: {S(nn_)}/{S(dd2)} = {S(res)}")
                         return dict(ok=True, title="نهاية", steps=st, result=S(res), check="")

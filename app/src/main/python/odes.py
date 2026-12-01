@@ -563,14 +563,32 @@ def _fast_separable(F, Ys, v, yv, order):
         if Iy.has(sp.Integral) or Ix.has(sp.Integral): return None
         C1 = sp.Symbol('C1')
         s, _e = E._run_capped(lambda: sp.solve(sp.Eq(Iy, Ix + C1), y), 3)
-        if not s or len(s) != 1: return ('rel',)   # several branches / too slow: the implicit relation is the quick, honest answer
+        if not s: return ('rel',)   # isolation failed / too slow: the implicit relation is the quick, honest answer
+        def _name_c(e_):
+            try:   # textbook constant naming: exp(C1)*A -> C1*A (same family; the sign branches live in the constant)
+                _q = sp.simplify(e_ / sp.exp(C1))
+                if not _q.has(C1): return sp.simplify(C1 * _q)
+            except Exception: pass
+            return e_
+        def _branch_real(b_):
+            """some one constant makes the branch real at >=2 sample points, like the family sampling status (kills never-real asin families; a sqrt family real only on part of the line still counts)."""
+            for cv_ in (sp.Rational(3, 10), sp.Rational(-1, 2), 2, -2):
+                rp = 0
+                for xv_ in (sp.Rational(37, 100), sp.Rational(71, 100), sp.Rational(11, 10), 2, 5, 10):
+                    try:
+                        if abs(complex(sp.N(b_.subs(C1, cv_).subs(v, xv_), 20)).imag) <= 1e-12: rp += 1
+                    except Exception: pass
+                if rp >= 2: return True
+            return False
+        if len(s) != 1:
+            # several branches: show them explicitly when they are short, clean and real (y^2-y+t^2/2-5t/2=C -> y=(1±sqrt(..))/2);
+            # otherwise (cubic Cardano, never-real trig branches) the implicit relation is the quick, honest answer
+            if all(not b_.has(sp.I) and not b_.has(sp.Piecewise) and not b_.has(y) and sp.count_ops(b_) <= 120 for b_ in s) and all(_branch_real(b_) for b_ in s):
+                return [sp.Eq(yv, _name_c(b_)) for b_ in s]
+            return ('rel',)
         ex_ = s[0]
         if ex_.has(sp.I) or ex_.has(sp.Piecewise) or ex_.has(y) or sp.count_ops(ex_) > 120: return ('rel',)
-        try:   # textbook constant naming: exp(C1)*A -> C1*A (same family; the sign branches live in the constant)
-            _q = sp.simplify(ex_ / sp.exp(C1))
-            if not _q.has(C1): ex_ = sp.simplify(C1 * _q)
-        except Exception: pass
-        return sp.Eq(yv, ex_)
+        return sp.Eq(yv, _name_c(ex_))
     except Exception:
         return None
 
