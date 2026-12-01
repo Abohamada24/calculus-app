@@ -2,6 +2,15 @@
 
 All notable changes, newest first. Each version has its own [GitHub release](https://github.com/Abohamada24/calculus-app/releases) with the APK and source zip. Starts at v0.8.
 
+## v0.31.3-dev
+- Scan: the reader now reads the percent sign, the semicolon and the infinity sign (the keypad had them, the reader did not). Reader 0.0.3; existing prototypes unchanged, floors on all reader suites unchanged.
+- Tests: newkeys_suite (held-out fonts, tuned set), inventory_drift (every keypad character is readable or listed), fuzz_suite (blank/noise/huge/corrupt images, no exceptions).
+
+## v0.31.2-dev
+- Input: pasting or scanning an ODE written with dy/dx in brackets, e.g. x((dy)/(dx))=4y, now shows y' in the input (the d's were being cancelled, giving y=4y). Primes (y'', y''') no longer get rejected by the preview.
+- Input: ((dy)/(dx))^2 keeps its square on the whole derivative (it was solved as a first-order linear equation, a wrong answer). y'(x) is read as y'. y'(x+1) is read as a product.
+- Tests: input_ode_suite (124 generated forms, same preview and same answer as the y' form), tests/ui/paste_ode_input.js and paste_ode_solve.js.
+
 ## v0.31.1-dev
 - Fix: the reader threw in the phone WebView (a leftover debug hook used a node-only global), so scans came back empty. New test runs the shipped reader with no node globals.
 
