@@ -743,7 +743,7 @@ def smart(text, opts=None):
         return dict(route='matrix', args=('det' if M.is_square else 'rref', st, ''), suggest=[dict(l=n_, k='matrix', a=n_, b=st) for n_ in ('det', 'inv', 'rank', 'rref', 'eig', 'transpose', 'lu', 'qr')])
     st = ODS.canon_deriv(st)
     st = ODS.fixdp(st)
-    if '=' in st and re.search(ODS._DRE + r'|(?<![A-Za-z])d\d?[xyzt]\s*\)?\s*/', st):
+    if '=' in st and (re.search(ODS._DRE + r'|(?<![A-Za-z])d\d?[xyzt]\s*\)?\s*/', st) or re.search(r'(?<![A-Za-z])d\d?\(?([A-Za-z])\)?\s*/\s*\(?d\(?([A-Za-z])\)?(?![A-Za-z0-9(])', st)):
         raw_ = st
         st = ODS.diffnorm(st)
         return dict(route='ode_ivp' if TRN.is_ivp(st) else 'ode', args=(raw_,) if TRN.is_ivp(st) else (raw_, ''))

@@ -220,6 +220,7 @@ def _check_unknown_words(s):
     _ok = set(_safe_globals()) | set(_OPW) | set(_FNW) | _GREEKW | set(DEFS) | {'Ans', 'ans', 'Gam', 'prod', 'arcsin', 'arccos', 'arctan', 'Heaviside', 'DiracDelta', 'sinc', 'integral', 'sgn', 'cosec', 'ceil', 'round', 'log10', 'log2', 'cbrt', 'sqrt', 'left', 'right', 'frac', 'cdot', 'operatorname', 'mathrm', 'text', 'binomial', 'nCr', 'nPr', 'lgten', 'lgtwo', 'Abs', 'Matrix', 'Rational', 'Integer', 'Float', 'Symbol', 'Function'}
     for m in re.finditer(r'(?<![A-Za-z_0-9])(to|of|from|the|and)(?![A-Za-z_0-9])', s):
         raise InputError("⚠ كلمة مش معروفة: %s" % m.group(1))
+    s = re.sub(r'(?<![A-Za-z_0-9.])(\d+(?:\.\d+)?)(?=[A-Za-z])', r'\1 ', s)  # coefficient glued to a word (2hello): check the word itself
     for m in re.finditer(r'(?<![A-Za-z_0-9])([A-Za-z]{4,})(?![A-Za-z_0-9])', s):
         w = m.group(1)
         if w in _ok or re.fullmatch(r'D\d_.*', w): continue
@@ -298,16 +299,30 @@ def define(text):
     DEFS[name] = (args, expr)
     return name, args, expr
 
-def same(a, b):
+def _num_agree(a, b, all_syms):
+    """numeric consistency at 4 points: can DISPROVE equivalence, never PROVE it (domain/branch/singularity differences are invisible).
+    Points are exact rationals and evaluation uses 40 digits, so large-magnitude offsets are not rounded away before the tolerance gates."""
     d = sp.simplify(a - b)
     if d == 0: return True
     try:
         vals = []
-        for xv in (0.37, 1.21, 2.05, 0.83):
-            vals.append(abs(complex(sp.N(d.subs({x: xv, y: 0.7, z: 1.3})))))
-        return max(vals) < 1e-8
+        for xv in (sp.Rational(37, 100), sp.Rational(121, 100), sp.Rational(205, 100), sp.Rational(83, 100)):
+            sub = {x: xv, y: sp.Rational(7, 10), z: sp.Rational(13, 10)}
+            if all_syms:  # symbols other than x,y,z (used only by the explicit equivalence checker, which also runs the sign test)
+                fs = sorted(d.free_symbols, key=str)
+                sub = {v: xv + sp.Rational(37, 100) * i_ + sp.Rational(11, 100) for i_, v in enumerate(fs)}; sub.update({x: xv, y: sp.Rational(7, 10), z: sp.Rational(13, 10)})
+            sc = 1 + max(abs(complex(sp.N(a.subs(sub), 40))), abs(complex(sp.N(b.subs(sub), 40))))
+            ad = abs(complex(sp.N(d.subs(sub), 40))); vals.append(max(ad / 1e-8, ad / sc / 1e-11))  # must pass BOTH the old absolute limit and a relative one: never looser than before
+        return max(vals) < 1
     except Exception:
         return False
+
+def same(a, b):
+    """callers (step/antiderivative/answer checks): symbolic zero, else numeric agreement on x,y,z only (conservative, as before the equivalence work)"""
+    return _num_agree(a, b, False)
+
+def same_numeric_all(a, b):
+    return _num_agree(a, b, True)
 
 def S(e):
     """نص مقروء للتعبير."""
@@ -1585,8 +1600,52 @@ def ode(eq, ic=''):
         except Exception:
             pass
     sol = sp.dsolve(E, yx)
+    if isinstance(sol, (list, tuple)): sol = sol[0]
+    implicit = sol.lhs != yx
+    def _resid_ok(rel):
+        """residual check: substitute the solution back into the ODE at several points; reject wrong answers."""
+        import random
+        try:
+            cs_ = sorted(rel.free_symbols - {x}, key=str)
+            if implicit:
+                G = rel.lhs - rel.rhs; Gx = sp.diff(G.subs(yx, Y0), x); Gy = sp.diff(G.subs(yx, Y0), Y0)
+                if a2 != 0 or F.has(Y2): return None
+                dY = -Gx / Gy
+                R = F.subs(Y1, dY)
+                for xv in (sp.Rational(3, 10), sp.Rational(7, 10), sp.Rational(11, 10)):
+                    for yv in (sp.Rational(1, 3), sp.Rational(-5, 7)):
+                        # point on the solution curve for the constant in rel (rel.rhs may be the constant)
+                        v = complex(sp.N(R.subs({x: xv, Y0: yv, **{c: sp.Rational(13, 10) for c in cs_ if c != Y0}}), 20))
+                        if abs(v) > 1e-9 * (1 + abs(complex(sp.N(F.subs({Y1: 1, x: xv, Y0: yv}), 20)))): return False
+                return True
+            ys = rel.rhs
+            for xv in (sp.Rational(3, 10), sp.Rational(7, 10), sp.Rational(11, 10)):
+                sub = {c: sp.Rational(13, 10) for c in cs_}
+                f0 = ys.subs(sub)
+                v = complex(sp.N(F.subs({Y0: f0, Y1: sp.diff(f0, x), Y2: sp.diff(f0, x, 2)}).subs(x, xv), 20))
+                if abs(v) > 1e-8 * (1 + abs(complex(sp.N(f0.subs(x, xv), 20)))): return False
+            return True
+        except Exception:
+            return None
+    if implicit:
+        st.append(f"الحل العام (ضمني): {S(sol.lhs)} = {S(sol.rhs)}")
+        res = S(sol.lhs) + " = " + S(sol.rhs)
+        if _resid_ok(sol) is False: raise InputError("ما قدرتش أتأكد من الحل بالتعويض في المعادلة.")
+        if ic.strip():
+            consts = sorted((sol.lhs - sol.rhs).free_symbols - {x}, key=str)
+            conds = []
+            for m in re.finditer(r"y('*)\(([^)]*)\)\s*=\s*([^,;]+)", ic):
+                if len(m.group(1)) != 0: raise InputError("الشروط الابتدائية للحل الضمني لازم تبقى على y(x0) = y0 بس.")
+                conds.append(sp.Eq((sol.lhs - sol.rhs).subs({x: P(m.group(2)), yx: P(m.group(3))}), 0))
+            cs = sp.solve(conds, consts, dict=True) if conds else []
+            if not cs: raise InputError("ما قدرتش أطبق الشروط الابتدائية على الحل.")
+            rel = sp.Eq(sol.lhs.subs(cs[0]), sol.rhs.subs(cs[0]))
+            st.append(f"نعوض الشروط الابتدائية {ic.strip()} فنحصل على الثوابت: {S(cs[0])}")
+            res = S(rel.lhs) + " = " + S(rel.rhs); sol = rel
+        return dict(ok=True, title="معادلة تفاضلية", steps=st, result=res, check="تم التحقق بالتعويض في المعادلة (اشتقاق ضمني) ✓" if _resid_ok(sol) else "")
     st.append(f"الحل العام: y = {S(sol.rhs)}")
     res = "y = " + S(sol.rhs)
+    if _resid_ok(sol) is False: raise InputError("ما قدرتش أتأكد من الحل بالتعويض في المعادلة.")
     if ic.strip():
         conds = []
         for m in re.finditer(r"y('*)\(([^)]*)\)\s*=\s*([^,;]+)", ic):
@@ -1598,7 +1657,8 @@ def ode(eq, ic=''):
             part_sol = sp.simplify(sol.rhs.subs(cs[0]))
             st.append(f"نعوض الشروط الابتدائية {ic.strip()} فنحصل على الثوابت: {S(cs[0])}")
             res = "y = " + S(part_sol); sol = sp.Eq(yx, part_sol)
-    chk = sp.checkodesol(E, sol)[0]
+    try: chk = sp.checkodesol(E, sol)[0]
+    except Exception: chk = False
     return dict(ok=True, title="معادلة تفاضلية", steps=st, result=res, check="تم التحقق بالتعويض في المعادلة ✓" if chk else "")
 
 def series_sum(expr, n_lo='1', n_hi='oo', var='n', prod=False):

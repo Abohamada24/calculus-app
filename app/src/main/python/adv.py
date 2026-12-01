@@ -2,7 +2,7 @@
 """ميزات متقدمة: معادلات، مصفوفات، لابلاس، فورييه، متجهات، أعداد مركبة، إحصاء، هندسة."""
 import json, math, random, re
 import sympy as sp
-from engine import (x, y, z, t, P, S, same, InputError, norm, LOCALS, TR, safe_parse)
+from engine import (x, y, z, t, P, S, same, same_numeric_all, InputError, norm, LOCALS, TR, safe_parse)
 from sympy.parsing.sympy_parser import parse_expr
 
 
@@ -1117,16 +1117,17 @@ def _equiv_sign_test(A, B):
             seen = True
             if abs(a - b) > 1e-8 * (1 + abs(a)): return False
         return True if seen else None
-    return (run([sp.Rational(17, 10), sp.Rational(3, 5), sp.Rational(7, 2)]), run([-sp.Rational(17, 10), -sp.Rational(3, 5), -sp.Rational(7, 2)]))
+    # second run: negative AND mixed-sign values (ln(z/x) vs ln z - ln x only differs when the signs differ)
+    return (run([sp.Rational(17, 10), sp.Rational(3, 5), sp.Rational(7, 2)]), run([-sp.Rational(17, 10), sp.Rational(3, 5), -sp.Rational(7, 2), sp.Rational(7, 2)]))
 
 def equiv(a, b):
     A, B = P(a), P(b)
     d = sp.simplify(A - B)
     st = [f"نطرح: ({S(A)}) − ({S(B)}) = {S(d)}"]
     _pn = _equiv_sign_test(A, B)
-    if (d == 0 or same(A, B)) and _pn == (True, False):
+    if (d == 0 or same_numeric_all(A, B)) and _pn == (True, False):
         return dict(ok=True, title="فحص التكافؤ", steps=st + ["القيم الموجبة للمتغير بتدّي نفس النتيجة، لكن القيم السالبة بتدّي نتيجة مختلفة"], result="متكافئتان للقيم الموجبة فقط ⚠", check="")
-    if (d == 0 or same(A, B)) and _pn[0] is not False:
+    if (d == 0 or same_numeric_all(A, B)) and _pn[0] is not False:
         return dict(ok=True, title="فحص التكافؤ", steps=st + ["الفرق = 0 فالإجابتين متكافئتين"], result="متكافئتان ✓", check="")
     if d.is_constant():
         return dict(ok=True, title="فحص التكافؤ", steps=st + ["الفرق ثابت: مقبول في التكامل غير المحدد (الثابت C)"],
