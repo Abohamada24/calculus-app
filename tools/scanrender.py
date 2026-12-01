@@ -9,6 +9,7 @@ def font(p, sz):
     return _FC[k]
 def mathit(c):
     if c == 'h': return '\U0001d4ee'[0] if False else '\u210e'
+    if c.isupper(): return chr(0x1D434 + ord(c) - 65)
     return chr(0x1D44E + ord(c) - 97)
 def draw_line(text, fam, sz, spaced=False, rng=random):
     """returns L image (white bg, black text) with one char per symbol laid out."""
@@ -20,7 +21,7 @@ def draw_line(text, fam, sz, spaced=False, rng=random):
     W = adv * len(text) * 2 + 100
     im = Image.new('L', (int(W), int(sz * 2.4)), 255); d = ImageDraw.Draw(im); x = 40
     for ch in text:
-        if ch.islower() and ch.isascii() and fi is not None:
+        if ch.isalpha() and ch.isascii() and fi is not None:
             g = mathit(ch) if it == 'MATH' else ch; f = fi
         else: g = ch; f = fu
         d.text((x, sz * 0.6), g, font=f, fill=0)

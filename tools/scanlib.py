@@ -85,18 +85,56 @@ def segment(gray):
     bb = merge(keep)
     return a, bb, lineref(bb) if bb else (0, 0)
 
+CAPPEN = 1.0  # same as scan.js: a capital must beat the lowercase twin by this factor
+_PEN = {}
+def _pen(L):
+    k = id(L)
+    if k not in _PEN:
+        _PEN.clear(); _PEN[k] = np.array([CAPPEN if (c.isascii() and c.isupper()) else 1.0 for c in L])
+    return _PEN[k]
+
 def classify(bank, f, ex):
     V, E, L = bank
     d = ((V - f) ** 2).sum(1) + 4.0 * ((E - np.array(ex)) ** 2).sum(1)
+    d = d * _pen(L)
     return L[int(d.argmin())]
+
+AMBIG = set('cosvwxzpuky')   # letters whose capital has the same shape, only size differs
+ASC = set('bdfhklt0123456789ABDEFGHJLMNQRTUY()[]')
+
+def case_fix(labels, bb):
+    """Capital twins (x/X, s/S ...) differ only in size: use the line's tall-glyph height as the reference.
+    With no tall reference in the line the lowercase wins (math default)."""
+    hs = [b[3] - b[1] for b in bb]
+    ref = [h for c, h in zip(labels, hs) if c in ASC and not (c.isupper() and c.lower() in AMBIG)]
+    top = max(ref) if ref else None
+    out = []
+    for c, h in zip(labels, hs):
+        if c.isupper() and c.lower() in AMBIG:
+            if top is None or h < 0.88 * top: c = c.lower()
+        out.append(c)
+    for i, c in enumerate(out):   # a lone I is the digit one / letter l, unless it sits among capitals
+        if c == 'I':
+            nb = [out[j] for j in (i - 1, i + 1) if 0 <= j < len(out)]
+            if not any(n.isupper() and n.isascii() for n in nb): out[i] = 'l'
+    return out
+
+def dot_fix(labels, bb, lt, lb):
+    """A small dot is decimal point only when it sits on the baseline; raised it is the multiplication dot."""
+    out = []
+    for c, b in zip(labels, bb):
+        if c in '.*' and (b[3] - b[1]) < 0.3 * (lb - lt):
+            c = '*' if b[3] < lb - 0.12 * (lb - lt) else '.'
+        out.append(c)
+    return out
 
 def read(gray, bank):
     a, bb, (lt, lb) = segment(gray)
-    out = ''
+    lab = []
     for b in bb:
         f, ex = feat(a, b, lt, lb)
-        out += classify(bank, f, ex)
-    return out
+        lab.append(classify(bank, f, ex))
+    return ''.join(case_fix(dot_fix(lab, bb, lt, lb), bb))
 
 def fixup(s):
     """context fixes: l/1, o/0, sin"""
@@ -109,6 +147,6 @@ def fixup(s):
         q = s[i + 1] if i + 1 < n else ''
         if c == 'l' and q not in ('n', 'o'):
             out[i] = '1'
-        elif c == 'o' and p.isdigit() and (q.isdigit() or q in ('', '.', ')', '+', '-', '*', '/', '=')):
+        elif c in 'oO' and p.isdigit() and (q.isdigit() or q in ('', '.', ')', '+', '-', '*', '/', '=')):
             out[i] = '0'
     return ''.join(out)
