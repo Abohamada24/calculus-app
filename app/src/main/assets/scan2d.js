@@ -10,6 +10,7 @@ var bx={};for(y=0;y<H;y++)for(x=0;x<W;x++){var l=lab[y*W+x];if(!l)continue;l=fin
 var out=[];for(var k2 in bx)out.push(bx[k2]);return{lab:lab,items:out}}
 function W_(it){return it.b[2]-it.b[0]}function H_(it){return it.b[3]-it.b[1]}
 function cx(it){return(it.b[0]+it.b[2])/2}function cy(it){return(it.b[1]+it.b[3])/2}
+function slantOf(ctx,t){var ids=(t.ids&&t.ids.length)?t.ids:(t.id!==undefined?[t.id]:null);if(!ids)return 0;var h=t.b[3]-t.b[1],k=Math.floor(h/3);if(k<2)return 0;var sx=0,sn=0,ux=0,un=0;for(var y=t.b[1];y<t.b[3];y++)for(var x=t.b[0];x<t.b[2];x++){if(ids.indexOf(ctx.lab[y*ctx.W+x])<0)continue;if(y<t.b[1]+k){sx+=x;sn++}else if(y>=t.b[3]-k){ux+=x;un++}}return sn&&un?(sx/sn-ux/un)/h:0}
 function union(its){var b=[1e9,1e9,-1e9,-1e9],ids=[],ar=0;its.forEach(function(t){b[0]=Math.min(b[0],t.b[0]);b[1]=Math.min(b[1],t.b[1]);b[2]=Math.max(b[2],t.b[2]);b[3]=Math.max(b[3],t.b[3]);ids=ids.concat(t.ids||[t.id]);ar+=t.area});return{b:b,ids:ids,area:ar}}
 function isBar(t){return !t.text&&W_(t)>=2.2*H_(t)&&H_(t)<=Math.max(4,0.18*W_(t))}
 function inside(o,c,tol){return o.b[0]>=c.b[0]-tol&&o.b[2]<=c.b[2]+tol&&o.b[1]>=c.b[1]-tol&&o.b[3]<=c.b[3]+tol}
@@ -41,12 +42,24 @@ function parse(ctx,items,depth){
   if(inn.length>1){var lowx=1e9;inn.forEach(function(o){if(!o.text&&cy(o)>=c.b[1]+0.45*Hc)lowx=Math.min(lowx,o.b[0])});
    inn.forEach(function(o){if(o.text)return;if(H_(o)<=0.7*Hc&&cy(o)<c.b[1]+0.45*Hc&&o.b[0]<=c.b[0]+0.3*Hc&&o.b[2]<=c.b[0]+0.8*Hc&&(lowx>=1e9||o.b[2]<=lowx+0.15*Hc)){(idx=idx||[]).push(o)}});
    if(idx&&idx.length===inn.length)idx=null;if(idx){var iset=idx.slice();inn=inn.filter(function(o){return iset.indexOf(o)<0});rad=parse(ctx,inn,depth+1)}}
-  if(!idx)rest.forEach(function(o){if(o.text||cont.some(function(q){return q!==c&&(q===o||inside(o,q,1))})||rest.some(function(q){return q!==o&&inside(q,o,1)}))return;if(H_(o)<0.7*Hc&&cy(o)>c.b[1]-0.3*Hc&&cy(o)<c.b[1]+0.5*Hc&&cx(o)<=c.b[0]+0.5*Hc&&o.b[2]>=c.b[0]-0.3*Hc&&o.b[0]>=c.b[0]-1.5*Hc){(idx=idx||[]).push(o)}});
+  if(!idx)rest.forEach(function(o){if(o.text||cont.some(function(q){return q!==c&&(q===o||inside(o,q,1))})||rest.some(function(q){return q!==o&&inside(q,o,1)}))return;if(H_(o)<0.7*Hc&&cy(o)>c.b[1]-0.3*Hc&&cy(o)<c.b[1]+0.4*Hc&&o.b[3]<=c.b[1]+0.62*Hc&&cx(o)<=c.b[0]+0.5*Hc&&o.b[2]>=c.b[0]-0.3*Hc&&o.b[0]>=c.b[0]-1.5*Hc){(idx=idx||[]).push(o)}});
   var tok;if(idx){idx.forEach(function(o){var ri=rest.indexOf(o);if(ri>=0)rest.splice(ri,1)});var iv=parse(ctx,idx,depth+1);tok={b:union([c].concat(idx)).b,ids:[],area:1,text:(iv==='2'?MK.sqrt+'('+rad+')':MK.root+'('+rad+','+iv+')')}}
   else tok={b:c.b.slice(),ids:[],area:1,text:MK.sqrt+'('+rad+')'};
   its=rest.concat([tok])});
  var refH=(refOf(its)||{h:10}).h,best=null;
- its.forEach(function(bar){if(!isBar(bar)||W_(bar)<0.12*refH)return;var above=[],below=[];var bT=bar.b[1],bB=bar.b[3];if(H_(bar)>5){var cov=[],yy,xx;for(yy=bT;yy<bB;yy++){var nn=0;for(xx=bar.b[0];xx<bar.b[2];xx++)if(ctx.lab[yy*ctx.W+xx]===bar.id)nn++;cov.push(nn)}var r0=-1,r1=-1;for(yy=0;yy<cov.length;yy++)if(cov[yy]>=0.8*W_(bar)){if(r0<0)r0=yy;r1=yy}if(r0>=0){bT=bar.b[1]+r0;bB=bar.b[1]+r1+1}}
+ // Obelus: a short bar with exactly one dot-sized mark above and one below is the division sign, never a fraction.
+ (function(){var again=true;while(again){again=false;for(var bi=0;bi<its.length;bi++){var br=its[bi];if(br.text||!isBar(br)||W_(br)>2.6*refH||W_(br)<0.15*refH)continue;
+  var dots=its.filter(function(o){return o!==br&&!o.text&&!isBar(o)&&Math.abs(cx(o)-cx(br))<=0.35*W_(br)+1&&W_(o)<=2.8*H_(br)+1&&H_(o)<=2.8*H_(br)+1&&Math.abs(W_(o)-H_(o))<=0.5*Math.max(W_(o),H_(o))+1&&Math.abs(cy(o)-cy(br))<=0.75*refH});
+  var up=dots.filter(function(o){return cy(o)<cy(br)}),dn=dots.filter(function(o){return cy(o)>cy(br)});
+  var others=its.some(function(o){return o!==br&&dots.indexOf(o)<0&&!o.text&&Math.abs(cx(o)-cx(br))<=0.5*W_(br)&&Math.abs(cy(o)-cy(br))<=0.9*refH});
+  if(up.length===1&&dn.length===1&&!others){var u3=union([br,up[0],dn[0]]);its=its.filter(function(o){return o!==br&&o!==up[0]&&o!==dn[0]});its.push({b:u3.b,ids:[],area:1,text:'/'});its.sort(function(a,b){return a.b[0]-b.b[0]});again=true;break}}}})();
+ its.forEach(function(bar){if(!isBar(bar)||W_(bar)<0.12*refH)return;
+  // a short bar tucked at the top right of a base letter or bracket is the rule of a stacked fraction exponent, not a row fraction
+  var eL=bar.b[0];its.forEach(function(M){if(M!==bar&&isBar(M)&&!M.text&&M.b[2]<=bar.b[0]+2&&M.b[2]>=bar.b[0]-0.7*W_(bar)&&Math.abs(cy(M)-cy(bar))<=0.6*W_(bar))eL=Math.min(eL,M.b[0])});
+  var hL=0;its.forEach(function(L){if(L!==bar&&!L.text&&!isBar(L)&&L.b[2]<=bar.b[0]+0.25*W_(bar)&&L.b[2]>=eL-1.0*W_(bar))hL=Math.max(hL,H_(L))});
+  var expBar=its.some(function(L){return L!==bar&&!L.text&&!L.eq&&!isBar(L)&&H_(L)>=1.8*H_(bar)+0&&L.b[2]>=eL-1.0*W_(bar)&&L.b[2]<=eL+0.25*W_(bar)&&cy(bar)<L.b[1]+0.3*H_(L)&&W_(bar)<2.2*H_(L)&&H_(L)>=0.6*refH});
+  if(expBar&&its.filter(function(o){return o!==bar&&!isBar(o)&&Math.abs(cx(o)-cx(bar))<=0.6*W_(bar)}).every(function(o){return H_(o)<0.7*refH||(o.text&&H_(o)<1.5*hL)}))return;
+  var above=[],below=[];var bT=bar.b[1],bB=bar.b[3];if(H_(bar)>5){var cov=[],yy,xx;for(yy=bT;yy<bB;yy++){var nn=0;for(xx=bar.b[0];xx<bar.b[2];xx++)if(ctx.lab[yy*ctx.W+xx]===bar.id)nn++;cov.push(nn)}var r0=-1,r1=-1;for(yy=0;yy<cov.length;yy++)if(cov[yy]>=0.8*W_(bar)){if(r0<0)r0=yy;r1=yy}if(r0>=0){bT=bar.b[1]+r0;bB=bar.b[1]+r1+1}}
   its.forEach(function(o){if(o===bar)return;var x=cx(o);if(x<bar.b[0]-1||x>bar.b[2]+1)return;if(o.b[3]<=bT+Math.max(1,0.45*H_(o))&&bT-o.b[3]<2.2*refH)above.push(o);else if(o.b[1]>=bB-Math.max(1,0.45*H_(o))&&o.b[1]-bB<2.2*refH)below.push(o)});
   if(above.length&&below.length){var mw=0;above.concat(below).forEach(function(o){mw=Math.max(mw,W_(o))});if(W_(bar)>=0.8*mw&&(!best||W_(bar)>W_(best.bar)))best={bar:bar,above:above,below:below,bT:bT,bB:bB}}});
  if(best){var bar=best.bar,bT=best.bT,bB=best.bB,left=[],right=[],num=[],den=[];
@@ -58,7 +71,7 @@ function linear(ctx,its,depth){
  its=its.slice().sort(function(p,q){return p.b[0]-q.b[0]||p.b[1]-q.b[1]});
  var out=[],i,j;
  for(i=0;i<its.length;i++){var a=its[i];
-  if(!a.text&&isBar(a)){var k=-1;for(j=i+1;j<its.length&&j<i+4;j++){var o=its[j];if(!o.text&&isBar(o)&&Math.abs(W_(o)-W_(a))<=0.35*Math.max(W_(a),W_(o))&&Math.abs(o.b[0]-a.b[0])<=0.3*W_(a)){var gap=o.b[1]>=a.b[3]?o.b[1]-a.b[3]:a.b[1]-o.b[3];if(gap<=Math.max(2.2*Math.max(H_(a),H_(o))+2,0.3*(refOf(its)||{h:10}).h)){k=j;break}}}
+  if(!a.text&&isBar(a)){var k=-1;for(j=i+1;j<its.length&&j<i+4;j++){var o=its[j];if(!o.text&&isBar(o)&&Math.abs(W_(o)-W_(a))<=0.35*Math.max(W_(a),W_(o))&&Math.abs(o.b[0]-a.b[0])<=0.3*W_(a)){var gap=o.b[1]>=a.b[3]?o.b[1]-a.b[3]:a.b[1]-o.b[3];if(gap<=Math.max(4*Math.max(H_(a),H_(o))+2,0.42*(refOf(its)||{h:10}).h)){k=j;break}}}
    if(k>=0){var u=union([a,its[k]]);u.eq=true;its.splice(k,1);out.push(u);continue}}
   out.push(a)}
  its=out;
@@ -70,8 +83,18 @@ function linear(ctx,its,depth){
  its=res;
  var H=ref.h,toks=[],localH=S.med(its.filter(function(t){return !t.text&&!isBar(t)&&W_(t)>.38*H_(t)&&W_(t)<1.8*H_(t)}).map(H_))||H;
  its.forEach(function(it){if(it.text||it.eq||it._c)return;var w=W_(it),h=H_(it);
-  if(h>=1.45*localH&&w<0.5*h){var pk=parenKind(ctx,it);it._c={l:pk==='|'?'1':pk,d:0,paren:true}}
+  if(h>=1.45*localH&&w<0.5*h){var pk=parenKind(ctx,it);it._c={l:pk==='|'?(slantOf(ctx,it)>0.12?'/':'1'):pk,d:0,paren:true}}
   else{var ft=mkFeat(ctx,it,ref.lt,ref.lb);it._c=S.classifyD(ctx.bank,ft.f,ft.e)}});
+ // Case, dot and lone-I rules (see tools/scanlib.py case_fix/dot_fix): capital twins differ only in size, a raised small dot is the
+ // multiplication dot, a lone I is the digit one. Only items on the main line are touched.
+ (function(){var AMB='cosvwxzpuky',ASC='bdfhklt0123456789ABDEFGHJLMNQRTUY()[]';var line=its.filter(function(t){return t._c&&!t._c.paren&&t._c.l&&t._c.l.length===1&&!t.text&&!isBar(t)&&cy(t)>=ref.lt-0.2*ref.h&&cy(t)<=ref.lb+0.2*ref.h});
+  function amb(l){return l>='A'&&l<='Z'&&AMB.indexOf(l.toLowerCase())>=0}
+  var top=0;line.forEach(function(t){var l=t._c.l;if(ASC.indexOf(l)>=0&&!amb(l))top=Math.max(top,H_(t))});
+  line.forEach(function(t){var l=t._c.l;if(amb(l)&&(!top||H_(t)<0.88*top||((l==='Y'||l==='P')&&t.b[3]>ref.lb+0.12*ref.h)))t._c.l=l.toLowerCase();
+   else if((l==='.'||l==='*')&&H_(t)<0.3*ref.h){t._c.l=t.b[3]<ref.lb-0.12*ref.h?'*':'.'}});
+  function slant(t){return slantOf(ctx,t)}function slant_old(t){if(!t.ids||!t.ids.length)return 0;var h=H_(t),k=Math.floor(h/3);if(k<2)return 0;var sx=0,sn=0,ux=0,un=0;for(var y=t.b[1];y<t.b[3];y++)for(var x=t.b[0];x<t.b[2];x++){if(t.ids.indexOf(ctx.lab[y*ctx.W+x])<0)continue;if(y<t.b[1]+k){sx+=x;sn++}else if(y>=t.b[3]-k){ux+=x;un++}}return sn&&un?(sx/sn-ux/un)/h:0}
+  line.forEach(function(t){var l=t._c.l;if((l==='1'||l==='I'||l==='l')&&H_(t)>=0.5*ref.h&&slant(t)>(l==='l'?0.2:0.12))t._c.l='/'});
+  line.forEach(function(t,i){if(t._c.l==='I'){var nb=[line[i-1],line[i+1]].filter(Boolean);if(!nb.some(function(n){return /^[A-Z]$/.test(n._c.l)}))t._c.l='l'}})})();
  var DESC=/^[ypgqj,;]$/;
  var rr=its.filter(function(t){return !t.text&&!t.eq&&!isBar(t)&&!(t._c&&t._c.paren)}),mxs=rr.map(H_).sort(function(a,b){return a-b}),maxH=mxs.length?mxs[mxs.length-1]:ref.h;
  function eb(t){return t.b[3]-(t._c&&DESC.test(t._c.l)?0.3*H_(t):0)}
@@ -81,10 +104,22 @@ function linear(ctx,its,depth){
  if(bk!==null)lbaseline=+bk*tolb;var first=rr.slice().sort(function(a,b){return a.b[0]-b.b[0]})[0];if(first&&eb(first)>lbaseline+.35*maxH)lbaseline=eb(first);
  var onb=rr.filter(function(t){return H_(t)>=0.3*maxH&&Math.abs(eb(t)-lbaseline)<=1.3*tolb});if(!onb.length)onb=rr;
  var hx=0;onb.forEach(function(t){hx=Math.max(hx,lbaseline-t.b[1])});if(hx<=0)hx=S.med(onb.map(H_));
- function raised(t,nx){if(t.text||t.eq||(t._c&&/^[+*=,.]$/.test(t._c.l))||eb(t)>=lbaseline-0.3*hx)return false;if(isBar(t))return !!nx&&!isBar(nx)&&!nx.text&&cy(t)<lbaseline-0.45*hx&&cy(nx)<lbaseline-0.6*hx;return cy(t)<lbaseline-0.6*hx}
- function raisedTok(t){return t.text||t.eq?false:(cy(t)<lbaseline-0.45*hx&&eb(t)<lbaseline-0.2*hx)}
+function rootEx(t){return !!t.text&&(t.text[0]===MK.sqrt||t.text[0]===MK.root)&&H_(t)<1.8*hx&&eb(t)<lbaseline-0.3*hx&&cy(t)<lbaseline-0.5*hx}
+ function raised(t,nx){if(rootEx(t))return true;if(t.text||t.eq||(t._c&&/^[+*=,.]$/.test(t._c.l))||eb(t)>=lbaseline-0.3*hx)return false;if(isBar(t)&&nx&&isBar(nx)&&cy(t)<lbaseline-0.45*hx&&cy(nx)<lbaseline-0.45*hx&&t.b[2]<=nx.b[0]+2&&nx.b[0]-t.b[2]<0.8*W_(t))return true;if(isBar(t))return !!nx&&!isBar(nx)&&!nx.text&&cy(t)<lbaseline-0.45*hx&&cy(nx)<lbaseline-0.6*hx;return cy(t)<lbaseline-0.6*hx}
+ function raisedTok(t){if(rootEx(t))return true;return t.text||t.eq?false:(cy(t)<lbaseline-0.45*hx&&eb(t)<lbaseline-0.2*hx)}
+ function isPrime(t){if(t.text||t.eq||isBar(t)||H_(t)<0.12*hx||H_(t)>0.85*hx||cy(t)>=lbaseline-0.45*hx)return false;var fl=t.area/Math.max(1,W_(t)*H_(t)),dd=t._c?+t._c.d:99,r=W_(t)/H_(t);var hr=H_(t)/hx,ok=r<=0.62&&dd>=6&&((hr<=0.55&&fl>=0.44)||(hr<=0.72&&fl>=0.48));return ok}
+ function nPrime(t){return W_(t)>0.85*H_(t)?2:1}
  for(i=0;i<its.length;i++){var t=its[i];
-  if(toks.length&&raised(t,its[i+1])){var grp=[t];while(i+1<its.length&&raisedTok(its[i+1])){grp.push(its[i+1]);i++}
+  if(toks.length&&isPrime(t)&&eb(t)<lbaseline-0.15*hx){var pn=nPrime(t);while(i+1<its.length&&isPrime(its[i+1])&&cy(its[i+1])<lbaseline-0.45*hx){i++;pn+=nPrime(its[i])}toks[toks.length-1].pr=(toks[toks.length-1].pr||0)+pn;continue}
+  var pb=toks.length?toks[toks.length-1].it:null,pl=pb&&pb._c?pb._c.l:'';
+  // a superscript never attaches to an opening bracket or an operator ("y(-2)" is not y with an exponent)
+  var noBase=/^[(\[{+\-=*\/,<>]$/.test(pl);
+  // exponent of a tall closing bracket (bracketed fraction): small mark near the bracket's top right
+  var tallEx=pb&&pb._c&&pb._c.paren&&pl===')'&&!t.text&&!t.eq&&!isBar(t)&&t.b[0]>=pb.b[2]-2&&H_(t)<0.6*H_(pb)&&t.b[3]<=pb.b[1]+0.55*H_(pb)&&!(t._c&&/^[*+\-=.,<>:;!|]$/.test(t._c.l));
+  if(toks.length&&!noBase&&(tallEx||raised(t,its[i+1]))){var grp=[t];while(i+1<its.length&&raisedTok(its[i+1])&&!(!(isBar(its[i+1])&&(function(br){var ab=0,bl=0;its.forEach(function(o){if(o===br||isBar(o))return;var m=cx(o);if(m<br.b[0]-0.15*W_(br)||m>br.b[2]+0.15*W_(br))return;if(cy(o)<br.b[1])ab=1;else if(cy(o)>br.b[3])bl=1});return ab&&bl})(its[i+1]))&&its[i+1]._c&&/^[+\-=*]$/.test(its[i+1]._c.l)&&grp.some(function(g){return !isBar(g)&&!g.text&&!(g._c&&/^[+\-=*]$/.test(g._c.l))})&&cy(its[i+1])>=Math.max.apply(null,grp.filter(function(g){return !isBar(g)&&!g.text&&!(g._c&&/^[+\-=*]$/.test(g._c.l))}).map(function(g){return g.b[3]}))-0.1*hx)&&!(grp.some(function(g){return isBar(g)&&grp.some(function(a){return a!==g&&!a.text&&!isBar(a)&&cy(a)<cy(g)&&cx(a)>=g.b[0]-0.15*W_(g)&&cx(a)<=g.b[2]+0.15*W_(g)})})&&its[i+1]._c&&/^[+\-=*]$/.test(its[i+1]._c.l)&&its[i+1].b[0]>=Math.max.apply(null,grp.map(function(g){return g.b[2]}))-2)){grp.push(its[i+1]);i++}
+   // a small stacked fraction in the exponent: its denominator sits under the raised bar, lower than the usual exponent band
+   var sb=null;grp.forEach(function(g){if(isBar(g)&&H_(g)<0.5*hx&&cy(g)<lbaseline-0.45*hx&&grp.some(function(a){return a!==g&&!a.text&&!isBar(a)&&cy(a)<cy(g)&&cx(a)>=g.b[0]-0.15*W_(g)&&cx(a)<=g.b[2]+0.15*W_(g)})&&!grp.some(function(a){return a!==g&&!isBar(a)&&cx(a)>g.b[2]+0.15*W_(g)}))sb=g});
+   if(sb){for(var q=i+1;q<its.length&&q<i+4;q++){var u=its[q];if(!u.text&&!u.eq&&!isBar(u)&&cx(u)<sb.b[2]+0.15*W_(sb)&&cx(u)>sb.b[0]-0.15*W_(sb)&&!(u._c&&/^[*+\-=.,<>:;!|\/]$/.test(u._c.l))&&cy(u)>cy(sb)&&H_(u)<0.9*hx&&u.b[3]<lbaseline+0.5*hx){grp.push(u);its.splice(q,1);q--}}}
    toks[toks.length-1].sup=parse(ctx,grp,depth+1);continue}
   toks.push({it:t})}
  var s='';
@@ -94,7 +129,7 @@ function linear(ctx,its,depth){
   else{var w=W_(it),h=H_(it);
    if(it._c&&it._c.paren){g=it._c.l}
    else{var c=it._c;g=c.l;ctx.n++;ctx.sum+=c.d}}
-  s+=g;if(tk.sup!==undefined)s+='^('+tk.sup+')'}
+  s+=g;if(tk.pr)s+=new Array(tk.pr+1).join("'");if(tk.sup!==undefined)s+='^('+tk.sup+')'}
  return s}
 function finish(s){
  s=s.replace(/\u00f7/g,'/');
@@ -106,11 +141,14 @@ function finish(s){
  s=s.replace(/#/g,function(){return prot[k++]});
  s=s.replace(/sln/g,'sin').replace(/s1n/g,'sin').replace(/c0s/g,'cos').replace(/π/g,'pi');
  s=s.replace(/arcs1n|arcsln/g,'arcsin');
+ s=s.replace(/(sin|cos|tan)\^\(?-1\)?/g,'arc$1');s=s.replace(/^\s*\.(?=[^0-9])/,'').replace(/[.,;:]+\s*$/,'');
  return s}
 function splitTop(s){var d=0,o=[],c='';for(var i=0;i<s.length;i++){var ch=s[i];if(ch=='(')d++;else if(ch==')')d--;if(ch==','&&d==0){o.push(c);c=''}else c+=ch}o.push(c);return o}
 function conv(t){var out='',i=0;while(i<t.length){var c=t[i];if(c==MK.sqrt||c==MK.root){var isRoot=c==MK.root,j=i+1;if(t[j]!='('){out+=c;i++;continue}var d=0,k=j;for(;k<t.length;k++){if(t[k]=='(')d++;else if(t[k]==')'){d--;if(d==0)break}}
    var inner=t.slice(j+1,k);if(isRoot){var cs=splitTop(inner);out+='root('+conv(cs[0])+','+conv(cs.slice(1).join(','))+')'}else out+='sqrt('+conv(inner)+')';i=k+1}else{out+=c;i++}}return out}
-function engine(s){s=conv(s);return s.replace(/(arcsin|arccos|arctan|sin|cos|tan|ln|log)([a-z0-9]+(?:\^\([^()]*\))?)/g,function(_,f,a){return f+'('+a+')'})}
+function engine(s){s=conv(s);s=s.replace(/(arcsin|arccos|arctan|sin|cos|tan|ln|log)([a-z0-9]+(?:\^\([^()]*\))?)/g,function(_,f,a){return f+'('+a+')'});
+ // a variable or number glued to a function (xsin(x), 2arctan(x)) needs an explicit product; arc/hyperbolic names are matched whole first so they are never cut
+ return s.replace(/(arcsinh|arccosh|arctanh|arccoth|arcsech|arccsch|arcsin|arccos|arctan|arccot|arcsec|arccsc|sinh|cosh|tanh|coth|sech|csch|sin|cos|tan|cot|sec|csc|ln|log|sqrt)\(/g,function(m,f,off,str){return(off>0&&/[a-z]/i.test(str[off-1])?'*':'')+m})}
 function hasBar(S_){var xs=S_.map(function(u){return u.b[2]}),x0=S_.map(function(u){return u.b[0]});var span=Math.max.apply(null,xs)-Math.min.apply(null,x0);return S_.some(function(t){return isBar(t)&&W_(t)>=6&&W_(t)>=0.4*span})}
 function xr(S_){return[Math.min.apply(null,S_.map(function(u){return u.b[0]})),Math.max.apply(null,S_.map(function(u){return u.b[2]}))]}
 function bands(items,W,H){
@@ -120,10 +158,48 @@ function bands(items,W,H){
  var changed=true;
  while(changed){changed=false;for(var i=0;i+1<bs.length;i++){var A=sets[i],B=sets[i+1];if(!A.length||!B.length)continue;var gap=bs[i+1][0]-bs[i][1];
   var hA=bs[i][1]-bs[i][0],hB=bs[i+1][1]-bs[i+1][0];var merge=false;
-  [[A,B],[B,A]].forEach(function(pr){var P=pr[0],Q=pr[1];if(merge||!hasBar(P))return;var qr=xr(Q);P.forEach(function(br){if(!isBar(br)||W_(br)<6)return;var ov=Math.min(br.b[2],qr[1])-Math.max(br.b[0],qr[0]);if(ov>=0.5*(qr[1]-qr[0])&&gap<=Math.max(hA,hB,10)+3)merge=true})});
-  if(!merge){var small=hA<hB?A:B,big=hA<hB?B:A,smh=Math.min(hA,hB),bgh=Math.max(hA,hB),sr=xr(small),br=xr(big);if(smh<.9*bgh&&gap<.7*bgh&&sr[0]<=br[1]+.5*bgh&&sr[1]>=br[0]-.5*bgh)merge=true}
+  [[A,B],[B,A]].forEach(function(pr){var P=pr[0],Q=pr[1];if(merge)return;var qr=xr(Q);
+    // several rules in one row (dy/dx = (y-x)/(y+x): two fraction rules and the equals bars share the axis line) together cover the other band
+    var cvg=0;P.forEach(function(b){if(isBar(b)&&W_(b)>=3)cvg+=Math.max(0,Math.min(b.b[2],qr[1])-Math.max(b.b[0],qr[0]))});var pbs=P.filter(function(b){return isBar(b)&&W_(b)>=6}),qg=Q.filter(function(t){return !isBar(t)}),cq=qg.filter(function(t){return pbs.some(function(b){return cx(t)>=b.b[0]-0.15*W_(b)&&cx(t)<=b.b[2]+0.15*W_(b)})}).length;
+    if(gap<=Math.max(hA,hB,10)+3&&pbs.length>=2&&qg.length>=2&&(cvg>=0.5*(qr[1]-qr[0])||cq>=0.9*qg.length)&&P.every(function(t){return isBar(t)||W_(t)<3*H_(t)+8})){merge=true;return}
+    if(!hasBar(P))return;P.forEach(function(br){if(!isBar(br)||W_(br)<6)return;var ov=Math.min(br.b[2],qr[1])-Math.max(br.b[0],qr[0]);if(ov>=0.5*(qr[1]-qr[0])&&gap<=Math.max(hA,hB,10)+3)merge=true;
+    // a fraction rule inside a longer row (dy/dx = (y-x)/(y+x)): the marks that sit over/under the rule are contained by it, and the rule is wide
+    var mh=S.med(items.filter(function(t){return !isBar(t)&&W_(t)>.3*H_(t)}).map(H_))||10;
+    if(!merge&&W_(br)>=1.3*mh&&gap<=0.6*mh+2){var inq=Q.filter(function(t){return cx(t)>=br.b[0]&&cx(t)<=br.b[2]});if(inq.length){var ir=xr(inq);if(ir[0]>=br.b[0]-0.15*W_(br)&&ir[1]<=br.b[2]+0.15*W_(br))merge=true}}})});
+  if(!merge){var small=hA<hB?A:B,big=hA<hB?B:A,smh=Math.min(hA,hB),bgh=Math.max(hA,hB),sr=xr(small),br=xr(big);if(smh<.9*bgh&&gap<.7*bgh&&sr[0]<=br[1]+.5*bgh&&sr[1]>=br[0]-.5*bgh&&((sr[1]-sr[0])<0.55*(br[1]-br[0])||(function(){ // a wide raised group (minus + fraction) that starts right at the top right of a base glyph is that glyph's exponent
+   var sb=Math.max.apply(null,small.map(function(t){return t.b[3]})),st=Math.min.apply(null,small.map(function(t){return t.b[1]}));
+   return big.some(function(t){return !isBar(t)&&!t.text&&t.b[2]>=sr[0]-0.3*bgh&&t.b[2]<=sr[0]+0.15*bgh&&sb<t.b[3]-0.3*H_(t)&&st<t.b[1]+0.2*H_(t)&&(sr[1]-sr[0])<3.5*W_(t)})})()))merge=true}
   if(merge){bs.splice(i,2,[bs[i][0],bs[i+1][1]]);sets.splice(i,2,A.concat(B));changed=true;break}}}
  return bs.map(function(b,i){return{y0:b[0],y1:b[1],items:sets[i]}}).filter(function(b){return b.items.length})}
+// ---- ignore text: the reader keeps only math. Arabic (or any script the bank has no glyph for) and English words are dropped; function names (sin, ln ...) stay.
+var FUNC_RE=/^(?:(?:(?:arc)?(?:sin|cos|tan|cot|sec|csc)h?|ln|log|exp)[a-z]{0,5}|(?:lim|det|sqrt|abs|max|min|mod)[a-z]{0,2})$/;
+var STOP3={the:1,for:1,and:1,use:1,not:1,are:1,let:1,set:1,any:1,all:1,has:1,can:1,why:1,how:1,two:1,one:1,its:1,but:1,with:1,that:1,ode:1,pde:1,eqn:1,sol:1};
+function dropText(items,a,W,bank){
+ var gl=items.filter(function(t){return !t._rule&&!isBar(t)});if(gl.length<2)return items;
+ var bb=gl.map(function(t){return t.b}),mh=0;bb.forEach(function(b){mh=Math.max(mh,b[3]-b[1])});
+ var big=bb.filter(function(b){return b[3]-b[1]>=0.6*mh}),lb=S.med(big.map(function(b){return b[3]})),hm=S.med(big.map(function(b){return b[3]-b[1]}));
+ var drop={};
+ function pass(gapF,arOK){var gap=Math.max(3,gapF*hm),srt=items.slice().sort(function(p,q){return p.b[0]-q.b[0]}),cl=[],cur=null,cmax=-1e9;
+ srt.forEach(function(t){if(cur&&t.b[0]-cmax<=gap){cur.push(t);cmax=Math.max(cmax,t.b[2])}else{cur=[t];cl.push(cur);cmax=t.b[2]}});
+ cl.forEach(function(c){var g=c.filter(function(t){return !t._rule&&!isBar(t)});if(!g.length)return;var allg=g.length===c.length;if(!allg&&c.some(function(br){if(!(br._rule||isBar(br)))return false;var ab=0,bl=0;c.forEach(function(t){if(t===br)return;var m=cx(t);if(m<br.b[0]-2||m>br.b[2]+2)return;if(cy(t)<br.b[1])ab=1;else if(cy(t)>br.b[3])bl=1});return ab&&bl}))return;
+  var big2=g.filter(function(t){return H_(t)>=0.3*hm&&W_(t)>=0.2*hm});if(!big2.length)return;
+  var foreign=0,lab='',labE='',nE=0;g.forEach(function(t){var f=S.feat(a,W,t.b,lb-hm,lb),r=S.classifyD(bank,f.f,f.e);if(big2.indexOf(t)>=0&&H_(t)>=0.55*hm&&H_(t)<=1.5*hm&&W_(t)<=2.2*H_(t)&&'+-=*/\u00f7<>.,:;()[]|\u221a'.indexOf(r.l)<0&&r.d>16&&r.d>0.8*r.d2)foreign++;lab+=(H_(t)>=0.3*hm||/[.,]/.test(r.l))?r.l:'';if(!(H_(t)<0.45*hm&&t.b[3]<lb-0.4*hm)&&(H_(t)>=0.3*hm||/[.,]/.test(r.l))){labE+=r.l;nE++}});
+  var isAr=arOK&&foreign>=1&&foreign>=0.25*big2.length;
+  var s=lab.replace(/[.,;:]+$/,'').toLowerCase(),isEn=false;var sE=labE.replace(/[.,;:]+$/,'').toLowerCase().replace(/8/g,'s').replace(/5/g,'s');
+  s=s.replace(/8/g,'s').replace(/5/g,'s');
+  var bots=g.filter(function(t){return H_(t)>=0.3*hm}).map(function(t){return t.b[3]}).sort(function(p,q){return p-q}),mb=bots[bots.length>>1],flat=bots.every(function(v){return v>=mb-0.35*hm});if(!isAr&&flat&&allg&&/^[a-z01]+$/.test(sE)&&nE>=3){var w=sE.replace(/1/g,'l').replace(/0/g,'o');if(!FUNC_RE.test(w)&&!FUNC_RE.test(sE.replace(/1/g,'i').replace(/0/g,'o'))&&(w.length>=4||STOP3[w]))isEn=true}
+  if(isEn){ // 'Solve y\'\'\'': a primed variable glued to a word. Primes are small marks high on the line; the glyph before them is a variable, not part of the word
+   var so=c.slice().sort(function(p,q){return p.b[0]-q.b[0]}),k=so.length;while(k>0&&H_(so[k-1])<0.45*hm&&so[k-1].b[3]<lb-0.4*hm)k--;
+   if(k<so.length&&k>=5){var pre=so.slice(0,k-1),lw='';pre.forEach(function(t){var f=S.feat(a,W,t.b,lb-hm,lb),r=S.classifyD(bank,f.f,f.e);lw+=(H_(t)>=0.3*hm)?r.l:''});
+    lw=lw.toLowerCase().replace(/8/g,'s').replace(/5/g,'s').replace(/1/g,'l').replace(/0/g,'o');
+    if(/^[a-z]+$/.test(lw)&&lw.length>=4&&!FUNC_RE.test(lw)){pre.forEach(function(t){drop[items.indexOf(t)]=1});return}}}
+  if(isAr||isEn)c.forEach(function(t){drop[items.indexOf(t)]=1})})}
+ // coarse clusters catch Arabic and glued text; a finer pass finds an English word standing before math after one word space ("Solve (1+x)dy")
+ pass(0.55,true);pass(0.33,false);
+
+ var out=items.filter(function(t,i){return !drop[i]});
+ // a lone survivor that is only a fragment of the dropped text (dot, stray stroke) is dropped too
+ return out}
 function readImage(gray,W,H,bank,opt){opt=opt||{};
  var a=S.binarize(gray,W,H),cuts=[];
  // Separate a long fraction rule when low-resolution print joins it to brackets.
@@ -135,6 +211,7 @@ function readImage(gray,W,H,bank,opt){opt=opt||{};
  for(y=br.b[1]+Math.max(0,r0-1);y<=Math.min(br.b[3]-1,br.b[1]+r1+1);y++)for(x=br.b[0];x<br.b[2];x++)if(L.lab[y*W+x]===br.id)a[y*W+x]=0;fused.push([br.b[0],br.b[1]+r0,br.b[2],br.b[1]+r1+1])});
  if(fused.length){L=label(a,W,H);cuts=cuts.concat(fused);cuts.forEach(function(b){L.items.push({id:-1,b:b,area:(b[2]-b[0])*(b[3]-b[1]),_rule:true})});items=L.items.filter(function(t){return t.area>=3&&!(W_(t)<2&&H_(t)<2)})}
  var res=[];if(!items.length)return res;
+ if(!opt.keepText)items=dropText(items,a,W,bank);if(!items.length)return res;
  if(opt.box){var bx=opt.box;items=items.filter(function(t){return cx(t)>=bx[0]&&cx(t)<bx[2]&&cy(t)>=bx[1]&&cy(t)<bx[3]})}
  var localRules=[],baseh=S.med(items.filter(function(t){return !t._rule&&W_(t)>.4*H_(t)&&W_(t)<2*H_(t)}).map(H_))||20;
  items.forEach(function(c){var w=W_(c),h=H_(c);if(c._rule||h<1.55*baseh||h<1.8*w||h>4.5*w)return;var candidates=[];for(var y=c.b[1]+Math.ceil(.3*h);y<c.b[3]-.3*h;y++){var n=0;for(var x=c.b[0];x<c.b[2];x++)if(L.lab[y*W+x]===c.id)n++;if(n>.9*w)candidates.push(y)}if(!candidates.length)return;var mid=candidates[Math.floor(candidates.length/2)],yy0=mid,yy1=mid+1;while(candidates.indexOf(yy0-1)>=0)yy0--;while(candidates.indexOf(yy1)>=0)yy1++;if(yy1-yy0>.1*h)return;
