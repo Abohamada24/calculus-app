@@ -2,6 +2,17 @@
 
 All notable changes, newest first. Each version has its own [GitHub release](https://github.com/Abohamada24/calculus-app/releases) with the APK and source zip. Starts at v0.8.
 
+## v0.31.1-dev
+- Fix: the reader threw in the phone WebView (a leftover debug hook used a node-only global), so scans came back empty. New test runs the shipped reader with no node globals.
+
+## v0.31-dev
+
+### Reader accuracy, dx/dy brackets, reader now built from dxocr
+
+- **Reader**: fixes for punctuation, words next to primes (Solve y'''), primed letters, e to a fraction or root, minus before a fraction exponent, dy/dx = fraction rows, and a minus after a raised term (x^2-y). Same files, before to after: real crops 46 to 51 of 61 and 3 to 14 of 17, dy/dx set 0 to 32 of 32, e-exponent set 8 to 15 of 16 (44 px). These are development sets, not unseen photos.
+- **dx/dy**: a bracket that wraps a numerator together with its dx ahead of /dy is read correctly, and an initial condition written for the other letter is mapped.
+- **Reader library**: the four reader files are now produced from the separate dxocr folder by a sync step, and a test fails if they differ.
+
 ## v0.29
 
 ### Derivative notation, bracketed integrands, steps that fit, scan zoom
