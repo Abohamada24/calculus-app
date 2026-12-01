@@ -955,6 +955,9 @@ def preview(text):
                 if sm['route'] == 'limit' and len(sm['args']) > 1:
                     lt = r'\lim_{x \to ' + sp.latex(P(sm['args'][1])) + '} ' + lt
                 return dict(ok=True, latex=lt)
+            if sm.get('route') in ('ode', 'ode_ivp'):
+                lt = ODS.preview_tex(sm['args'][0])
+                if lt: return dict(ok=True, latex=lt)
         except Exception:
             pass
         kind, rest = strip_kw(raw)

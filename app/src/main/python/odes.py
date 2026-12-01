@@ -38,6 +38,8 @@ def canon_deriv(t, partial=True):
         sp_ = m.group(0); o = sp_.count('('); c = sp_.count(')')
         r = m.group(1).replace(' ', '') + '/' + m.group(2).replace(' ', '')
         r = re.sub(r'[()]', '', r)
+        if m.string[m.end():m.end() + 1] == '^':
+            return '(' * max(o - c, 0) + '(1*' + r + '*1)' + ')' * max(c - o, 0)  # (dy/dx)^n: keep the power on the whole derivative, not on dx
         return '(' * max(o - c, 0) + r + ')' * max(c - o, 0)
     for _ in range(4):
         t2 = re.sub(r'(?<![A-Za-z0-9)\]])\(+\s*(' + DN + r')\s*\)*\s*/\s*\(*\s*(' + DD + r')\s*\)+', core, t)
@@ -152,8 +154,17 @@ def _diffnorm(text):
             return r2
     return r_
 
+def _mul_prime(text):
+    """y'(x+1) -> y'*(x+1): a bracket after a prime is a factor. y'(x), y'(t) -> y' (argument form). A number or constant in the bracket is an initial condition and stays."""
+    def f(m):
+        inner = m.group(2).strip()
+        if inner == 'x': return m.group(1)  # y'(x) is the derivative written with its argument
+        if re.fullmatch(r"[xt]|-?[0-9.]+(/[0-9.]+)?|[-+]?(pi|e)", inner) or not re.search(r"[xt0-9]", inner): return m.group(0)
+        return m.group(1) + '*(' + m.group(2) + ')'
+    return re.sub(r"([a-z]'+)\s*\(([^()]*)\)", f, text)
+
 def _prep(text):
-    text = diffnorm(text)
+    text = _mul_prime(diffnorm(text))
     text = text.replace('٫', '.').replace('′', "'").replace('’', "'")
     parts = T._split_top(text)
     ics, eqs = [], []
@@ -225,6 +236,55 @@ def _backmap(r, bk):
         st.append(s_)
     r['steps'] = st
     return r
+
+def preview_tex(text):
+    """LaTeX of an ODE as typed (left side = right side, derivatives as y', y''), for the input preview. None when the shape is not a single
+    equation with simple initial conditions (caller falls back to the generic preview)."""
+    eqs, ics = _prep(text)
+    if len(eqs) != 1 or len(ics) > 4: return None
+    eq = eqs[0]; order = _order(eq)
+    if order == 0 or order > 4: return None
+    Ys = sp.symbols('Y0:%d' % (order + 1))
+    ps = [sp.Symbol('y' + "'" * k) for k in range(order + 1)]
+    mp = {Ys[k]: ps[k] for k in range(order + 1)}
+    def conv(sd):
+        sd = sd.replace('y(x)', 'y').replace('y(t)', 'y')
+        for k in range(order, 0, -1): sd = sd.replace('y' + "'" * k, ' Y%d ' % k)
+        sd = re.sub(r"(?<![A-Za-z])y(?![A-Za-z0-9])", " Y0 ", sd)
+        return E.safe_parse(sd, dict(E._defs_locals(), **{'Y%d' % k: Ys[k] for k in range(order + 1)})).subs(mp)
+    L, R = eq.split('=', 1)
+    def side(sd):
+        e = sp.expand(conv_raw(sd))
+        groups = {}
+        for tm in sp.Add.make_args(e):
+            ks = [k for k in range(order + 1) if tm.has(Ys[k])]
+            groups.setdefault(max(ks) if ks else -1, []).append(tm)
+        txt = ''
+        for k in sorted(groups, reverse=True):
+            if k >= 0:
+                c_ = sp.factor_terms(sp.Add(*groups[k])) / Ys[k]
+                c_ = sp.simplify(c_)
+                if c_.free_symbols & set(Ys):
+                    g_ = sp.factor_terms(sp.Add(*groups[k])).subs(mp); t_ = _fx(g_)
+                else:
+                    neg = bool(c_.could_extract_minus_sign()); ca = -c_ if neg else c_
+                    cs_ = r"\left(" + _fx(ca) + r"\right)" if ca.is_Add else ("" if ca == 1 else _fx(ca))
+                    t_ = ('-' if neg else '') + cs_ + (' ' if cs_ else '') + _fx(ps[k])
+            else:
+                t_ = _fx(sp.Add(*groups[k]))
+            txt += (' - ' + t_[1:].lstrip() if t_.startswith('-') else (' + ' if txt else '') + t_) if txt else t_
+        return txt or '0'
+    def conv_raw(sd):
+        sd = sd.replace('y(x)', 'y').replace('y(t)', 'y')
+        for k in range(order, 0, -1): sd = sd.replace('y' + "'" * k, ' Y%d ' % k)
+        sd = re.sub(r"(?<![A-Za-z])y(?![A-Za-z0-9])", " Y0 ", sd)
+        return E.safe_parse(sd, dict(E._defs_locals(), **{'Y%d' % k: Ys[k] for k in range(order + 1)}))
+    out = [side(L) + '=' + side(R)]
+    for ic in ics:
+        ic = ic.replace(' ', '')
+        if not re.fullmatch(r"[a-z]'*\(-?[0-9.]+\)=-?[0-9./]+", ic): return None
+        out.append(ic)
+    return r' \;;\; '.join(out)
 
 def solve_ode(text):
     key = diffnorm(text)
