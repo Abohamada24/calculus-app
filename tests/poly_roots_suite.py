@@ -7,7 +7,8 @@ x=sp.Symbol('x');bad=0;n=0
 def parse(t):
     t=t.replace('−','-').replace('·i','*I').replace('·','*').replace('^','**').replace(' ','');t=re.sub(r'(?<![A-Za-z])-?i(?![A-Za-z])',lambda m:m.group(0).replace('i','I'),t)
     return complex(sp.N(sp.sympify(t,locals={'I':sp.I,'sqrt':sp.sqrt})))
-for _ in range(120):
+for _i in range(120):
+    if len(sys.argv)>2 and not (int(sys.argv[1])<=_i<int(sys.argv[2])): continue
     deg=random.choice([3,3,4]);co=[random.randint(1,3)]+[random.randint(-6,6) for _ in range(deg)]
     if co[-1]==0: co[-1]=1
     f=sum(c*x**(deg-i) for i,c in enumerate(co))

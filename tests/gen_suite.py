@@ -25,7 +25,7 @@ for c in cases:
         if len(re.findall(r'[a-z]_\{\d+\} =', rt)) != len(parts): bad += 1; fails.append((c, 'rows')); continue
         L, R = (c.split('=') + ['0'])[:2]; f = E.P(L) - E.P(R)
         for p in parts:
-            z = complex(sp.N(api.PR(p.split('=', 1)[1]).subs(sp.Symbol('i'), sp.I), 15))
+            z = complex(sp.N(api.PR(re.split(r'[=≈]', p, 1)[1]).subs(sp.Symbol('i'), sp.I), 15))
             if abs(complex(f.subs(x, z))) > 1e-6 * max(1, abs(z) ** 5): bad += 1; fails.append((c, 'root residual', str(z))); break
     for s in d.get('steps', []):
         for g in s.get('segs', []):

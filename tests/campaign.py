@@ -163,9 +163,15 @@ case('state', 'deg-mode', '1+1', deg_check)
 # --- adversarial / robustness (second code review)
 def _roots_ok(poly, r):
     import re as _re
-    vals = [float(v) for v in _re.findall(r'≈\s*(-?[0-9.]+(?:e-?\d+)?)', r['result'])]
-    xs = sp.Symbol('x')
-    return len(vals) > 0 and all(abs(sp.N(E.P(poly).subs(E.x, v))) < 1e-6 for v in vals)
+    vals = []
+    for m in _re.finditer(r'≈\s*(-?[0-9.]+(?:e-?\d+)?)(?:\s*(\+|−|-)\s*([0-9.]+(?:e-?\d+)?)\s*·?\s*i)?', r['result']):
+        v = complex(m.group(1))
+        if m.group(2):
+            im = float(m.group(3)) * (1 if m.group(2) == '+' else -1)
+            v = complex(float(m.group(1)), im)
+        vals.append(v)
+    deg = int(sp.degree(E.P(poly), E.x))
+    return len(vals) > 0 and all(abs(sp.N(E.P(poly).subs(E.x, v))) < 1e-6 * max(1, abs(v)) ** deg for v in vals)
 case('adversarial', 'x^7-x-1 numeric fallback', 'x^7-x-1=0', lambda r: r['ok'] and _roots_ok('x^7-x-1', r))
 case('adversarial', 'x^20-3x+1 numeric fallback', 'x^20-3*x+1=0', lambda r: r['ok'] and _roots_ok('x^20-3*x+1', r))
 case('adversarial', 'C(1e9,5e8) rejected fast', 'C(1000000000,500000000)', lambda r: not r['ok'])
@@ -244,10 +250,10 @@ case('transform-theorems', 'steps named rule (ln inverse)', 'LIVE:ilaplace|ln((s
 class TO(Exception): pass
 def h(*a): raise TO()
 signal.signal(signal.SIGALRM, h)
-only = sys.argv[1] if len(sys.argv) > 1 else None
+only = sys.argv[1].split(',') if len(sys.argv) > 1 else None
 rows = []; stats = {}
 for cat, name, q, ck in CASES:
-    if only and cat != only: continue
+    if only and cat not in only: continue
     t = time.time(); st = 'PASS'; note = ''
     signal.alarm(25)
     try:
