@@ -1,3 +1,7 @@
+## v0.38.0-dev
+- Scan accuracy: the reader now understands a power written as a small stacked fraction, the way books print a half or a third power on a bracket or a letter. Before, the little fraction bar was read as a minus sign and the exponent came out wrong; now the power reads as the fraction the book shows. Short expressions whose exponent fraction sat on its own line band are now read together with their base.
+- Tests: scan_expfrac_suite (16 KaTeX-rendered expressions at 2 sizes, floors 16/16 and 12/16; the size-30 misses are small-digit glyph confusion in the tiny denominator, a separate class). Real-book crops on the same files: exact reads went from 54/61 to 55/61, similarity 97.5% to 98.1%; the older crop set is unchanged at 14/17. Real-crop floors raised to the new measured values (55 and 98.0). Reader battery otherwise unchanged: scan2d_class, fnpow_class (1624), fuzz, dydx, expe, fnpow, app, newkeys, numprefix, browser suites all green.
+
 ## v0.37.0-dev
 - Clearer Arabic steps (his pick from the improvement list): multivariable-limit paths now show the actual point (along y = x + 1) instead of leftover letters (along y - b = (x - a)); the 2x2 determinant shows the rule in words and the substitution instead of bare fragments; transform steps use full labels; the two matrices in a two-matrix operation are named first and second instead of single letters.
 - Translations for the new step strings added in all six languages (English default; es/fr/de/pt/tr AI-translated like the rest).
