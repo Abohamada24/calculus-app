@@ -1,3 +1,8 @@
+## v0.36.0-dev
+- Scan accuracy: the reader now understands powers written on a function name, the way books print them (a squared secant, a cubed cosine). Before, the power stayed glued to the name and the problem came out wrong; now the power is placed on the whole function, matching the book.
+- Same class covered for hyperbolic and inverse names, which the reader previously cut in half when they carried a power.
+- Tests: fnpow_class unit table (1624 generated cases over every function name, power, argument shape and follower, plus the guard cases that must stay untouched) and scan_fnpow_suite (16 KaTeX-rendered expressions at 2 sizes, floors 16/16 and 13/16). Real-book crops on the same files: exact reads went from 51/61 to 54/61 (the three trig-power crops), similarity 96.4% to 97.5%; the older crop set is unchanged at 14/17. Real-crop floors raised to the new measured values (54 and 97.5).
+
 ## v0.35.0-dev
 - Feedback log: the app records every solve, scan and AI call on the device. From the Reports tile in the menu you can turn on sending (off by default): only failed operations and scans you corrected by hand are sent to the developer, with the problem text and the failure reason, plus plain counts. No photos, no account, no device id, no personal data. Sent entries are never re-sent, the log can be cleared from the same dialog, and no internet or any error stays silent.
 - Reports tile shows the sending state and how many entries are waiting, with send-now, on/off and clear-log buttons. Sending is a single POST to a Google Form; nothing else leaves the device.
