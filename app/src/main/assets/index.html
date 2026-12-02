@@ -104,7 +104,7 @@ body.nc{background:var(--bg)}
 <!-- الحاسبة -->
 <div class="page" id="p_calc">
  <div id="disp">
-  <div class="ind"><span id="i_ang">DEG</span><span id="i_cx">CPLX</span><span id="i_sh" style="color:#2a9d6f"></span><span style="flex:1"></span><button class="hb" aria-label="مسح صورة" id="b_scan" onclick="scanOpen()">📷</button><button class="hb" aria-label="تراجع" id="b_undo" onclick="inUndo()">↶</button><button class="hb" aria-label="إعادة" id="b_redo" onclick="inRedo()">↷</button><button class="hb" aria-label="السجل" onclick="showTab('hist')">🕘</button><button class="hb" aria-label="الوضع الموجه" id="b_guide" onclick="openGuide()">🎓</button><button onclick="openSheet()" id="stepbtn" class="hide">التفاصيل ▲</button></div>
+  <div class="ind"><span id="i_ang">DEG</span><span id="i_cx">CPLX</span><span id="i_sh" style="color:#2a9d6f"></span><span style="flex:1"></span><button class="hb" aria-label="مسح صورة" id="b_scan" onclick="scanOpen()">📷</button><button class="hb" aria-label="حل بالذكاء الاصطناعي" id="b_ai" onclick="aiCalcSolve()">🤖</button><button class="hb" aria-label="تحويلات بالذكاء الاصطناعي" id="b_aitr" onclick="aiCalcTrans()">𝓛🤖</button><button class="hb" aria-label="تراجع" id="b_undo" onclick="inUndo()">↶</button><button class="hb" aria-label="إعادة" id="b_redo" onclick="inRedo()">↷</button><button class="hb" aria-label="السجل" onclick="showTab('hist')">🕘</button><button class="hb" aria-label="الوضع الموجه" id="b_guide" onclick="openGuide()">🎓</button><button onclick="openSheet()" id="stepbtn" class="hide">التفاصيل ▲</button></div>
   <math-field id="mq" math-virtual-keyboard-policy="manual" inputmode="none" virtualkeyboardmode="manual"></math-field><input id="q" class="hide" inputmode="none" enterkeyhint="done" placeholder="اكتب نص (اشتق x^2 …)" autocomplete="off" autocapitalize="off" spellcheck="false">
   <div class="prev" id="prev"></div><div class="perr" id="perr"></div><div class="chips" id="ac"></div>
   <div id="ansbox"></div>
@@ -127,7 +127,7 @@ body.nc{background:var(--bg)}
   <div class="row"><button class="sec" onclick="addRow()">+ متغير</button><button class="sec" onclick="delRow()">− متغير</button><button class="sec" onclick="swapFields()">⇄ بدّل الترتيب</button></div>
   <p style="font-size:13px;color:var(--mut)">الصف الأول هو التكامل الداخلي (dy) ثم الخارجي (dx). حدود الداخلي ممكن تحتوي على متغير الخارجي.</p>
   <div class="prev" id="mprev"></div>
-  <div class="row"><button class="go" onclick="solveMulti()">احسب</button><button class="sec" onclick="solveSwap()">احسب بعد تبديل الحدود تلقائياً</button></div>
+  <div class="row"><button class="go" onclick="solveMulti()">احسب</button><button class="sec" onclick="solveSwap()">احسب بعد تبديل الحدود تلقائياً</button></div> <button class="sec" aria-label="حل بالذكاء الاصطناعي" onclick="if(window.AI&&AI.askSolve&&$('mf').value.trim())AI.askSolve('تكامل متعدد '+$('mf').value)">🤖 AI</button>
   <button class="sec" style="margin-top:6px" onclick="drawRegion()">ارسم منطقة التكامل</button>
  </div><div id="out_multi"></div>
 </div>
@@ -138,7 +138,7 @@ body.nc{background:var(--bg)}
   <div class="row"><div><label>صفوف</label><select id="mr" onchange="mkGrid()"></select></div><div><label>أعمدة</label><select id="mcn" onchange="mkGrid()"></select></div><div><label>العملية</label><select id="mop"></select></div></div>
   <label>A</label><div class="mg" id="gA"></div>
   <div id="bwrap" class="hide"><label>B</label><div class="mg" id="gB"></div></div>
-  <button class="go" onclick="solveMat()">احسب</button>
+  <button class="go" onclick="solveMat()">احسب</button> <button class="sec" aria-label="حل بالذكاء الاصطناعي" onclick="if(window.AI&&AI.askSolve)AI.askSolve($('mop').value+' '+rd('gA',+$('mr').value,+$('mcn').value))">🤖 AI</button>
  </div><div id="out_mat"></div>
 </div>
 
@@ -149,7 +149,7 @@ body.nc{background:var(--bg)}
   <div class="row"><div><label>من</label><input id="plo" value="-6"></div><div><label>إلى</label><input id="phi" value="6"></div></div>
   <label id="pdl"><input type="checkbox" id="pd" style="width:auto"> ارسم المشتقة f'(x) بخط متقطع</label><br>
   <label><input type="checkbox" id="ps" style="width:auto"> ظلّل المساحة من <input id="sa" value="0" style="width:60px;display:inline"> إلى <input id="sb" value="2" style="width:60px;display:inline"></label>
-  <button class="go" onclick="doPlot()">ارسم 2D</button>
+  <button class="go" onclick="doPlot()">ارسم 2D</button> <button class="sec" aria-label="حل بالذكاء الاصطناعي" onclick="if(window.AI&&AI.askSolve&&$('pf').value.trim())AI.askSolve($('pf').value)">🤖 AI</button>
   <hr><label id="zl">سطح ثلاثي الأبعاد z = f(x,y)</label><input id="zf" value="sin(x)*cos(y)">
   <label>x من,إلى ، y من,إلى</label><input id="zr" value="-3,3,-3,3">
   <button class="go" onclick="doPlot3()">ارسم 3D (اسحب للتدوير)</button>
@@ -509,7 +509,11 @@ mhead('صفحات تانية');TABS.forEach(function(t){var TI={calc:'123',multi
 var LAST=null;
 function show(r,el,input,fromHist){LAST=r;if(el=='out_calc'){LIVESHOWN=false;$('out_calc').style.opacity='1'}SHOWN=(!r.ok&&el=='out_calc')?(r.result||''):null;r._in=input;var o=$(el);o.innerHTML='';var c=document.createElement('div');c.className='card';o.appendChild(c);
  var h='<b>'+esc(r.title||'')+'</b>';
- if(!r.ok){h+='<div class="res bad">'+esc(r.result||'')+'</div>';if(r.check&&r.check!==r.result)h+='<div class="perr">'+esc(r.check)+'</div>';if(el=='out_calc')$('perr').textContent='';c.innerHTML=h;return}
+ if(!r.ok){h+='<div class="res bad">'+esc(r.result||'')+'</div>';if(r.check&&r.check!==r.result)h+='<div class="perr">'+esc(r.check)+'</div>';if(el=='out_calc')$('perr').textContent='';c.innerHTML=h;
+  if(el=='out_calc'&&input&&window.AI&&AI.askSolve){var ab=document.createElement('button');ab.className='sec';ab.style.cssText='margin-top:8px;font-weight:bold';ab.textContent='🤖 '+(AI._AT?AI._AT('جرّب الذكاء الاصطناعي'):'جرّب الذكاء الاصطناعي');
+   ab.onclick=function(){var t=String(input||'');var m='';if(window.TRM&&t.indexOf(TRM+' ')===0){m=TRM;t=t.slice(TRM.length+1)}
+    if(m&&AI.askTransform)AI.askTransform(t,m);else AI.askSolve(t)};c.appendChild(ab)}
+  return}
  if(r.suggest&&r.suggest.length){h+='<div class="chips" id="sg_'+el+'"></div>'}
  var exam=S.mode=='exam';
  if(r.result||r.latex){h+='<div class="res" id="rs_'+el+'"></div>';if(r.decimal)h+='<div class="dec">≈ '+esc(dig(fmtDec(r.decimal)))+'</div>';
@@ -572,6 +576,8 @@ function exportPdf(input,r,tl){var h=exportPdfHtml(input,r,tl);if(window.Native&
 function sh(t){if(window.Native&&Native.share)Native.share(t);else cp(t)}
 function busy(el){$(el).innerHTML='<div class="card spin">⏳ جاري الحساب… <button class="sec" onclick="stopCalc()">⏹ إيقاف</button></div>'}
 function stopCalc(){try{Native.cancel()}catch(e){}}
+function aiCalcSolve(){var v=E();if(!v)return;if(window.AI&&AI.askSolve)AI.askSolve(v)}
+function aiCalcTrans(){var v=E();if(!v)return;if(window.AI&&AI.askTransform)AI.askTransform(v,window.TRM||'')}
 var SOLV='',SOLT=0,LASTLIVE=null;window._plorig=null;function solve(){var v=E();if(!v)return;window._plorig=null;if(/^plot\s/i.test(v)){var _pm=plotParam(v);if(_pm){window._plorig=v;v=v.replace(new RegExp('\\b'+_pm+'\\b','g'),'(1)')}}if(LASTLIVE&&LASTLIVE.v===TRM+'|'+v&&LASTLIVE.r&&LASTLIVE.r.ok){clearTimeout(lt);if(!/Ans/.test(v))call('commit',String(LASTLIVE.r.result||''),'','','',function(){});show(LASTLIVE.r,'out_calc',v);setAns(LASTLIVE.r);openSheet();return}if(SOLV===TRM+'|'+v&&Date.now()-SOLT<30000)return;if(SOLV)try{Native.cancel()}catch(e){}SOLV=TRM+'|'+v;SOLT=Date.now();var sk=SOLV;clearTimeout(lt);pseq++;if(TRM&&v.indexOf('□')<0){busy('out_calc');call(TRM,v,'','','',function(r){if(SOLV===sk)SOLV='';show(r,'out_calc',TRM+' '+v);setAns(r);openSheet()});return}if(v.indexOf('□')>=0){$('perr').textContent='كمّل الخانات الفاضية (□) الأول';return}busy('out_calc');var cb=function(r){var stale=(SOLV!==sk);if(!stale)SOLV='';if(stale&&r&&r.result==='■')return;if(!r.ok)$('perr').textContent='';show(r,'out_calc',v);setAns(r);if(r.ok&&(r.curves||r.panels||r.surface||r.region||r.sections||r.practice))openSheet()};if(v.indexOf('SERIES|')==0||v.indexOf('PRODUCT|')==0){var p=v.split('|');call(p[0]=='PRODUCT'?'product':'series',p[1],p[2],p[3],p[4]||'n',cb)}else if(v.indexOf('MATRIX|')==0){var p=v.split('|');call('matrix',p[1],p[2],'','',cb)}else if(v.indexOf('MULTI|')==0){var p=v.split('|');call('multi',p[1],p[2],'','',cb)}else call('smart',v,'','','',cb)}
 
 // ---------- شاشة التحويلات ----------

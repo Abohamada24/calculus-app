@@ -4,11 +4,11 @@
    Transport goes through Native.aiRequest (no browser CORS). */
 (function(){
 var PROV={
- gemini:{nm:'Gemini',free:1,kind:'gemini',url:'https://generativelanguage.googleapis.com/v1beta/models/',models:['gemini-3.5-flash-lite','gemini-3.6-flash','gemini-3.1-flash-lite'],help:'مجاني بلا فلوس ولا كارت: افتح aistudio.google.com وسجل دخول بحساب جوجل ← Get API key ← Create API key ← انسخه والصقه تحت'},
- openrouter:{nm:'OpenRouter',free:1,kind:'oai',url:'https://openrouter.ai/api/v1/chat/completions',models:['openrouter/free'],help:'مجاني: سجل في openrouter.ai ← Keys ← Create Key ← الصقه تحت'},
- deepseek:{nm:'DeepSeek',free:0,kind:'oai',url:'https://api.deepseek.com/chat/completions',models:['deepseek-flash'],help:'مدفوع (رخيص): platform.deepseek.com ← سجل واشحن رصيد ← API keys'},
- openai:{nm:'ChatGPT',free:0,kind:'oai',url:'https://api.openai.com/v1/chat/completions',models:['gpt-4o-mini'],help:'مدفوع: platform.openai.com ← اشحن رصيد (حد أدنى $5) ← API keys'},
- claude:{nm:'Claude',free:0,kind:'claude',url:'https://api.anthropic.com/v1/messages',models:['claude-haiku-4-5'],help:'مدفوع: console.anthropic.com ← اشحن رصيد ← API keys'}
+ gemini:{nm:'Gemini',free:1,kind:'gemini',url:'https://generativelanguage.googleapis.com/v1beta/models/',site:'https://aistudio.google.com/apikey',models:['gemini-3.5-flash-lite','gemini-3.6-flash','gemini-3.1-flash-lite'],help:'مجاني بلا فلوس ولا كارت: افتح aistudio.google.com وسجل دخول بحساب جوجل ← Get API key ← Create API key ← انسخه والصقه تحت'},
+ openrouter:{nm:'OpenRouter',free:1,kind:'oai',url:'https://openrouter.ai/api/v1/chat/completions',site:'https://openrouter.ai/keys',models:['openrouter/free'],help:'مجاني: سجل في openrouter.ai ← Keys ← Create Key ← الصقه تحت'},
+ deepseek:{nm:'DeepSeek',free:0,kind:'oai',url:'https://api.deepseek.com/chat/completions',site:'https://platform.deepseek.com/api_keys',models:['deepseek-flash'],help:'مدفوع (رخيص): platform.deepseek.com ← سجل واشحن رصيد ← API keys'},
+ openai:{nm:'ChatGPT',free:0,kind:'oai',url:'https://api.openai.com/v1/chat/completions',site:'https://platform.openai.com/api-keys',models:['gpt-4o-mini'],help:'مدفوع: platform.openai.com ← اشحن رصيد (حد أدنى $5) ← API keys'},
+ claude:{nm:'Claude',free:0,kind:'claude',url:'https://api.anthropic.com/v1/messages',site:'https://console.anthropic.com/settings/keys',models:['claude-haiku-4-5'],help:'مدفوع: console.anthropic.com ← اشحن رصيد ← API keys'}
 };
 var DICT={en:{
 'الذكاء الاصطناعي':'AI',
@@ -29,7 +29,10 @@ var DICT={en:{
 'مدفوع (رخيص): platform.deepseek.com ← سجل واشحن رصيد ← API keys':'Paid (cheap): platform.deepseek.com ← sign up, add balance ← API keys',
 'مدفوع: platform.openai.com ← اشحن رصيد (حد أدنى $5) ← API keys':'Paid: platform.openai.com ← add credit ($5 min) ← API keys',
 'مدفوع: console.anthropic.com ← اشحن رصيد ← API keys':'Paid: console.anthropic.com ← add credit ← API keys',
-'بيحل...':'solving...','خطوة بخطوة من الـ':'step by step by'}};
+'بيحل...':'solving...','خطوة بخطوة من الـ':'step by step by',
+'جرّب الذكاء الاصطناعي':'Try AI','هات المفتاح':'Get key','جرّب المفتاح':'Test key',
+'✓ المفتاح شغال':'✓ Key works','جاري التجربة...':'testing...',
+'الموديلات المتاحة':'Available models','تحويلات':'transforms'}};
 function AT(s){if(!window.I18N||I18N.lang=='ar')return s;var d=DICT[I18N.lang]||DICT.en;return d[s]||s}
 
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
@@ -124,7 +127,9 @@ function openAi(){
  var mi=document.createElement('input');mi.id='ai_model';mi.setAttribute('list','ai_models');mi.dir='ltr';mi.style.cssText='flex:1;background:var(--inp,#1e1f22);color:inherit;border:1px solid var(--bd,#454850);border-radius:8px;padding:8px;font-size:14px';
  var dl=document.createElement('datalist');dl.id='ai_models';
  r2.appendChild(mi);r2.appendChild(dl);bx.appendChild(r2);
- function fillModel(){var p=PROV[sel.value];var c=cfg();dl.textContent='';p.models.forEach(function(m){var op=document.createElement('option');op.value=m;dl.appendChild(op)});mi.value=c.m[sel.value]||p.models[0];var h=document.getElementById('ai_help');if(h)h.textContent=AT(p.help);refreshKeyLine()}
+ var ch=el('div','display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 4px;direction:ltr');ch.id='ai_mchips';bx.appendChild(ch);
+ function fillModel(){var p=PROV[sel.value];var c=cfg();dl.textContent='';p.models.forEach(function(m){var op=document.createElement('option');op.value=m;dl.appendChild(op)});mi.value=c.m[sel.value]||p.models[0];var h=document.getElementById('ai_help');if(h)h.textContent=AT(p.help);refreshKeyLine();
+  var ch2=document.getElementById('ai_mchips');if(ch2){ch2.textContent='';var lb=el('span','font-size:11px;color:var(--mut,#9aa3ad);align-self:center',AT('الموديلات المتاحة')+':');ch2.appendChild(lb);p.models.forEach(function(m){var b2=el('button','background:#35445f;color:#fff;border:0;border-radius:12px;padding:3px 10px;font-size:12px',m);b2.onclick=function(){mi.value=m};ch2.appendChild(b2)})}}
  var r3=el('div','display:flex;gap:6px;align-items:center;margin:6px 0');
  var ki=document.createElement('input');ki.id='ai_key';ki.type='password';ki.dir='ltr';ki.placeholder=AT('المفتاح');ki.autocomplete='off';ki.style.cssText='flex:1;background:var(--inp,#1e1f22);color:inherit;border:1px solid var(--bd,#454850);border-radius:8px;padding:8px;font-size:14px';
  var ks=el('button','background:#0b83ef;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:14px',AT('احفظ'));
@@ -132,6 +137,13 @@ function openAi(){
  var kd=el('button','background:#35445f;color:#fff;border:0;border-radius:8px;padding:8px 10px;font-size:13px',AT('امسح المفتاح'));
  kd.onclick=function(){lsDel('ai.key.'+sel.value);refreshKeyLine();stat(AT('اتمسح'))};
  r3.appendChild(ki);r3.appendChild(ks);r3.appendChild(kd);bx.appendChild(r3);
+ var r3b=el('div','display:flex;gap:6px;margin:2px 0 6px');
+ var kt=el('button','flex:1;background:#35445f;color:#fff;border:0;border-radius:8px;padding:8px;font-size:13px','⚡ '+AT('جرّب المفتاح'));
+ kt.onclick=function(){var key=ki.value.trim()||getKey(sel.value);if(!key){stat(AT('ضيف المفتاح الأول'));return}stat(AT('جاري التجربة...'));
+  testKey(sel.value,modelOf(),key,function(ok2,msg){stat(ok2?('✓ '+AT('المفتاح شغال').replace(/^✓ /,'')):msg)})};
+ var kg=el('button','flex:1;background:#35445f;color:#fff;border:0;border-radius:8px;padding:8px;font-size:13px','🔗 '+AT('هات المفتاح'));
+ kg.onclick=function(){openSite(PROV[sel.value].site)};
+ r3b.appendChild(kt);r3b.appendChild(kg);bx.appendChild(r3b);
  var r4=el('div','display:flex;gap:8px;align-items:center;margin:2px 0 6px;font-size:12px;color:var(--mut,#9aa3ad)');
  r4.appendChild(el('span','','🔑'));var hh=el('span','line-height:1.5',AT(PROV[sel.value].help));hh.id='ai_help';r4.appendChild(hh);
  r4.appendChild(el('span','flex:1'));
@@ -170,11 +182,22 @@ function doAsk(prompt,img){
   if(r.status>=200&&r.status<300){var t=extractText(p.kind,r.body);if(t.ok)showOut(t.text);else showErr(t.err=='empty'?AT('رد فاضي'):t.err)}
   else showErr(errFor(r.status,r.body))})}
 
+var TRN={laplace:['تحويل لابلاس','t','s'],ilaplace:['معكوس تحويل لابلاس','s','t'],ftrans:['تحويل فورييه','t','ω'],iftrans:['معكوس تحويل فورييه','ω','t'],ztrans:['تحويل زد','n','z'],iztrans:['معكوس تحويل زد','z','n']};
+function P_TR(k,v){var t=TRN[k]||TRN.laplace;return 'احسب '+t[0]+' للمسألة دي خطوة بخطوة بالعربي. أول سطر وضّح تغيير المتغير: المتغير '+t[1]+' بيبقى '+t[2]+'. كل خطوة سطر قصير يبدأ برقم ومعه السبب، وأي رياضيات LaTeX بين $. آخر سطر: الناتج: $...$ على سطر لوحده. المسألة:\n'+v}
+function askSolve(txt){txt=(txt||'').trim();if(!txt)return false;openAi();doAsk(P_SOLVE+txt,null);return true}
+function askTransform(txt,k){txt=(txt||'').trim();if(!txt)return false;openAi();doAsk(P_TR(k,txt),null);return true}
+function askImage(b64){if(!b64)return false;openAi();doAsk(P_IMG,b64);return true}
+function testKey(pid,model,key,cb){var req;try{req=buildRequest(pid,model,key,'رد بكلمة واحدة: تم',null)}catch(e){cb(false,'provider?');return}
+ transport(req,function(r){if(!r||!r.status){cb(false,AT('مفيش نت أو الاتصال اتقطع'));return}
+  if(r.status>=200&&r.status<300){var t=extractText(PROV[pid].kind,r.body);cb(!!(t&&t.ok),t&&t.ok?'':(t.err||''))}
+  else cb(false,errFor(r.status,r.body))})}
+function openSite(url){if(window.Native&&Native.openUrl){try{Native.openUrl(url);return}catch(e){}}try{window.open(url,'_blank')}catch(e){}}
+
 window.__ai_image=function(b64){if(!PENDIMG)return;PENDIMG=false;if(!b64)return;doAsk(P_IMG,b64)};
 
-window.AI={PROV:PROV,buildRequest:buildRequest,extractText:extractText,errFor:errFor,cfg:cfg,getKey:getKey,open:openAi,
+window.AI={PROV:PROV,buildRequest:buildRequest,extractText:extractText,errFor:errFor,cfg:cfg,getKey:getKey,open:openAi,askSolve:askSolve,askTransform:askTransform,askImage:askImage,testKey:testKey,openSite:openSite,TRN:TRN,
  _setTransport:function(f){TRANS=f},_reset:function(){TRANS=null;AICB={};PN=null},
- _prompts:{solve:P_SOLVE,img:P_IMG},_renderMd:renderMd,_AT:AT};
+ _prompts:{solve:P_SOLVE,img:P_IMG,tr:P_TR},_renderMd:renderMd,_AT:AT};
 
 if(window.mhead&&window.mtile&&document.getElementById('menul')){mhead('AI');mtile('AI',function(){var m=document.getElementById('menu');if(m)m.classList.add('hide');openAi()},'🤖','AI')}
 })();

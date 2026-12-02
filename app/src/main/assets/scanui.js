@@ -9,7 +9,7 @@ function panel(){var o=document.getElementById('scanbox');if(o){o.classList.remo
  +'<div style="font-weight:bold;margin-bottom:8px">مسح صورة</div>'
  +'<canvas id="scanimg" style="display:block;width:100%;max-width:100%;height:40vh;min-height:180px;flex:none;background:#ddd;border-radius:8px;touch-action:none"></canvas>'
  +'<div style="font-size:12px;margin:6px 0;overflow-wrap:anywhere;white-space:normal">اسحب لتحديد المسألة وبإصبعين كبّر وصغّر</div>'
- +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0;max-width:100%"><button class="sec" id="scango" style="font-weight:bold;background:#0b83ef">ابدأ المسح</button><button class="sec" id="scanzin" aria-label="zoom in" style="font-size:18px;min-width:44px">+</button><button class="sec" id="scanzout" aria-label="zoom out" style="font-size:18px;min-width:44px">−</button><button class="sec" id="scanall">الصورة كاملة</button></div><div id="scanstat" style="font-size:12px;color:#9db4d4;min-height:16px;margin-top:4px">حدد المنطقة ثم اضغط ابدأ المسح</div>'
+ +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0;max-width:100%"><button class="sec" id="scango" style="font-weight:bold;background:#0b83ef">ابدأ المسح</button><button class="sec" id="scanai" style="font-weight:bold">🤖 AI</button><button class="sec" id="scanzin" aria-label="zoom in" style="font-size:18px;min-width:44px">+</button><button class="sec" id="scanzout" aria-label="zoom out" style="font-size:18px;min-width:44px">−</button><button class="sec" id="scanall">الصورة كاملة</button></div><div id="scanstat" style="font-size:12px;color:#9db4d4;min-height:16px;margin-top:4px">حدد المنطقة ثم اضغط ابدأ المسح</div>'
  +'<select id="scanlines" dir="ltr" style="max-width:100%;margin:6px"></select>'
  +'<div style="font-size:12px;color:#ffd17d">القراءة تجريبية راجع الرموز قبل الإدخال</div>'
  +'<div style="margin-top:8px;font-size:13px;color:#9db4d4">النص المقروء الخام</div>'
@@ -19,6 +19,13 @@ function panel(){var o=document.getElementById('scanbox');if(o){o.classList.remo
  +'<input id="scanfix" dir="ltr" style="width:100%;box-sizing:border-box;font-size:18px;background:#111;color:#fff;border:1px solid #4aa3ff;border-radius:8px;padding:8px" autocomplete="off" autocapitalize="off" spellcheck="false">'
  +'<div style="display:flex;gap:8px;margin-top:10px"><button class="sec" id="scanok" style="flex:1">إدخال</button><button class="sec" id="scanretry" style="flex:1">صورة تانية</button><button class="sec" id="scanno" style="flex:1">إلغاء</button></div></div>';
  document.body.appendChild(o);[].forEach.call(o.querySelectorAll('button'),function(b){b.style.background='#35445f';b.style.color='#fff';b.style.whiteSpace='normal';b.style.minWidth='0';b.style.flex='1 1 auto';b.style.maxWidth='100%'});['scanzin','scanzout'].forEach(function(i){var b=document.getElementById(i);if(b){b.style.flex='0 0 44px'}});
+ document.getElementById('scanai').onclick=function(){if(!SOURCE)return;
+  var bx=CROP||[0,0,SOURCE.width,SOURCE.height],ww=bx[2]-bx[0],hh=bx[3]-bx[1];if(ww<4||hh<4)return;
+  var sc=Math.min(1,1600/Math.max(ww,hh));var c=document.createElement('canvas');c.width=Math.round(ww*sc);c.height=Math.round(hh*sc);
+  var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(SOURCE,bx[0],bx[1],ww,hh,0,0,c.width,c.height);
+  var b64=c.toDataURL('image/jpeg',0.9).split(',')[1]||'';
+  TOKEN++;busy(false);o.classList.add('hide');
+  if(window.AI&&AI.askImage)AI.askImage(b64)};
  document.getElementById('scanno').onclick=function(){TOKEN++;busy(false);o.classList.add('hide')};
  document.getElementById('scanretry').onclick=function(){TOKEN++;busy(false);o.classList.add('hide');scanOpen()};
  document.getElementById('scanok').onclick=function(){var t=document.getElementById('scanfix').value.trim();o.classList.add('hide');if(!t){toast('فاضي');return}pasteIn(t)};
