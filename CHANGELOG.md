@@ -1,3 +1,10 @@
+## v0.40.0-beta.1
+- Keypad: every input on the other screens (Functions, Plot, Practice, Multi-integral, tools) now uses the same letters-and-symbols keypad as the main screen under RAD CPLX, instead of the separate math keyboard. It types into the math boxes (letters, digits, symbols, backspace, arrows, done).
+- Cursor: the blinking text cursor is now visible in the math boxes on those screens (red, same as the main screen), and the selection colour matches.
+- Scan: the keypad now opens above the scan window instead of behind it, and the scan window shrinks above the keypad so the text box you are editing stays visible.
+- The main calculator keypad and its input are unchanged.
+- Tests: new headless-Chrome UI runner (tools/uirun.py) and ui_suite (17 checks). The shipped 0.39.0 page scores 1/17 on it (no keypad on math boxes, keypad behind the scan window); this build scores 17/17.
+
 ## v0.39.0-dev
 - Scan accuracy: the reader no longer mistakes a short run of letters that carries a power for an English word. Books often print a term like e-to-the-y next to its differential as one tight cluster; before, the reader judged the cluster a word and silently dropped the whole term, so half the equation vanished. Now any cluster that contains a superscript is kept as math, while real words (like the instruction word before a problem) are still filtered out.
 - Tests: scan_supword_suite (16 KaTeX-rendered expressions at 2 sizes, floors 16/16 and 16/16; the old reader scored 15/16 at size 30 on the same set). Real-book crops on the same files: exact reads went from 55/61 to 56/61, similarity 98.1% to 98.5%; the older crop set is unchanged at 14/17, and its word-filter guard case (an instruction word followed by math) still reads correctly. Real-crop floors raised to the new measured values (56/98.4 and 14/98.3). Reader battery otherwise unchanged: scan, scan2d_class, fnpow_class (1624), dydx, expe, expfrac, fnpow, app, newkeys, numprefix, browser suites all green.
