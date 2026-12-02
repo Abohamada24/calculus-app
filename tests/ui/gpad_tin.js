@@ -128,6 +128,46 @@ function kbPress(el){var c=el;while(c&&!(c.className&&String(c.className).match(
   bar.querySelectorAll('button')[0].click();await W(250);
   out.push(['scan-accept',nok]);
   sb2.classList.add('hide');
+  // beta.4 end-to-end (real engine via /run): define Γ(α)=∫_0^∞ e^-t t^(α-1) dt with ✓ —
+  // must SAVE only (no evaluation), reopen the definitions dialog, be callable from the main
+  // input, and survive a simulated restart (engine defs wiped, udReplay from localStorage).
+  async function waitLast(v){for(var k=0;k<80;k++){await W(500);if(window.LAST&&LAST._in==v)return true}return false}
+  showScr('p_calc');await W(200);
+  localStorage.removeItem('userdefs');
+  setTxt(true);await W(700);
+  q._mf.setValue('\\Gamma\\left(\\alpha\\right)=\\int_{0}^{\\infty}\\exponentialE^{-t} t^{\\alpha-1}\\,\\differentialD t',{silenceNotifications:false});await W(250);
+  out.push(['def-text',q.value]);
+  bar.querySelectorAll('button')[0].click();
+  out.push(['def-done',await waitLast(q.value)]);
+  // engine title check in-page (the <pre> dump gets DOM-translated, so assert booleans/Latin only)
+  var xr=new XMLHttpRequest();xr.open('GET','/run?k=smart&a='+encodeURIComponent('Pinn(w)=w^2'),false);xr.send();
+  var jt=(JSON.parse(xr.responseText)||{}).title;
+  out.push(['def-title',jt=='تعريف دالة',/تعريف دالة/.test(String((LAST._ar&&LAST._ar.title)||''))]);
+  var xh2=new XMLHttpRequest();xh2.open('GET','/run?k=smart&a='+encodeURIComponent('delete Pinn'),false);xh2.send();
+  out.push(['def-noeval',!/≈/.test(document.getElementById('out_calc').textContent)]);
+  out.push(['def-stored',(JSON.parse(localStorage.getItem('userdefs')||'[]')).some(function(x){return x.indexOf('Gamma')==0})]);
+  var fd=document.getElementById('fdlg');
+  out.push(['def-dlg',!!(fd&&fd.style.display!='none'&&fd.textContent.indexOf('Gamma')>=0)]);
+  if(fd){var xb=deepFind(fd,function(e){return e.tagName=='BUTTON'&&e.textContent.indexOf('✕')>=0})[0];
+  out.push(['dlg-xb',!!xb]);
+  if(xb)xb.click();await W(150);
+  out.push(['def-dlg-closed',fd.style.display=='none'])}else out.push(['def-dlg-closed',false]);
+  mf.setValue('\\Gamma\\left(2\\right)');onType();window.LAST=null;
+  solve();
+  out.push(['call-done',await waitLast('Gamma(2)')]);
+  out.push(['gamma2',LAST.result]);
+  // simulated restart: wipe engine defs, confirm gone (builtin gamma = different form), replay, confirm back
+  var xh=new XMLHttpRequest();xh.open('GET','/run?k=defs&a='+encodeURIComponent('[]'),false);xh.send();
+  mf.setValue('\\Gamma\\left(x\\right)');onType();window.LAST=null;solve();
+  out.push(['wipe-done',await waitLast('Gamma(x)')]);
+  out.push(['wiped',String(LAST.result).indexOf('Integral')<0]);
+  udReplay();
+  await W(1500);
+  mf.setValue('\\Gamma\\left(x\\right)');onType();window.LAST=null;solve();
+  out.push(['replay-done',await waitLast('Gamma(x)')]);
+  out.push(['replayed',String(LAST.result).indexOf('Integral')>=0]);
+  mf.setValue('\\Gamma\\left(2\\right)');onType();window.LAST=null;solve();
+  out.push(['gamma2-after',await waitLast('Gamma(2)')?LAST.result:'TIMEOUT']);
  }catch(e){out.push(['FATAL',String(e)])}
  var p=document.createElement('pre');p.id='out';p.textContent=JSON.stringify(out);document.body.appendChild(p);
 })();
