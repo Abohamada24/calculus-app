@@ -1,3 +1,10 @@
+## v0.32.0-dev
+- AI mode (opt-in): a new AI tile in the menu sends the current problem to an AI provider and shows a step-by-step answer in the same math display. Offline mode is unchanged and stays the default; AI mode only runs when opened.
+- AI providers: Gemini is the default (free key from Google AI Studio, no billing); OpenRouter free models, DeepSeek, OpenAI and Claude are also listed. Each person enters their own key in the AI panel; the key is stored only on the device, never in the app or the repo. The panel explains where to get a free key.
+- AI photo scan: the AI panel can pick a gallery photo and have the AI read the problem from it.
+- The app now asks for the INTERNET permission, used only by AI mode. Still no camera permission.
+- Tests: ai_suite (request shapes for all five providers, answer parsing, key storage, no-key-in-code check, 52 cases).
+
 ## v0.31.6-dev
 - Limits: the variable letter now drives the limit. lim h->0 (2(x+h)^2-(2x^2))/h used to answer 2h (it computed x->0); now 4x. Fixes every difference quotient and standard limit written in h, t, n, u, ... including one-sided, with the steps and the live preview showing the right variable.
 - Solver: separable ODEs whose isolation of y gives several short real branches show the branches explicitly again (y=(1±sqrt(..))/2), while never-real or long branch sets still get the verified implicit relation (repairs a 0.31.5 regression caught by diffform_suite).
