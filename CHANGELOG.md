@@ -1,3 +1,11 @@
+## v0.40.0-beta.2
+- Keypad, corrected per Ahmed: the Numeric math keypad (the one with the 123 / symbols / abc / greek tabs) is now the single keypad on every screen outside the main calculator: Functions definitions, Plot (function, from/to, shade, 3D range), text-edit mode, and the scan-text edit box. The main calculator's own keypad is unchanged in the normal input, differential equations and transforms. The two QWERTY pads are removed.
+- Numeric fields on the Plot screen and the scan-text edit box are now math boxes, so the same keypad types into them; their stored text is unchanged (round-trip tested, including -3,3,-3,3 and routine definitions).
+- Scan: the keypad opens above the scan window (not behind it), and the scan window shrinks above the keypad so the edit box stays visible, including when the keypad was already open on another screen.
+- Cursor: the red blinking cursor stays visible in the math boxes on those screens (from beta.1).
+- Free-text inputs that are not math (library search, units) now use the phone's system keyboard.
+- Tests: the UI suite (tools/uirun.py + ui_suite, 28 checks) now covers keypad identity on every screen, tab rendering (all four tabs), z-order vs the scan window, text round-trips, and the main field staying on its own keypad. The 0.39.0 build scores 14/28 on it (keypad behind the scan window, no cursor, wrong keypad in text edit); this build scores 28/28. Supersedes beta.1, which had replaced the Numeric keypad with a QWERTY pad (wrong direction).
+
 ## v0.40.0-beta.1
 - Keypad: every input on the other screens (Functions, Plot, Practice, Multi-integral, tools) now uses the same letters-and-symbols keypad as the main screen under RAD CPLX, instead of the separate math keyboard. It types into the math boxes (letters, digits, symbols, backspace, arrows, done).
 - Cursor: the blinking text cursor is now visible in the math boxes on those screens (red, same as the main screen), and the selection colour matches.
