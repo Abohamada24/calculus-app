@@ -44,6 +44,15 @@ public class MainActivity extends Activity {
     public class Bridge {
         @JavascriptInterface
         public void pickImage() {
+            openPicker(78);
+        }
+
+        @JavascriptInterface
+        public void pickImageAi() {
+            openPicker(79);
+        }
+
+        private void openPicker(final int req) {
             runOnUiThread(new Runnable() { public void run() {
                 try {
                     Intent g = new Intent(Intent.ACTION_GET_CONTENT);
@@ -62,11 +71,51 @@ public class MainActivity extends Activity {
                             }
                         } catch (Throwable e) { camUri = null; }
                     }
-                    startActivityForResult(ch, 78);
+                    startActivityForResult(ch, req);
                 } catch (Throwable e) {
                     Toast.makeText(MainActivity.this, "مفيش تطبيق صور على الجهاز", Toast.LENGTH_LONG).show();
                 }
             }});
+        }
+
+        @JavascriptInterface
+        public void aiRequest(final int id, final String url, final String hdrs, final String body) {
+            new Thread(new Runnable() { public void run() {
+                int st = 0;
+                String resp = "";
+                java.net.HttpURLConnection cn = null;
+                try {
+                    cn = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                    cn.setRequestMethod("POST");
+                    cn.setConnectTimeout(15000);
+                    cn.setReadTimeout(90000);
+                    cn.setDoOutput(true);
+                    try {
+                        org.json.JSONObject h = new org.json.JSONObject(hdrs);
+                        java.util.Iterator<String> it = h.keys();
+                        while (it.hasNext()) { String k = it.next(); cn.setRequestProperty(k, h.getString(k)); }
+                    } catch (Throwable e) { }
+                    byte[] bytes = body.getBytes("UTF-8");
+                    java.io.OutputStream os = cn.getOutputStream();
+                    os.write(bytes); os.flush(); os.close();
+                    st = cn.getResponseCode();
+                    java.io.InputStream is = st >= 400 ? cn.getErrorStream() : cn.getInputStream();
+                    if (is != null) {
+                        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                        byte[] buf = new byte[8192]; int n;
+                        while ((n = is.read(buf)) != -1) bo.write(buf, 0, n);
+                        is.close();
+                        resp = bo.toString("UTF-8");
+                    }
+                } catch (Throwable e) { st = 0; resp = String.valueOf(e.getMessage()); }
+                finally { if (cn != null) cn.disconnect(); }
+                if (resp.length() > 4000000) resp = resp.substring(0, 4000000);
+                final String b64 = Base64.encodeToString(resp.getBytes(java.nio.charset.StandardCharsets.UTF_8), Base64.NO_WRAP);
+                final int fst = st;
+                runOnUiThread(new Runnable() { public void run() {
+                    web.evaluateJavascript("window.__ai_result(" + id + "," + fst + ",'" + b64 + "')", null);
+                }});
+            }}).start();
         }
 
         @JavascriptInterface
@@ -230,6 +279,35 @@ public class MainActivity extends Activity {
             } else if (cam != null) {
                 try { getContentResolver().delete(cam, null, null); } catch (Throwable e) { }
             }
+            return;
+        }
+        if (req == 79) {
+            if (res != RESULT_OK || data == null || data.getData() == null) return;
+            final Uri src = data.getData();
+            new Thread(new Runnable() { public void run() {
+                try {
+                    android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+                    o.inJustDecodeBounds = true;
+                    java.io.InputStream in = getContentResolver().openInputStream(src);
+                    android.graphics.BitmapFactory.decodeStream(in, null, o);
+                    in.close();
+                    int k = 1;
+                    while (Math.max(o.outWidth, o.outHeight) / k > 2400) k *= 2;
+                    o = new android.graphics.BitmapFactory.Options();
+                    o.inSampleSize = k;
+                    in = getContentResolver().openInputStream(src);
+                    android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeStream(in, null, o);
+                    in.close();
+                    if (bm != null) {
+                        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                        bm.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, bo);
+                        final String b64 = Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP);
+                        runOnUiThread(new Runnable() { public void run() {
+                            web.evaluateJavascript("window.__ai_image('" + b64 + "')", null);
+                        }});
+                    }
+                } catch (Throwable e) { }
+            }}).start();
             return;
         }
         if (req == 77 && res == RESULT_OK && data != null) {
