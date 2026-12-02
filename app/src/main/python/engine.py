@@ -1347,6 +1347,8 @@ def integral(expr, a=None, b=None):
     if r is not None and r.get('ok') and re.search(r'∞|zoo|nan', str(r.get('result'))) and not str(r.get('result')).startswith('≈'):
         _pt = _pos_try()
         if _pt is not None: return _pt
+        _cl2 = _cond_ladder(f, x, A, B, a, b)
+        if _cl2 is not None: return _cl2
         if re.fullmatch(r'-?∞|zoo|nan', str(r.get('result')).strip()):
             r['result'] = 'التكامل متباعد (القيمة ' + str(r['result']) + ')'
         else:
@@ -1380,7 +1382,104 @@ def integral(expr, a=None, b=None):
         return dict(ok=True, title="تكامل محدد (عددي)", steps=st, result="≈ " + txt, check="")
     _pt2 = _pos_try()
     if _pt2 is not None: return _pt2
+    _cl = _cond_ladder(f, x, A, B, a, b)
+    if _cl is not None: return _cl
     return dict(ok=False, title="تكامل", steps=[], result="مقدرتش أحسب التكامل ده، لا رمزياً ولا عددياً (ممكن يكون متباعد).", check="")
+
+
+def _cond_ladder(f, x, A, B, a, b):
+    """سلم شروط التقارب لتكاملات [0,∞) اللي فيها ثوابت رمزية وأسس أسّية في متغير التكامل:
+    نفصل الحدود الجمعية، نطوّي الأسس الأسّية لكل حد في معامل واحد c للمتغير، ونعتبر معدل
+    الاضمحلال eff = -c هو الثابت الفعّال الموجب (زي s-2 في e^((2-s)t)). لو كل حد اتقيّم
+    نجمع النواتج ونعلن الشروط المشتقة (مش افتراض شامل s>0). بيرجع None لو مش شغال —
+    والحالات المتباعدة فعلاً (زي e^(s*t) مع s>0) بترفض هنا عشان تفضل متباعدة."""
+    try:
+        if not (A == 0 and B == sp.oo):
+            return None
+        _params = sorted([q for q in f.free_symbols if q != x], key=lambda z: z.name)
+        if not _params:
+            return None
+        fe = sp.expand(f)
+        terms = list(fe.args) if isinstance(fe, sp.Add) else [fe]
+        if len(terms) > 8:
+            return None
+        import time as _tmc
+        _tb = _tmc.time()
+        res_sum = 0
+        conds = []
+        for tm in terms:
+            if _tmc.time() - _tb > 9:
+                return None  # ميزانية السلم كله — الهاتف أبطأ من هنا بكتير
+            factors = list(tm.args) if isinstance(tm, sp.Mul) else [tm]
+            rest = sp.Integer(1)
+            csum = sp.Integer(0)
+            ok_term = True
+            for g in factors:
+                if isinstance(g, sp.exp) or (isinstance(g, sp.Pow) and g.base == sp.E):
+                    e = sp.expand(g.exp)
+                    c = e.coeff(x, 1)
+                    rem = sp.expand(e - c * x)
+                    if c.has(x):
+                        ok_term = False; break
+                    csum = csum + c
+                    if rem != 0:
+                        rest = rest * sp.exp(rem)
+                else:
+                    rest = rest * g
+            if not ok_term:
+                return None
+            eff = sp.expand(-csum)
+            if eff == 0:
+                return None  # حد من غير اضمحلال أسّي — سيبه للمسار العادي
+            if not eff.free_symbols:
+                if eff <= 0:
+                    return None  # متباعد فعلاً
+                _rt, _re = _run_capped(lambda q=rest * sp.exp(csum * x): sp.integrate(q, (x, 0, sp.oo)), 6)
+                if _re is not None or _rt is None or _rt.has(sp.Integral, sp.Piecewise, sp.meijerg, sp.zoo, sp.nan, sp.oo, -sp.oo):
+                    return None
+                res_sum = res_sum + _rt
+                continue
+            # شرط eff>0 لازم يكون ممكن مع ثوابت موجبة: معامل واحد على الأقل موجب
+            _lin = [(q, eff.coeff(q, 1)) for q in _params if eff.coeff(q, 1) != 0]
+            if not _lin or not any(cf.is_Number and cf > 0 for _, cf in _lin):
+                return None
+            p = sp.Symbol('cndp', positive=True)
+            _sub = {q: sp.Symbol(q.name, positive=True) for q in rest.free_symbols if q != x}
+            _integrand = (rest * sp.exp(-p * x)).subs(_sub)
+            _rt, _re = _run_capped(lambda q=_integrand: sp.integrate(q, (x, 0, sp.oo)), 6)
+            if _re is not None or _rt is None or _rt.has(sp.Integral, sp.Piecewise, sp.meijerg, sp.zoo, sp.nan, sp.oo, -sp.oo):
+                return None
+            _back = {v: k for k, v in _sub.items()}
+            res_sum = res_sum + _rt.subs(p, eff).subs(_back)
+            # صياغة الشرط: نختار ثابت معامله موجب ونعبّر عنه: q > -(الباقي)/المعامل
+            _pos = next((qq, cf) for qq, cf in _lin if cf.is_Number and cf > 0)
+            _q0, _cf = _pos
+            _rhs = sp.expand(-(eff - _cf * _q0) / _cf)
+            conds.append(S(_q0) + ' > ' + S(_rhs))
+        # دمج الشروط على نفس الرمز: ناخد الأقوى (أكبر حد أدنى عددي)
+        merged = []
+        for c in conds:
+            ls, _, rv = c.partition(' > ')
+            placed = False
+            for i, m in enumerate(merged):
+                ls2, _, rv2 = m.partition(' > ')
+                if ls == ls2:
+                    placed = True
+                    try:
+                        if float(sp.N(P(rv.replace('·', '*')))) > float(sp.N(P(rv2.replace('·', '*')))):
+                            merged[i] = c
+                    except Exception:
+                        pass
+                    break
+            if not placed and c not in merged:
+                merged.append(c)
+        _cn = '، '.join(merged)
+        return dict(ok=True, title="تكامل محدد",
+                    steps=[f"المطلوب: ∫ {S(f)} d{x} من {a} إلى {b}",
+                           f"متغير التكامل {x} والباقي ثوابت. بنفصل الحدود ونفترض {_cn} (شروط التقارب لكل حد): الناتج {S(res_sum)}"],
+                    result=S(res_sum), check="حل بافتراض شروط التقارب")
+    except Exception:
+        return None
 
 def _gl(n):
     import math

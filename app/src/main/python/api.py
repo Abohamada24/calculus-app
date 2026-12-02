@@ -916,6 +916,16 @@ def overview(text, quick=False, only=None):
     if f != _forig:
         _osteps.append("استدعاء الدالة المعرّفة: " + text.strip() + " = " + S(_forig))
         _osteps.extend(_risteps)
+    # لو فضل تكامل محدد من غير قيمة بعد المحاولة: نقولها بوضوح بدل ما يتعرض خام من غير كلام.
+    if isinstance(f, sp.Basic) and f.has(sp.Integral):
+        _left = [_it for _it in f.atoms(sp.Integral) if len(_it.limits) == 1 and len(_it.limits[0]) == 3]
+        if _left:
+            _it0 = _left[0]
+            _osteps.append("التكامل بعد التعويض: ∫ " + S(_it0.function) + " d" + str(_it0.variables[0]) + " من " + S(_it0.limits[0][1]) + " إلى " + S(_it0.limits[0][2]))
+            _osteps.append("⚠ تعذّر التقييم الرمزي → التكامل إما متباعد على الفترة دي أو مالوش صيغة مغلقة")
+            return dict(ok=True, title="نظرة شاملة على: " + S(_forig), steps=_osteps,
+                        result="⚠ مقدرتش أحسب التكامل الناتج — التفاصيل في الخطوات", check="",
+                        sections=[], suggest=suggestions(text), kind='overview')
     secs = []
     import time as _tm
     _t0 = _tm.time()
