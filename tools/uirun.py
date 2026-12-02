@@ -39,9 +39,41 @@ def main():
     if os.path.isfile(shim):
         with open(tmp_shim, 'w', encoding='utf-8') as f:
             f.write(open(shim, encoding='utf-8').read())
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=ASSETS)
-    httpd = socketserver.TCPServer(('127.0.0.1', 0), handler)
-    httpd.RequestHandlerClass.log_message = lambda *a: None
+    _eng = {'m': None, 'tried': False}
+    class Handler(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *a, **k):
+            super().__init__(*a, directory=ASSETS, **k)
+        def log_message(self, *a):
+            pass
+        def do_GET(self):
+            from urllib.parse import urlparse, parse_qs
+            u = urlparse(self.path)
+            if u.path == '/run':
+                if not _eng['tried']:
+                    _eng['tried'] = True
+                    try:
+                        sys.path.insert(0, os.path.join(ROOT, 'app', 'src', 'main', 'python'))
+                        import api
+                        _eng['m'] = api
+                    except Exception as e:
+                        sys.stderr.write('engine unavailable: %s\n' % e)
+                if _eng['m'] is not None:
+                    q = parse_qs(u.query)
+                    try:
+                        out = _eng['m'].run_limited(*[q.get(k, [''])[0] for k in ('k', 'a', 'b', 'c', 'd')]).encode()
+                    except Exception as e:
+                        out = json.dumps({'ok': False, 'title': '', 'steps': [], 'result': str(e), 'check': ''}).encode()
+                else:
+                    out = json.dumps({'ok': False, 'title': '', 'steps': [], 'result': 'no engine', 'check': ''}).encode()
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json; charset=utf-8')
+                self.send_header('Content-Length', str(len(out)))
+                self.end_headers()
+                self.wfile.write(out)
+                return
+            super().do_GET()
+    socketserver.ThreadingTCPServer.allow_reuse_address = True
+    httpd = socketserver.ThreadingTCPServer(('127.0.0.1', 0), Handler)
     port = httpd.server_address[1]
     t = threading.Thread(target=httpd.serve_forever, daemon=True); t.start()
     try:
