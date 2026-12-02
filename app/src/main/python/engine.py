@@ -1590,6 +1590,8 @@ def plot(expr, lo=-10, hi=10, n=400):
     extra = []
     if len(curves) == 1:
         f = P(expr.split(';')[0])
+        if x not in f.free_symbols and len(f.free_symbols) == 1:
+            f = f.subs(list(f.free_symbols)[0], x)
         try:
             rts = [q for q in sp.solve(f, x) if q.is_real and lo <= float(q) <= hi][:6]
             if rts: extra.append("جذور الدالة (تقاطع مع محور x): " + " ، ".join(S(q) for q in rts))
