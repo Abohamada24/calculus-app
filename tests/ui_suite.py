@@ -19,7 +19,10 @@ want = {'tin-exists': [True], 'caret-var': ['#d33'], 'conv-plo': [True], 'conv-p
         'def-title': [True, True], 'def-noeval': [True], 'def-stored': [True],
         'def-dlg': [True], 'dlg-xb': [True], 'def-dlg-closed': [True],
         'call-done': [True], 'gamma2': ['1'], 'wipe-done': [True], 'wiped': [True],
-        'replay-done': [True], 'replayed': [True], 'gamma2-after': ['1']}
+        'replay-done': [True], 'replayed': [True], 'gamma2-after': ['1'],
+        'pick-row': [True], 'pick-closed': [True], 'pick-math-mode': [True], 'pick-nodump': [True],
+        'pick-name': ['Gamma(□)'], 'pick-cursor': [True], 'pick-typed': ['Gamma(2)'],
+        'pick-call': [True], 'pick-gamma2': ['1']}
 bad = [(k, rows.get(k), v) for k, v in want.items() if rows.get(k) != v]
 for b in bad: print('FAIL', b)
 print('ui_suite %d/%d' % (len(want) - len(bad), len(want))); sys.exit(1 if bad else 0)

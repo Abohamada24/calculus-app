@@ -133,6 +133,18 @@ case('plot', 'no auto-plot for equations', '6x-2=3', lambda r: not curves_of('6x
 case('integral-definite', 'exact tidy e result', 'integral x*e^(-x^2) from 0 to 1', lambda r: r['ok'] and 'exp(-1)' in r['result'] and '(1 - E)' not in r['result'] and close(val(r['result']), mp.quad(lambda t: t*mp.e**(-t*t), [0, 1])))
 case('integral-definite', 'exact pi/4', 'integral 1/(1+x^2) from 0 to 1', lambda r: r['result'].strip() == 'pi/4')
 case('integral-definite', 'exact sqrt(pi)/2', 'integral exp(-x^2) from 0 to oo', lambda r: 'sqrt(pi)/2' in r['result'].replace(' ', ''))
+# Ahmed's rule: the integration variable comes from the d__ in the input; every other letter is a
+# parameter. Improper integrals with symbolic parameters evaluate under the usual convergence
+# assumption (parameters > 0) and the assumption is stated in the steps.
+case('integral-param', 'laplace of 1 (dt)', 'integral of e^(-s*t) from 0 to oo dt', lambda r: r['ok'] and r['result'].replace(' ', '') == '1/s')
+case('integral-param', 'laplace of t (dt)', 'integral of t*e^(-s*t) from 0 to oo dt', lambda r: r['ok'] and r['result'].replace(' ', '') in ('1/s^2', 's^(-2)'))
+case('integral-param', 'gamma integral (dt)', 'integral of e^(-t)t^(alpha-1) from 0 to oo dt', lambda r: r['ok'] and 'gamma(alpha)' in r['result'].replace(' ', ''))
+case('integral-param', 'laplace of 1 (dx)', 'integral of e^(-s*x) from 0 to oo dx', lambda r: r['ok'] and r['result'].replace(' ', '') == '1/s')
+case('integral-param', 'laplace of 1 (du)', 'integral of e^(-s*u) from 0 to oo du', lambda r: r['ok'] and r['result'].replace(' ', '') == '1/s')
+case('integral-param', 'no variable mix-up (no x)', 'integral of e^(-s*t) from 0 to oo dt', lambda r: 'Integral(' not in r['result'] and '(x,' not in r['result'])
+case('integral-param', 'assumption stated in steps', 'integral of e^(-s*t) from 0 to oo dt', lambda r: any('s > 0' in str(st) for st in r.get('steps', [])))
+case('integral-param', 'divergent stays divergent', 'integral of e^(s*t) from 0 to oo dt', lambda r: 'متباعد' in r['result'])
+case('integral-param', 'numeric param unaffected', 'integral of e^(-2*t) from 0 to oo dt', lambda r: r['ok'] and r['result'].strip() == '1/2')
 case('live', 'live typical latency under 2s (desktop)', 'integral x^2*sin(x) dx', lambda r: (lambda t0, l: time.time() - t0 < 2 and l['ok'])(time.time(), curves_of('integral x^2*sin(x) dx')))
 case('security-units', 'eval-escape', '__import__("os")', lambda r: not r['ok'])
 case('security-units', 'attr', '5 m.__class__', lambda r: not r['ok'])
