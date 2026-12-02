@@ -6,7 +6,7 @@ H = os.path.dirname(__file__); T = os.path.join(H, '..', 'tools'); sys.path.inse
 import realscore as R
 C = os.path.expanduser('~/corpus')
 bad = 0; ran = 0
-for d, fl, sfl in (('crops', 51, 96.0), ('crops_v0', 14, 98.0)):
+for d, fl, sfl in (('crops', 56, 98.4), ('crops_v0', 14, 98.3)):
     p = os.path.join(C, d)
     if not os.path.isdir(p): print('skip', d); continue
     out = subprocess.run(['node', 'realeval.js', p], capture_output=True, text=True, cwd=T, timeout=300).stdout
