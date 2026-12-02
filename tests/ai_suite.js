@@ -22,7 +22,8 @@ const mhead = t => menuTiles.push(['head', t]);
 const mtile = (t, fn, ic, nm) => menuTiles.push(['tile', t, nm]);
 const document = {
   getElementById: i => (i === 'menul' ? { appendChild() {} } : null),
-  createElement: () => ({ style: {}, setAttribute() {}, appendChild() {}, addEventListener() {} }),
+  createElement: () => { const e = { style: {}, children: [], setAttribute() {}, addEventListener() {},
+    appendChild(c) { e.children.push(c); e.lastChild = c; return c } }; return e },
   body: { appendChild() {} }
 };
 const window = { localStorage, document, mhead, mtile };
@@ -125,6 +126,43 @@ for (const h of helps) ok(dictKeys.some(k => k === h.replace(/\\'/g, "'")), 'hel
 for (const pid of Object.keys(AI.PROV)) ok(AI.PROV[pid].models.length > 0 && AI.PROV[pid].url.startsWith('https://'), 'provider sane: ' + pid);
 ok(/INTERNET/.test(fs.readFileSync(path.join(__dirname, '..', 'app', 'src', 'main', 'AndroidManifest.xml'), 'utf8')), 'manifest has INTERNET');
 ok(!/CAMERA|RECORD_AUDIO/.test(fs.readFileSync(path.join(__dirname, '..', 'app', 'src', 'main', 'AndroidManifest.xml'), 'utf8')), 'manifest has NO camera/mic');
+
+/* ---- v0.33: ask API, transforms, test-key, site URLs, UI hooks ---- */
+store['ai.key.gemini'] = KEY;
+let cap = null;
+AI._setTransport((req, cb) => { cap = req; cb({ status: 200, body: JSON.stringify({ candidates: [{ content: { parts: [{ text: 'تم' }] } }] }) }) });
+ok(AI.askSolve('x^2=4') === true, 'askSolve accepts a problem');
+ok(cap && JSON.parse(cap.body).contents[0].parts[0].text.includes('x^2=4'), 'askSolve routes problem into prompt');
+ok(AI.askSolve('   ') === false && AI.askSolve('') === false, 'askSolve rejects empty');
+cap = null;
+ok(AI.askTransform('t^2', 'laplace') === true, 'askTransform accepts');
+const trBody = JSON.parse(cap.body).contents[0].parts[0].text;
+ok(trBody.includes('لابلاس') && trBody.includes('t^2'), 'transform prompt names the transform + problem');
+ok(/t.*بيبقى.*s|t\D+s/.test(trBody.replace(/\n/g,' ')), 'transform prompt states variable change t->s');
+cap = null;
+ok(AI.askTransform('x[n]', 'ztrans') === true, 'askTransform ztrans');
+ok(JSON.parse(cap.body).contents[0].parts[0].text.includes('زد'), 'z transform named');
+cap = null;
+ok(AI.askImage('B64IMG') === true, 'askImage accepts');
+eq(JSON.parse(cap.body).contents[0].parts[1], { inline_data: { mime_type: 'image/jpeg', data: 'B64IMG' } }, 'askImage sends image part');
+let tk = null;
+AI.testKey('gemini', 'gemini-3.5-flash-lite', KEY, (ok2, msg) => { tk = ok2 });
+ok(tk === true, 'testKey happy path');
+AI._setTransport((req, cb) => cb({ status: 401, body: '{}' }));
+AI.testKey('gemini', 'm', 'bad', (ok2, msg) => { tk = ok2 + '|' + msg });
+ok(/^false\|/.test(tk), 'testKey bad key reports failure');
+for (const pid of Object.keys(AI.PROV)) {
+  const st = AI.PROV[pid].site;
+  ok(/^https:\/\/[a-z0-9.]+\//.test(st || ''), 'provider has key-page URL: ' + pid);
+}
+eq(Object.keys(AI.TRN).sort(), ['ftrans','iftrans','ilaplace','iztrans','laplace','ztrans'], 'all six transforms mapped');
+ok(/b_ai|aiCalcSolve/.test(fs.readFileSync(path.join(__dirname,'..','app','src','main','assets','index.html'),'utf8')), 'calc AI button wired');
+ok(/b_aitr|aiCalcTrans/.test(fs.readFileSync(path.join(__dirname,'..','app','src','main','assets','index.html'),'utf8')), 'calc AI transforms button wired');
+ok(/جرّب الذكاء الاصطناعي/.test(fs.readFileSync(path.join(__dirname,'..','app','src','main','assets','index.html'),'utf8')), 'failure card offers AI');
+ok(/scanai/.test(fs.readFileSync(path.join(__dirname,'..','app','src','main','assets','scanui.js'),'utf8')), 'scan panel AI button');
+ok(/openUrl/.test(fs.readFileSync(path.join(__dirname,'..','app','src','main','java','com','ahmed','calculus','MainActivity.java'),'utf8')), 'openUrl bridge present');
+const newDict = ['جرّب الذكاء الاصطناعي','هات المفتاح','جرّب المفتاح','الموديلات المتاحة'];
+for (const k of newDict) ok(dictKeys.some(d => d === k), 'new string has translation: ' + k);
 
 console.log('AI SUITE: ' + pass + ' passed, ' + fail + ' failed');
 if (fail) { console.log('FAILURES:'); fails.forEach(f => console.log(' - ' + f)); process.exit(1) }
