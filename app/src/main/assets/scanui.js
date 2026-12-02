@@ -3,7 +3,7 @@
 var TOKEN=0,PQ=0,BANK=null, SOURCE=null, CROP=null, DOWN=null, BANDS=[];
 function bank(){if(!BANK&&window.SCANBANK&&window.SCAN)BANK=SCAN.loadBank(window.SCANBANK);return BANK}
 function el(t,css,txt){var d=document.createElement(t);if(css)d.style.cssText=css;if(txt!=null)d.textContent=txt;return d}
-function panel(){var o=document.getElementById('scanbox');if(o){o.classList.remove('hide');return o}
+function panel(){var o=document.getElementById('scanbox');if(o){o.classList.remove('hide');try{pvw('scanfix')}catch(e){}return o}
  o=el('div','position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:130;display:flex;align-items:center;justify-content:center;padding:14px');o.id='scanbox';
  o.innerHTML='<div style="background:#1f2430;color:#fff;border-radius:14px;padding:14px;width:100%;max-width:440px;max-height:92vh;overflow-y:auto;overflow-x:hidden;box-sizing:border-box;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;transform:translateZ(0);isolation:isolate;direction:rtl">'
  +'<div style="font-weight:bold;margin-bottom:8px">مسح صورة</div>'
@@ -29,6 +29,7 @@ function panel(){var o=document.getElementById('scanbox');if(o){o.classList.remo
  document.getElementById('scanno').onclick=function(){TOKEN++;busy(false);o.classList.add('hide')};
  document.getElementById('scanretry').onclick=function(){TOKEN++;busy(false);o.classList.add('hide');scanOpen()};
  document.getElementById('scanok').onclick=function(){var t=document.getElementById('scanfix').value.trim();o.classList.add('hide');if(!t){toast('فاضي');return}if(window.FB&&window.__scanlast&&__scanlast.fix!=null)try{var o0=String(__scanlast.fix).trim();if(o0&&o0!==t)FB.op('fixed','ocr',o0,'',t)}catch(e){}pasteIn(t)};
+ try{pvw('scanfix')}catch(e){}
  return o}
 var VIEW=null,PTRS={},PINCH=null;
 function cvBox(cv){var r=cv.getBoundingClientRect(),d=Math.min(2,window.devicePixelRatio||1);return{w:Math.max(100,Math.round(r.width*d)),h:Math.max(100,Math.round(r.height*d)),r:r}}
