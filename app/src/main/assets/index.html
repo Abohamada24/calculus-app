@@ -507,7 +507,7 @@ mhead('قوالب');
 mhead('صفحات تانية');TABS.forEach(function(t){var TI={calc:'123',multi:'∬',mat:'[ ]',plot:'📈',tools:'🛠',units:'m/s',lib:'📚',prac:'✏️',hist:'🕘',set:'⚙️'},ti=TI[t[0]]||'•',tn=t[1];mtile(t[1],function(){showTab(t[0])},ti,tn)});
 // ---------- عرض النتائج ----------
 var LAST=null;
-function show(r,el,input,fromHist){LAST=r;if(el=='out_calc'){LIVESHOWN=false;$('out_calc').style.opacity='1'}SHOWN=(!r.ok&&el=='out_calc')?(r.result||''):null;r._in=input;var o=$(el);o.innerHTML='';var c=document.createElement('div');c.className='card';o.appendChild(c);
+function show(r,el,input,fromHist){LAST=r;if(el=='out_calc'){LIVESHOWN=false;$('out_calc').style.opacity='1'}SHOWN=(!r.ok&&el=='out_calc')?(r.result||''):null;r._in=input;if(window.FB&&input&&!fromHist)try{FB.op(r.ok?'ok':'fail',r.kind||el,String(input),r.ok?'':(r.result||r.check||''))}catch(e){}var o=$(el);o.innerHTML='';var c=document.createElement('div');c.className='card';o.appendChild(c);
  var h='<b>'+esc(r.title||'')+'</b>';
  if(!r.ok){h+='<div class="res bad">'+esc(r.result||'')+'</div>';if(r.check&&r.check!==r.result)h+='<div class="perr">'+esc(r.check)+'</div>';if(el=='out_calc')$('perr').textContent='';c.innerHTML=h;
   if(el=='out_calc'&&input&&window.AI&&AI.askSolve){var ab=document.createElement('button');ab.className='sec';ab.style.cssText='margin-top:8px;font-weight:bold';ab.textContent='🤖 '+(AI._AT?AI._AT('جرّب الذكاء الاصطناعي'):'جرّب الذكاء الاصطناعي');
@@ -535,7 +535,7 @@ function show(r,el,input,fromHist){LAST=r;if(el=='out_calc'){LIVESHOWN=false;$('
   fitSteps();setTimeout(fitSteps,400);
   var shb=document.createElement('button');shb.className='sec';shb.style.margin='8px 0';shb.textContent='مشاركة الحل بالخطوات';shb.onclick=function(){sh((input||'')+'\n\n'+r.steps.map(function(s,i){return (i+1)+'. '+(s.ar||'')+'\n   '+(s.t!=null?s.t:(s.segs||[]).map(function(g){return g.v}).join(' '))}).join('\n')+'\n\n= '+(r.result||''))};c.appendChild(shb);var pdb=document.createElement('button');pdb.className='sec';pdb.style.margin='8px 0 8px 6px';pdb.textContent='تصدير PDF';pdb.onclick=function(){exportPdf(input,r,tl)};c.appendChild(pdb);
   if(r.result||r.latex){var rb=document.createElement('div');rb.className='rblock';var rv=document.createElement('div');if(r.latex)tex(r.latex,rv,true);else ptexEl(rv,r.result);rb.appendChild(rv);c.appendChild(rb)}}
- if(r.ok&&(r.result||r.latex)&&!r.practice){var rp=document.createElement('button');rp.className='sec';rp.style.marginTop='8px';rp.textContent='⚠ الحل غلط؟ بلّغ';rp.onclick=function(){sh('بلاغ عن حل خاطئ\nالمدخل: '+input+'\nالناتج: '+r.result+'\nالنوع: '+(r.kind||'')+'\nالإصدار 0.13.1')};c.appendChild(rp)}
+ if(r.ok&&(r.result||r.latex)&&!r.practice){var rp=document.createElement('button');rp.className='sec';rp.style.marginTop='8px';rp.textContent='⚠ الحل غلط؟ بلّغ';rp.onclick=function(){if(window.FB)try{FB.op('wrong',r.kind||'calc',String(input||''),'',String(r.result||''))}catch(e){}sh('بلاغ عن حل خاطئ\nالمدخل: '+input+'\nالناتج: '+r.result+'\nالنوع: '+(r.kind||'')+'\nالإصدار 0.13.1')};c.appendChild(rp)}
  if(!fromHist&&input)addHist(input,r)}
 function cp(t){if(window.Native&&Native.copy)Native.copy(t);else if(navigator.clipboard)navigator.clipboard.writeText(t)}
 function probTex(el,s){el.innerHTML='';var m=/^([^:]{1,40}):\s*([\s\S]*)$/.exec(s||'');if(m){var l=document.createElement('span');l.textContent=m[1]+': ';el.appendChild(l);var x=document.createElement('span');x.className='tp';x.style.display='block';ptexEl(x,m[2]);el.appendChild(x)}else ptexEl(el,s||'')}
@@ -751,7 +751,8 @@ function boot(){applySet();call('defs',localStorage.getItem('DEFS')||'[]','','',
 document.addEventListener('contextmenu',function(e){if(e.target.closest&&e.target.closest('#pad,.opch,.ind'))e.preventDefault()});document.addEventListener('selectstart',function(e){var t=e.target.nodeType==1?e.target:e.target.parentNode;if(t&&t.closest&&t.closest('#pad,.opch,.ind'))e.preventDefault()});
 window.addEventListener('load',function(){setTimeout(boot,50)});
 $('mr+').onclick=function(){DR=Math.min(6,DR+1);$('mrv').textContent=DR};$('mr-').onclick=function(){DR=Math.max(1,DR-1);$('mrv').textContent=DR};$('mc+').onclick=function(){DC=Math.min(6,DC+1);$('mcv').textContent=DC};$('mc-').onclick=function(){DC=Math.max(1,DC-1);$('mcv').textContent=DC};$('mx').onclick=function(){$('mdlg').classList.add('hide')};$('mok').onclick=function(){matIns(DR,DC,false)};$('mvec').onclick=function(){DR=3;DC=1;matDlg()};$('mid').onclick=function(){matIns(DR,DR,true)};
-</script><script src="scanui.js"></script><script>window.APPVER="0.34.0"</script>
+</script><script src="scanui.js"></script><script>window.APPVER="0.35.0"</script>
 <script src="ai.js"></script>
 <script src="upd.js"></script>
+<script src="fb.js"></script>
 </body></html>

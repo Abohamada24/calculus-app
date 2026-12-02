@@ -178,9 +178,10 @@ function doAsk(prompt,img){
  var req;try{req=buildRequest(c.p,model,key,prompt,img)}catch(e){stat('provider?');return}
  busyOut();
  transport(req,function(r){
-  if(!r||!r.status){showErr(AT('مفيش نت أو الاتصال اتقطع'));return}
-  if(r.status>=200&&r.status<300){var t=extractText(p.kind,r.body);if(t.ok)showOut(t.text);else showErr(t.err=='empty'?AT('رد فاضي'):t.err)}
-  else showErr(errFor(r.status,r.body))})}
+  var _pin=img?'[image]':String(prompt).split('المسألة:\n').pop().slice(0,240),_mod=c.p+'/'+model;
+  if(!r||!r.status){if(window.FB)try{FB.op('fail','ai',_pin,'net',_mod)}catch(e){}showErr(AT('مفيش نت أو الاتصال اتقطع'));return}
+  if(r.status>=200&&r.status<300){var t=extractText(p.kind,r.body);if(t.ok){if(window.FB)try{FB.op('ok','ai',_pin,'',_mod)}catch(e){}showOut(t.text)}else{if(window.FB)try{FB.op('fail','ai',_pin,String(t.err||'empty'),_mod)}catch(e){}showErr(t.err=='empty'?AT('رد فاضي'):t.err)}}
+  else{var _er=errFor(r.status,r.body);if(window.FB)try{FB.op('fail','ai',_pin,'http '+r.status+': '+_er,_mod)}catch(e){}showErr(_er)}})}
 
 var TRN={laplace:['تحويل لابلاس','t','s'],ilaplace:['معكوس تحويل لابلاس','s','t'],ftrans:['تحويل فورييه','t','ω'],iftrans:['معكوس تحويل فورييه','ω','t'],ztrans:['تحويل زد','n','z'],iztrans:['معكوس تحويل زد','z','n']};
 function P_TR(k,v){var t=TRN[k]||TRN.laplace;return 'احسب '+t[0]+' للمسألة دي خطوة بخطوة بالعربي. أول سطر وضّح تغيير المتغير: المتغير '+t[1]+' بيبقى '+t[2]+'. كل خطوة سطر قصير يبدأ برقم ومعه السبب، وأي رياضيات LaTeX بين $. آخر سطر: الناتج: $...$ على سطر لوحده. المسألة:\n'+v}
