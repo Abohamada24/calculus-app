@@ -1,3 +1,8 @@
+## v0.33.0-dev
+- AI everywhere it was asked for: the calculator has an AI solve button and an AI transforms button next to the camera (transforms state the variable change, e.g. t becomes s); when the app cannot solve, the result card offers trying AI with the same problem; the scan panel has an AI button next to the offline scan (your choice: offline reader stays the default); plot, multiple-integral and matrix screens each have an AI button. All of these use the same opt-in AI mode and your own key; offline mode is unchanged.
+- AI panel: a test-key button (sends a tiny request and reports), a get-key button that opens the provider's key page in the browser, and the provider's model list shown as tappable chips.
+- Tests: ai_suite extended (provider key-page URLs, transform prompt with variable mapping, public ask API routing, test-key flow, panel buttons, scan/failure hooks, openUrl bridge).
+
 ## v0.32.0-dev
 - AI mode (opt-in): a new AI tile in the menu sends the current problem to an AI provider and shows a step-by-step answer in the same math display. Offline mode is unchanged and stays the default; AI mode only runs when opened.
 - AI providers: Gemini is the default (free key from Google AI Studio, no billing); OpenRouter free models, DeepSeek, OpenAI and Claude are also listed. Each person enters their own key in the AI panel; the key is stored only on the device, never in the app or the repo. The panel explains where to get a free key.
