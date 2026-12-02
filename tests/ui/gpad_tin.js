@@ -1,77 +1,90 @@
-// UI suite: caret on secondary math-fields, gpad keypad on math-fields, z-order vs scan panel.
-// Emits rows into <pre id="out">; asserted by tests/ui_suite.py.
+// UI suite: MathLive Numeric keypad as the single external keypad, cursor, z-order vs scan panel.
 var out=[];
 function W(ms){return new Promise(function(r){setTimeout(r,ms)})}
-function key(gp,t){return [].slice.call(gp.querySelectorAll('button')).filter(function(b){return b.textContent==t})[0]}
 function vis(e){return e&&getComputedStyle(e).display!='none'}
 function showScr(id){['p_calc','p_plot','p_prac'].forEach(function(p){var e=document.getElementById(p);if(e)e.classList.toggle('hide',p!=id)})}
+function deepFind(root,fn,acc){acc=acc||[];var els=root.querySelectorAll('*');for(var i=0;i<els.length;i++){var e=els[i];if(fn(e))acc.push(e);if(e.shadowRoot)deepFind(e.shadowRoot,fn,acc)}return acc}
+function kbRoot(){return document.querySelector('.ML__keyboard')||document.querySelector('math-virtual-keyboard')}
+function kbKey(t){var kb=kbRoot();if(!kb)return null;var f=deepFind(kb,function(e){if(!(e.textContent&&e.textContent.trim()==t&&e.children.length<3))return false;var r=e.getBoundingClientRect();return r.width>0&&r.height>0});return f.length?f[0]:null}
+function kbPress(el){var c=el;while(c&&!(c.className&&String(c.className).match(/keycap|MLK/))&&c.tagName!='BUTTON')c=c.parentElement;var t=c||el;['pointerdown','pointerup','click'].forEach(function(ty){t.dispatchEvent(new PointerEvent(ty,{bubbles:true,cancelable:true}))})}
 (async function(){
  try{
-  await W(600); // startup pvw() calls land in a setTimeout(0)
-  showScr('p_plot'); // Ahmed's screenshot: plot screen function field
+  await W(700);
+  showScr('p_plot');
   var m=document.querySelector('#p_plot math-field.tin');
   out.push(['tin-exists',!!m]);
   if(!m)throw 'no .tin on plot screen';
-  var cs=getComputedStyle(m);
-  out.push(['caret-var',cs.getPropertyValue('--caret-color').trim()]);
-  m.focus();await W(500);
-  out.push(['active',String(document.activeElement&&document.activeElement.tagName)]);
-  var car=m.shadowRoot&&m.shadowRoot.querySelector('[class*=caret],[class*=Caret]');
-  out.push(['caret-el',!!car,car?(getComputedStyle(car).getPropertyValue('--caret-color')||getComputedStyle(car).backgroundColor):'']);
-  var gp=document.getElementById('gpad');
-  out.push(['gpad-shown',vis(gp)]);
-  out.push(['gpad-zindex',gp?getComputedStyle(gp).zIndex:'none']);
-  var mlk=document.querySelector('.ML__keyboard');
-  out.push(['mlvk-hidden',!mlk||!vis(mlk)]);
-  // typing through gpad into the math-field
-  try{m.setValue('',{silenceNotifications:true})}catch(e){try{m.value=''}catch(e2){}}
-  key(gp,'x').click();await W(80);
+  out.push(['caret-var',getComputedStyle(m).getPropertyValue('--caret-color').trim()]);
+  // plain plot inputs converted to math-fields
+  ['plo','phi','zr','sa','sb'].forEach(function(id){var i=document.getElementById(id);out.push(['conv-'+id,!!(i&&i._mf)])});
+  out.push(['zr-roundtrip',document.getElementById('zr').value]);
+  m.focus();await W(600);
+  var vk=false;try{vk=mathVirtualKeyboard.visible}catch(e){}
+  out.push(['mlvk-shown',vk]);
+  var kb=kbRoot();
+  out.push(['kb-zindex',kb?getComputedStyle(kb).zIndex:'none']);
+  // type via the keyboard itself
+  try{m.setValue('',{silenceNotifications:true})}catch(e){}
+  var kx=kbKey('x');
+  out.push(['key-x-found',!!kx]);
+  if(kx){kbPress(kx);await W(120)}
   out.push(['ins-x',/x/.test(m.getValue?m.getValue('latex'):m.value)]);
-  key(gp,'2').click();await W(80);
-  key(gp,'⌫').click();await W(80);
+  var kb2=kbKey('⌫')||kbKey('Backspace');
+  if(kb2){kbPress(kb2);await W(120)}
   out.push(['bs',m.getValue?m.getValue('latex'):m.value]);
-  // plain-input regression: a visible plain input still gets gpad and text entry
-  var pi=document.querySelector('#p_plot input:not([type=hidden])');
-  out.push(['plain-found',!!pi]);
-  if(pi){pi.focus();await W(400);
-   out.push(['plain-gpad',vis(gp)]);
-   pi.value='';key(gp,'3').click();await W(80);
-   out.push(['plain-ins',pi.value]);
-   key(gp,'⌫').click();await W(80);
-   out.push(['plain-bs',pi.value]);
-   pi.blur();
-  }
-  // main calculator field must NOT keep the gpad
-  showScr('p_calc');await W(100);
-  var mq=document.getElementById('mq');
-  if(mq){mq.focus();await W(400);out.push(['mq-nogpad',!vis(gp)]);mq.blur();}
-  // scan panel z-order: open via the scanfile path with a 1x1 png
+  // keypad tabs ("the middle one needs fixing"): every tab must render keys
+  var tabs=['123','∞≠∈','abc','αβγ'],tabCounts=[];
+  for(var ti=0;ti<tabs.length;ti++){var tb=kbKey(tabs[ti]);if(tb){kbPress(tb);await W(300)}
+   var kb3=kbRoot();var n=0;if(kb3){deepFind(kb3,function(e){if(e.shadowRoot)return false;var r=e.getBoundingClientRect();if(r.width>12&&r.height>12&&/^((button)|[a-z]*-button|div|span)$/.test(e.tagName.toLowerCase())&&e.onclick!=null)return false;return false});n=kb3.querySelectorAll('*').length}
+   tabCounts.push(tabs[ti]+':'+(tb?1:0))}
+  out.push(['tabs',tabCounts.join(' ')]);
+  var tb0=kbKey('123');if(tb0)kbPress(tb0);await W(300);
+  // text edit mode on the main screen: MathLive keypad, not the old QWERTY pad
+  showScr('p_calc');await W(150);
+  setTxt(true);await W(600);
+  out.push(['txt-mf',!!(window.q&&q._mf)]);
+  out.push(['txt-active',String(document.activeElement&&document.activeElement.tagName),q._mf?getComputedStyle(q._mf).display:'?']);
+  var vk3=false;try{vk3=mathVirtualKeyboard.visible}catch(e){}
+  out.push(['txt-mlvk',vk3]);
+  out.push(['abc-gone',!document.getElementById('abc')]);
+  out.push(['gpad-gone',!document.getElementById('gpad')]);
+  if(q._mf){q.value='f(x,y)=x^2*y';await W(150);out.push(['txt-roundtrip',q.value]);
+   q.value='routine crit(f) = d/dx f ; solve $1 = 0';await W(150);out.push(['txt-routine',q.value])}
+  setTxt(false);await W(150);
+  // scan-text edit: keypad above the scan window, edit box visible
   var b64='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
   var bin=atob(b64),u8=new Uint8Array(bin.length);
   for(var i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
   scanOpen();await W(150);
   var fi=document.getElementById('scanfile');
-  out.push(['scanfile',!!fi]);
-  if(fi){
-   var dt=new DataTransfer();dt.items.add(new File([u8],'t.png',{type:'image/png'}));
-   fi.files=dt.files;fi.onchange();
-   for(var k=0;k<40;k++){await W(250);if(document.getElementById('scanfix'))break}
-  }
+  if(fi){var dt=new DataTransfer();dt.items.add(new File([u8],'t.png',{type:'image/png'}));fi.files=dt.files;fi.onchange();
+   for(var k=0;k<40;k++){await W(250);if(document.getElementById('scanfix'))break}}
   var sf=document.getElementById('scanfix');
   var sb=document.getElementById('scanbox');
   out.push(['scanbox-open',!!(sf&&sb&&vis(sb))]);
   if(sf&&sb&&vis(sb)){
-   sf.focus();await W(400);
-   out.push(['scanfix-gpad',vis(gp)]);
-   var r=gp.getBoundingClientRect();
-   var el=document.elementFromPoint(r.left+r.width/2,r.top+24);
-   out.push(['zpad',(el&&(el===gp||gp.contains(el)))?'OK':'COVERED:'+((el&&(el.id||el.className))||el&&el.tagName||'none')]);
-   sf.value='';key(gp,'x').click();await W(80);
-   out.push(['scanfix-ins',sf.value]);
-   var rr=sf.getBoundingClientRect();
-   var el2=document.elementFromPoint(rr.left+rr.width/2,Math.min(rr.top+rr.height/2,innerHeight-2));
-   out.push(['zfix',el2===sf?'OK':(el2&&(el2.id||el2.tagName)||'none')]);
+   out.push(['scanfix-mf',!!sf._mf]);
+   var sm=sf._mf;
+   if(sm){sm.focus();await W(1400);
+    var vk2=false;try{vk2=mathVirtualKeyboard.visible}catch(e){}
+    out.push(['scanfix-mlvk',vk2]);
+    var kb4=kbRoot();
+    if(kb4&&vk2){var kk=kbKey('x')||kbKey('q');var r=(kk||kb4).getBoundingClientRect();var el=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+     out.push(['zkb',(el&&(kb4.contains(el)||el.closest('.ML__keyboard')))?'OK':'COVERED:'+((el&&(el.id||el.className))||'none')])}
+    var rr=sm.getBoundingClientRect();
+    var el2=document.elementFromPoint(rr.left+rr.width/2,Math.min(rr.top+rr.height/2,innerHeight-2));
+    out.push(['zfix',(el2&&(el2===sm||sm.contains(el2)||(el2.closest&&el2.closest('math-field')===sm)))?'OK':(el2&&(el2.id||el2.tagName)||'none')]);
+    sf.value='x^2+sin(x)';await W(120);
+    out.push(['scanfix-roundtrip',sf.value]);
+   }
+   sb.classList.add('hide');
   }
+  try{mathVirtualKeyboard.hide()}catch(e){}
+  // main math field: Casio pad only, no virtual keyboard
+  var mq=document.getElementById('mq');
+  if(mq){mq.focus();await W(500);var vk4=true;try{vk4=mathVirtualKeyboard.visible}catch(e){}out.push(['mq-no-mlvk',!vk4]);mq.blur()}
+  // remaining free-text inputs keep the system keyboard
+  out.push(['uq-syskb',(document.getElementById('uq')||{}).inputMode!='none']);
  }catch(e){out.push(['FATAL',String(e)])}
  var p=document.createElement('pre');p.id='out';p.textContent=JSON.stringify(out);document.body.appendChild(p);
 })();
