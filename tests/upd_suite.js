@@ -156,7 +156,7 @@ let t8;
 /* APPVER matches the build */
 {
   const gradle = fs.readFileSync(path.join(__dirname, '..', 'app', 'build.gradle'), 'utf8');
-  const gv = (gradle.match(/versionName "([0-9.]+)-dev"/) || [])[1];
+  const gv = (gradle.match(/versionName "([0-9.]+(?:-[a-z0-9.]+)?)"/) || [])[1];
   const idx = fs.readFileSync(path.join(__dirname, '..', 'app', 'src', 'main', 'assets', 'index.html'), 'utf8');
   ok(idx.includes('window.APPVER="' + gv + '"'), 'APPVER matches versionName (' + gv + ')');
   ok(idx.includes('<script src="upd.js"></script>'), 'upd.js loaded');
