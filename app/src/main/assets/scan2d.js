@@ -223,7 +223,10 @@ function dropText(items,a,W,bank){
   var isAr=arOK&&foreign>=1&&foreign>=0.25*big2.length;
   var s=lab.replace(/[.,;:]+$/,'').toLowerCase(),isEn=false;var sE=labE.replace(/[.,;:]+$/,'').toLowerCase().replace(/8/g,'s').replace(/5/g,'s');
   s=s.replace(/8/g,'s').replace(/5/g,'s');
-  var bots=g.filter(function(t){return H_(t)>=0.3*hm}).map(function(t){return t.b[3]}).sort(function(p,q){return p-q}),mb=bots[bots.length>>1],flat=bots.every(function(v){return v>=mb-0.35*hm});if(!isAr&&flat&&allg&&/^[a-z01]+$/.test(sE)&&nE>=3){var w=sE.replace(/1/g,'l').replace(/0/g,'o');if(!FUNC_RE.test(w)&&!FUNC_RE.test(sE.replace(/1/g,'i').replace(/0/g,'o'))&&(w.length>=4||STOP3[w]))isEn=true}
+  var bots=g.filter(function(t){return H_(t)>=0.3*hm}).map(function(t){return t.b[3]}).sort(function(p,q){return p-q}),mb=bots[bots.length>>1],flat=bots.every(function(v){return v>=mb-0.35*hm});
+  // a cluster holding a superscript-sized raised glyph is math (e^y dx), never a word: words have no exponents; prime-sized marks are excluded
+  var hasSup=g.some(function(t){return H_(t)>=0.45*hm&&H_(t)<0.75*hm&&t.b[3]<mb-0.2*hm});
+  if(!isAr&&flat&&allg&&!hasSup&&/^[a-z01]+$/.test(sE)&&nE>=3){var w=sE.replace(/1/g,'l').replace(/0/g,'o');if(!FUNC_RE.test(w)&&!FUNC_RE.test(sE.replace(/1/g,'i').replace(/0/g,'o'))&&(w.length>=4||STOP3[w]))isEn=true}
   if(isEn){ // 'Solve y\'\'\'': a primed variable glued to a word. Primes are small marks high on the line; the glyph before them is a variable, not part of the word
    var so=c.slice().sort(function(p,q){return p.b[0]-q.b[0]}),k=so.length;while(k>0&&H_(so[k-1])<0.45*hm&&so[k-1].b[3]<lb-0.4*hm)k--;
    if(k<so.length&&k>=5){var pre=so.slice(0,k-1),lw='';pre.forEach(function(t){var f=S.feat(a,W,t.b,lb-hm,lb),r=S.classifyD(bank,f.f,f.e);lw+=(H_(t)>=0.3*hm)?r.l:''});
