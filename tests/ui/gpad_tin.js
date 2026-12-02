@@ -85,6 +85,49 @@ function kbPress(el){var c=el;while(c&&!(c.className&&String(c.className).match(
   if(mq){mq.focus();await W(500);var vk4=true;try{vk4=mathVirtualKeyboard.visible}catch(e){}out.push(['mq-no-mlvk',!vk4]);mq.blur()}
   // remaining free-text inputs keep the system keyboard
   out.push(['uq-syskb',(document.getElementById('uq')||{}).inputMode!='none']);
+  // end-to-end: type -> save via the ✓ bar -> exit via ⌄ and outside tap
+  var bar=document.getElementById('kbdone');
+  out.push(['bar-exists',!!bar]);
+  async function focusMF(el){for(var i=0;i<3;i++){el.focus();await W(300);if(document.activeElement===el)return true}return false}
+  // Functions flow (+ دالة -> text edit -> ✓ defines the function)
+  setTxt(true);await W(700);
+  q.value='f(t)=t^2';await W(120);
+  var nsv=0,osv=solve;solve=function(){nsv++};
+  bar.querySelectorAll('button')[0].click();await W(250);
+  out.push(['fn-saved',nsv]);
+  var vh=true;try{vh=mathVirtualKeyboard.visible}catch(e){}
+  out.push(['done-hides-kb',!vh]);
+  solve=osv;setTxt(false);await W(200);
+  // Plot flow: focus opens the keypad, ✓ runs the screen's primary action
+  showScr('p_plot');
+  var pf2=document.querySelector('#p_plot math-field.tin');
+  out.push(['plot-focus',await focusMF(pf2)]);
+  var vk5=false;try{vk5=mathVirtualKeyboard.visible}catch(e){}
+  out.push(['plot-kb',vk5]);
+  var npl=0,odp=window.doPlot;window.doPlot=function(){npl++};
+  bar.querySelectorAll('button')[0].click();await W(250);
+  out.push(['plot-go',npl]);
+  window.doPlot=odp;
+  // ⌄ only closes the keypad (blur so the refocus re-opens it)
+  pf2.blur();await W(250);await focusMF(pf2);
+  bar.querySelectorAll('button')[1].click();await W(150);
+  var vh2=true;try{vh2=mathVirtualKeyboard.visible}catch(e){}
+  out.push(['x-hides-kb',!vh2]);
+  // tapping outside the keypad dismisses it
+  pf2.blur();await W(250);await focusMF(pf2);
+  var v0=false;try{v0=mathVirtualKeyboard.visible}catch(e){}
+  document.getElementById('pl_lab').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));await W(200);
+  var v1=true;try{v1=mathVirtualKeyboard.visible}catch(e){}
+  out.push(['tap-out',v0&&!v1]);
+  // scan edit: ✓ accepts the text
+  scanOpen();await W(200);
+  var sb2=document.getElementById('scanbox');sb2.classList.remove('hide');
+  var sf2=document.getElementById('scanfix');var nok=0;
+  document.getElementById('scanok').onclick=function(){nok++};
+  await focusMF(sf2._mf);await W(600);
+  bar.querySelectorAll('button')[0].click();await W(250);
+  out.push(['scan-accept',nok]);
+  sb2.classList.add('hide');
  }catch(e){out.push(['FATAL',String(e)])}
  var p=document.createElement('pre');p.id='out';p.textContent=JSON.stringify(out);document.body.appendChild(p);
 })();
