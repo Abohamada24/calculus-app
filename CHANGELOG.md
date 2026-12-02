@@ -1,3 +1,8 @@
+## v0.37.0-dev
+- Clearer Arabic steps (his pick from the improvement list): multivariable-limit paths now show the actual point (along y = x + 1) instead of leftover letters (along y - b = (x - a)); the 2x2 determinant shows the rule in words and the substitution instead of bare fragments; transform steps use full labels; the two matrices in a two-matrix operation are named first and second instead of single letters.
+- Translations for the new step strings added in all six languages (English default; es/fr/de/pt/tr AI-translated like the rest).
+- Tests: steps_clarity_suite (pins the new wording: path labels carry the point, determinant rule + substitution + named result, no transform fragments, named operands, new i18n keys in every language). la_suite 40/0, limvar_suite 42, laplace_suite 122/0, laplace_class 184/0, trans_class 28/0, ode suites, valid/share/paste/gen/analyze all green.
+
 ## v0.36.0-dev
 - Scan accuracy: the reader now understands powers written on a function name, the way books print them (a squared secant, a cubed cosine). Before, the power stayed glued to the name and the problem came out wrong; now the power is placed on the whole function, matching the book.
 - Same class covered for hyperbolic and inverse names, which the reader previously cut in half when they carried a power.
