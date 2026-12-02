@@ -205,6 +205,12 @@ function kbPress(el){var c=el;while(c&&!(c.className&&String(c.className).match(
   mf.setValue('lap\\left(t^{2}\\right)');onType();window.LAST=null;solve();
   out.push(['ldef-param-done',await waitRes()]);
   out.push(['ldef-param-result',LAST?LAST.result:'null']);
+  // beta.7: linear combinations + exponentials in the call argument evaluate, with the derived condition
+  mf.setValue('L\\left(t+e^{2t}-5\\right)');onType();window.LAST=null;solve();
+  out.push(['ldef-combo-done',await waitRes()]);
+  out.push(['ldef-combo-result',LAST?LAST.result:'null']);
+  out.push(['ldef-combo-nodump',!!(LAST&&String(LAST.result).indexOf('Integral')<0)]);
+  out.push(['ldef-combo-cond',!!(LAST&&JSON.stringify(LAST.steps||[]).indexOf('s > 2')>=0)]);
  }catch(e){out.push(['FATAL',String(e)])}
  var p=document.createElement('pre');p.id='out';p.textContent=JSON.stringify(out);document.body.appendChild(p);
 })();
