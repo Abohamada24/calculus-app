@@ -174,6 +174,52 @@ case('call-def', 'gamma-style def', '1+1', _defcall(['Γ(α)=integral of e^(-t)*
 case('call-def', 'no dump on call', '1+1', _defcall(_DL, 'L(t^2)', lambda r: 'Integral(' not in r['result']))
 case('call-def', 'no raw piecewise', '1+1', _defcall(_DL, 'L(t^2)', lambda r: 'Piecewise' not in r['result'] and 'arg(s)' not in r['result'] and 'Piecewise' not in str(r.get('steps', ''))))
 case('call-def', 'steps show substitution', '1+1', _defcall(_DL, 'L(t^2)', lambda r: any('استدعاء الدالة' in str(st) for st in r.get('steps', []))))
+def _defcall_num(defs, call, expect_fn, subs):
+    def chk(r):
+        keep = dict(E.DEFS)
+        try:
+            for d in defs: E.define(d)
+            rr = json.loads(api.run('smart', call))
+            if not rr['ok'] or 'Integral(' in rr['result']:
+                return False
+            ev = E.PR(rr['result'].replace('·', '*').replace('^', '**'))
+            return abs(complex(sp.N(ev.subs(subs))) - complex(expect_fn())) < 1e-9
+        finally:
+            E.DEFS.clear(); E.DEFS.update(keep)
+    return chk
+def _defcall_step(defs, call, needle):
+    def chk(r):
+        keep = dict(E.DEFS)
+        try:
+            for d in defs: E.define(d)
+            rr = json.loads(api.run('smart', call))
+            return any(needle in str(st.get('t', st) if isinstance(st, dict) else st) for st in rr.get('steps') or [])
+        finally:
+            E.DEFS.clear(); E.DEFS.update(keep)
+    return chk
+_s5 = {E.sp.Symbol('s'): E.sp.Rational(5)}
+case('call-def', 'laplace linear combo value', '1+1', _defcall_num(_DL, 'L(t+e^(2t)-5)', lambda: 1/25 + 1/3 - 1, _s5))
+case('call-def', 'laplace linear combo condition s>2', '1+1', _defcall_step(_DL, 'L(t+e^(2t)-5)', 's > 2'))
+case('call-def', 'laplace exp e3t value', '1+1', _defcall_num(_DL, 'L(e^(3t))', lambda: 1/2, _s5))
+case('call-def', 'laplace exp e3t condition s>3', '1+1', _defcall_step(_DL, 'L(e^(3t))', 's > 3'))
+case('call-def', 'laplace t*exp(a*t) value', '1+1', _defcall_num(_DL, 'L(t*e^(a*t))', lambda: 1/(5-E.sp.Rational(3,2))**2, {E.sp.Symbol('s'): E.sp.Rational(5), E.sp.Symbol('a'): E.sp.Rational(3,2)}))
+case('call-def', 'laplace t*exp(a*t) condition s>a', '1+1', _defcall_step(_DL, 'L(t*e^(a*t))', 's > a'))
+case('call-def', 'laplace cos2t value', '1+1', _defcall_num(_DL, 'L(cos(2t))', lambda: 5/29, _s5))
+case('call-def', 'laplace constant', '1+1', _defcall_num(_DL, 'L(5)', lambda: 1, _s5))
+case('call-def', 'laplace cubic poly value', '1+1', _defcall_num(_DL, 'L(t^3-2*t+1)', lambda: 6/625 - 2/25 + 1/5, _s5))
+def _defcall_nostep(defs, call, needle):
+    def chk(r):
+        keep = dict(E.DEFS)
+        try:
+            for d in defs: E.define(d)
+            rr = json.loads(api.run('smart', call))
+            return not any(needle in str(st.get('t', st) if isinstance(st, dict) else st) for st in rr.get('steps') or [])
+        finally:
+            E.DEFS.clear(); E.DEFS.update(keep)
+    return chk
+case('call-def', 'no blanket s>0 phrasing on combo', '1+1', _defcall_nostep(_DL, 'L(t+e^(2t)-5)', 'بافتراض s > 0 (شرط التقارب)'))
+case('call-def', 'unevaluable call says so clearly', '1+1', _defcall(_DL, 'L(gamma(t))', lambda r: 'مقدرتش' in r['result'] and 'Integral(' not in r['result'] and any('تعذّر' in str(st.get('t', st) if isinstance(st, dict) else st) for st in r.get('steps') or [])))
+case('integral-param', 'combo exp condition s>2', 'integral of (t+e^(2t)-5)*e^(-s*t) from 0 to oo dt', lambda r: r['ok'] and 'Integral(' not in r['result'] and any('s > 2' in str(st) for st in r.get('steps') or []))
 def _replay_chk(r):
     keep = dict(E.DEFS)
     try:

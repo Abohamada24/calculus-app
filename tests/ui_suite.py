@@ -24,7 +24,8 @@ want = {'tin-exists': [True], 'caret-var': ['#d33'], 'conv-plo': [True], 'conv-p
         'pick-name': ['Gamma(□)'], 'pick-cursor': [True], 'pick-typed': ['Gamma(2)'],
         'pick-call': [True], 'pick-gamma2': ['1'],
         'ldef-done': [True], 'ldef-in': ['L(t^(2))'], 'ldef-result': ['2/s^3'], 'ldef-nodump': [True], 'ldef-steps': [True],
-        'ldef-param-done': [True], 'ldef-param-result': ['2/s^3']}
+        'ldef-param-done': [True], 'ldef-param-result': ['2/s^3'],
+        'ldef-combo-done': [True], 'ldef-combo-result': ['(-4\u00b7s^2 + 11\u00b7s - 2)/(s^2\u00b7(s - 2))'], 'ldef-combo-nodump': [True], 'ldef-combo-cond': [True]}
 bad = [(k, rows.get(k), v) for k, v in want.items() if rows.get(k) != v]
 for b in bad: print('FAIL', b)
 print('ui_suite %d/%d' % (len(want) - len(bad), len(want))); sys.exit(1 if bad else 0)
