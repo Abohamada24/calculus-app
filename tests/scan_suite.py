@@ -19,7 +19,8 @@ h = open(os.path.join(A, 'index.html'), encoding='utf8').read()
 for t in ('scan.js', 'scan2d.js', 'scanbank.js', 'scanui.js', 'b_scan'):
     chk('html ' + t, t in h, True)
 m = open(os.path.join(A, '..', 'AndroidManifest.xml'), encoding='utf8').read()
-chk('no INTERNET', 'INTERNET' in m, False); chk('no CAMERA', 'permission.CAMERA' in m, False)
+# INTERNET is allowed since v0.32.0 (opt-in AI mode, update check, opt-in error reports); CAMERA stays forbidden; INTERNET must be the only permission.
+chk('INTERNET only', 'android.permission.INTERNET' in m, True); chk('no CAMERA', 'permission.CAMERA' in m, False); chk('one permission', m.count('uses-permission'), 1)
 import subprocess
 r = subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), '..', 'tools', 'eval_scan.py')], capture_output=True, text=True).stdout
 for cls, cond, th in (('sans','clean',95),('sans','photo',90),('serif','clean',95),('serif','photo',80),('mono','clean',95),('mono','photo',90),('math-italic','clean',95),('math-italic','photo',80)):
