@@ -1,3 +1,7 @@
+## v0.34.0-dev
+- Update check: on app start the app asks GitHub whether a newer release exists (one plain request to the public releases API, no account and no user data). If there is one, a dialog shows what is new with a direct APK download button and a link to the Releases page. No internet or any error: it stays silent and offline use is unaffected. A version you dismiss is not shown again; the check can be switched off from the Update tile in the menu, which also has a check-now button.
+- Tests: upd_suite (mock releases responses: newer, same, older, malformed, no internet; dismiss and off-switch behavior; version compare; APK asset pick).
+
 ## v0.33.0-dev
 - AI everywhere it was asked for: the calculator has an AI solve button and an AI transforms button next to the camera (transforms state the variable change, e.g. t becomes s); when the app cannot solve, the result card offers trying AI with the same problem; the scan panel has an AI button next to the offline scan (your choice: offline reader stays the default); plot, multiple-integral and matrix screens each have an AI button. All of these use the same opt-in AI mode and your own key; offline mode is unchanged.
 - AI panel: a test-key button (sends a tiny request and reports), a get-key button that opens the provider's key page in the browser, and the provider's model list shown as tappable chips.
