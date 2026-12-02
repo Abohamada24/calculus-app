@@ -571,8 +571,8 @@ def limit_multi(expr, vars_, pts):
     t = sp.Symbol('t', real=True)
     m = sp.Symbol('m', real=True)
     paths = [("y = " + S(B_) + " (ثابت)", {X_: A_ + t, Y_: B_}), ("x = " + S(A_) + " (ثابت)", {X_: A_, Y_: B_ + t}),
-             ("y - b = (x - a)", {X_: A_ + t, Y_: B_ + t}), ("y - b = -(x - a)", {X_: A_ + t, Y_: B_ - t}),
-             ("y - b = (x - a)^2", {X_: A_ + t, Y_: B_ + t ** 2}), ("x - a = (y - b)^2", {X_: A_ + t ** 2, Y_: B_ + t})]
+             ("y = " + S(B_ + (X_ - A_)), {X_: A_ + t, Y_: B_ + t}), ("y = " + S(B_ - (X_ - A_)), {X_: A_ + t, Y_: B_ - t}),
+             ("y = " + S(B_ + (X_ - A_) ** 2), {X_: A_ + t, Y_: B_ + t ** 2}), ("x = " + S(A_ + (Y_ - B_) ** 2), {X_: A_ + t ** 2, Y_: B_ + t})]
     vals = []
     for nm, sub in paths:
         try:

@@ -56,7 +56,7 @@ def laplace(expr):
             else: rule = r"\mathcal{L}\{f\}=\int_0^\infty e^{-st}f\,dt"; lab = "التعريف / الخواص"
         else: lab = "من جدول لابلاس"
         steps.append(_st(lab, ('m', rule)))
-        steps.append(_st("الناتج للحد", ('m', r"\mathcal{L}\{" + _fx(p_) + r"\}=" + _fx(r))))
+        steps.append(_st("ناتج الحد", ('m', r"\mathcal{L}\{" + _fx(p_) + r"\}=" + _fx(r))))
         tot += r
     res = sp.simplify(tot)
     if res.has(sp.I):
@@ -203,7 +203,7 @@ def ilaplace(expr):
                 steps.append(_st("نظرية الإزاحة الثانية", ('m', r"\mathcal{L}^{-1}\{e^{-cs}G(s)\}=g(t-c)\,u(t-c)")))
             else:
                 steps.append(_st(adv._ilap_rule(p_, s_)))
-            steps.append(_st("الناتج للحد", ('m', r"\mathcal{L}^{-1}\{" + _fx(p_) + r"\}=" + _fx(r))))
+            steps.append(_st("ناتج الحد", ('m', r"\mathcal{L}^{-1}\{" + _fx(p_) + r"\}=" + _fx(r))))
             tot += r
         res = sp.simplify(tot)
     except Exception:

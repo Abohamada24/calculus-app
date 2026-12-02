@@ -206,11 +206,11 @@ def run(op, text):
     if sym:
         if any(o.rows > 4 or o.cols > 4 for o in ops if isinstance(o, sp.MatrixBase)): raise InputError("⚠ الرموز لحد 4×4")
         if opn in ('qr', 'gs', 'diag', 'exp', 'angle') or (opn == 'eig' and A.rows > 2): raise InputError("⚠ الأرقام بس هنا")
-    st = [_st("A", ('m', _tex(A)))]
+    st = [_st("المصفوفة", ('m', _tex(A)))]
     two = ('add', 'sub', 'mul', 'dot', 'cross', 'angle', 'proj', 'solve', 'gs2')
     if opn in two:
         if len(ops) < 2: raise InputError("⚠ محتاج مصفوفتين، افصل بينهم بفاصلة")
-        B = ops[1]; st.append(_st("B", ('m', _tex(B))))
+        B = ops[1]; st[0].update(t="المصفوفة الأولى", ar="المصفوفة الأولى", en="المصفوفة الأولى"); st.append(_st("المصفوفة الثانية", ('m', _tex(B))))
     if opn == 'eval':
         return _res("نتيجة", st[:0] + [_st("التعبير", ('m', _tex(A)))], A)
     if opn == 'add':
@@ -236,7 +236,8 @@ def run(op, text):
         if A.rows == 1: d = A[0, 0]
         elif A.rows == 2:
             d = A[0, 0] * A[1, 1] - A[0, 1] * A[1, 0]
-            st.append(_st("ad−bc", ('m', _fx(A[0, 0]) + r"\cdot" + _fx(A[1, 1]) + "-" + _fx(A[0, 1]) + r"\cdot" + _fx(A[1, 0]))))
+            st.append(_st("قاعدة المحدد 2×2", ('t', "المحدد = حاصل ضرب القطر الرئيسي − حاصل ضرب القطر الثانوي"), ('m', r"\begin{vmatrix}a&b\\c&d\end{vmatrix}=ad-bc")))
+            st.append(_st("نعوّض بالقيم", ('m', _fx(A[0, 0]) + r"\cdot" + _fx(A[1, 1]) + "-" + _fx(A[0, 1]) + r"\cdot" + _fx(A[1, 0]) + "=" + _fx(d))))
         else:
             tm = []
             for j in range(A.cols):
@@ -245,7 +246,7 @@ def run(op, text):
             st.append(_st("فك الصف 1", ('m', "".join(tm))))
             d = sp.simplify(A.det())
         d = sp.simplify(A.det()) if A.rows > 2 else sp.simplify(d)
-        return _res("det(A)", st + [_st("det", ('m', "|A|=" + _fx(d)))], d)
+        return _res("det(A)", st + [_st("الناتج", ('m', "|A|=" + _fx(d)))], d)
     if opn == 'rref':
         R, piv = _rref(A, st)
         return _res("RREF", st, R, "⚠" if A.free_symbols else "")
@@ -255,7 +256,7 @@ def run(op, text):
     if opn == 'inv':
         _sq(A)
         d = A.det()
-        st.append(_st("det", ('m', "\\det A=" + _fx(d))))
+        st.append(_st("الناتج", ('m', "\\det A=" + _fx(d))))
         if sp.simplify(d) == 0: return dict(ok=False, title="A⁻¹", steps=st, result="⚠ det = 0", latex="", check="", error=True, err_raw="det=0")
         if A.free_symbols:
             adj = A.adjugate().applyfunc(sp.factor)
