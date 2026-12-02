@@ -168,6 +168,28 @@ function kbPress(el){var c=el;while(c&&!(c.className&&String(c.className).match(
   out.push(['replayed',String(LAST.result).indexOf('Integral')>=0]);
   mf.setValue('\\Gamma\\left(2\\right)');onType();window.LAST=null;solve();
   out.push(['gamma2-after',await waitLast('Gamma(2)')?LAST.result:'TIMEOUT']);
+  // beta.5: picking a saved function from the dialog inserts ONLY name + empty parens,
+  // cursor inside (placeholder selected), in math mode — no definition dump. Then typing
+  // the value between the parens and solving computes the call.
+  mf.setValue('');onType();
+  fnDlg();await W(250);
+  var fd2=document.getElementById('fdlg');
+  var rowtx=deepFind(fd2,function(e){return e.className=='udtx'&&e.textContent.indexOf('Gamma')==0})[0];
+  out.push(['pick-row',!!rowtx]);
+  if(rowtx){rowtx.click();await W(300)}
+  out.push(['pick-closed',fd2.style.display=='none']);
+  out.push(['pick-math-mode',!TXT]);
+  var _e1='';try{_e1=E()}catch(e){}
+  out.push(['pick-nodump',_e1.indexOf('integral')<0&&_e1.indexOf('=')<0]);
+  out.push(['pick-name',_e1]);
+  var _sel='';try{_sel=mf.getValue(mf.selection,'latex')}catch(e){}
+  out.push(['pick-cursor',/placeholder/.test(_sel)]);
+  mf.executeCommand(['typedText','2',{simulateKeystroke:true}]);await W(200);
+  var _e2='';try{_e2=E()}catch(e){}
+  out.push(['pick-typed',_e2]);
+  window.LAST=null;solve();
+  out.push(['pick-call',await waitLast('Gamma(2)')]);
+  out.push(['pick-gamma2',LAST?LAST.result:'null']);
  }catch(e){out.push(['FATAL',String(e)])}
  var p=document.createElement('pre');p.id='out';p.textContent=JSON.stringify(out);document.body.appendChild(p);
 })();
