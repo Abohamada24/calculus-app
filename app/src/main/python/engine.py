@@ -64,6 +64,12 @@ def norm(s):
         s = s.replace(k, v)
     for a_, b_ in (('×', '*'), ('÷', '/'), ('−', '-'), ('–', '-'), ('√', 'sqrt'), ('π', 'pi'), ('∞', 'oo'),
                    ('·', '*'), ('≤', '<='), ('≥', '>='), ('θ', 'theta'), ('φ', 'phi'), ('ρ', 'rho'), ('ω', 'omega'),
+                   ('α', 'alpha'), ('β', 'beta'), ('γ', 'gamma'), ('δ', 'delta'), ('ε', 'eps'), ('λ', 'lam'),
+                   ('μ', 'mu'), ('σ', 'sigma'), ('τ', 'tau'),
+                   ('Α', 'Alpha'), ('Β', 'Beta'), ('Γ', 'Gamma'), ('Δ', 'Delta'), ('Ε', 'Epsilon'), ('Ζ', 'Zeta'),
+                   ('Η', 'Eta'), ('Θ', 'Theta'), ('Ι', 'Iota'), ('Κ', 'Kappa'), ('Λ', 'Lambda'), ('Μ', 'Mu'),
+                   ('Ν', 'Nu'), ('Ξ', 'Xi'), ('Ο', 'Omicron'), ('Π', 'Pi'), ('Ρ', 'Rho'), ('Σ', 'Sigma'),
+                   ('Τ', 'Tau'), ('Υ', 'Upsilon'), ('Φ', 'Phi'), ('Χ', 'Chi'), ('Ψ', 'Psi'), ('Ω', 'Omega'),
                    ('"', ''), ('\u200f', ''), ('\u200e', ''), ('[', '(') if False else ('\u00a0', ' ')):
         s = s.replace(a_, b_)
     s = s.strip()
@@ -206,7 +212,8 @@ def _check_words(s):
     _allow = set(_safe_globals()) | set(_OPW) | set(_FNW) | {'of', 'from', 'to', 'the', 'wrt', 'Gam', 'prod', 'arcsin', 'arccos', 'arctan', 'asin', 'acos', 'atan', 'Heaviside', 'DiracDelta', 'sinc', 'int', 'integral', 'sum', 'sgn', 'abs', 'ln', 'e', 'cosec', 'ceil', 'round', 'log10', 'log2', 'cbrt', 'mod', 'Mod', 'sqrt', 'dx', 'dy', 'dz', 'dt', 'du', 'left', 'right', 'frac', 'cdot', 'operatorname', 'mathrm', 'text'}
     for m in re.finditer(r'(?<![A-Za-z_0-9])([A-Za-z]{2,})\s*\(', s):
         w = m.group(1)
-        if w not in _allow and not re.fullmatch(r'D\d_.*', w) and w not in DEFS:
+        if w not in _allow and not re.fullmatch(r'D\d_.*', w) and w not in DEFS \
+                and not re.match(r'^\s*[A-Za-zΑ-Ωα-ω][\wΑ-Ωα-ω]*\s*\([^)]*\)\s*=', s):
             raise InputError("⚠ %s مش دالة معروفة" % w)
     for m in re.finditer(r'(?<![A-Za-z_0-9])([fgh])\s*\(', s):
         if m.group(1) not in DEFS and '=' not in s:
@@ -262,7 +269,9 @@ def PR(s):
 def P(s):
     import re
     s = norm(s)
-    s = re.sub(r'(?<![A-Za-z_])(?:gamma|Gamma)\s*\(', 'Gam(', s)
+    for _gn in ('gamma', 'Gamma'):
+        if _gn not in DEFS:
+            s = re.sub(r'(?<![A-Za-z_])%s\s*\(' % _gn, 'Gam(', s)
     if DEFS:
         for name in DEFS:
             s = re.sub(r"(?<![A-Za-z])%s('{1,3})\(" % re.escape(name), lambda m: 'D%d_%s(' % (len(m.group(1)), name), s)
@@ -289,13 +298,26 @@ def P(s):
     return r
 
 def define(text):
-    """f(x)=x^2+1  أو  g(x,y)=x*y"""
+    """f(x)=x^2+1  أو  g(x,y)=x*y  أو  Γ(α)=...  — الأسماء والمتغيرات ممكن تبقى حروف يونانية،
+    والطرف الأيمن ممكن يجي بصيغة التكامل النصية integral of .. from .. to .. (من حقل الإدخال)."""
     import re
-    m = re.match(r"^\s*([A-Za-z]\w*)\s*\(\s*([A-Za-z][\w\s,]*)\)\s*=\s*(.+)$", text)
-    if not m or m.group(1) in FUNCS:
+    m = re.match(r"^\s*([A-Za-zΑ-Ωα-ω][\wΑ-Ωα-ω]*)\s*\(\s*([A-Za-zΑ-Ωα-ω][\w\s,Α-Ωα-ω]*)\)\s*=\s*(.+)$", text)
+    if not m:
         return None
-    name = m.group(1); args = tuple(sp.Symbol(a.strip()) for a in m.group(2).split(','))
-    expr = P(m.group(3))
+    name = norm(m.group(1))
+    if name in FUNCS:
+        return None
+    args = tuple(sp.Symbol(norm(a.strip())) for a in m.group(2).split(','))
+    rhs = m.group(3)
+    _im = re.match(r"(?is)^\s*integral\s+(?:of\s+)?(.+?)\s+from\s+(.+?)\s+to\s+(.+?)\s*d\s*([a-z])\s*$", rhs)
+    if _im:
+        expr = sp.Integral(P(_im.group(1)), (sp.Symbol(_im.group(4)), P(_im.group(2)), P(_im.group(3))))
+    else:
+        _im2 = re.match(r"(?is)^\s*integral\s+(.+?)\s*d\s*([a-z])\s*$", rhs)
+        if _im2:
+            expr = sp.Integral(P(_im2.group(1)), sp.Symbol(_im2.group(2)))
+        else:
+            expr = P(rhs)
     DEFS[name] = (args, expr)
     return name, args, expr
 

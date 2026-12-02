@@ -658,7 +658,7 @@ def smart(text, opts=None):
             if _bd is None and len(_args) == 2:
                 return dict(route='diff', args=(_args[0].strip(), 1))
     # تعريف دالة
-    d = E.define(raw) if re.match(r"^\s*[A-Za-z]\w*\s*\([^)]*\)\s*=", raw) and not re.search(r"y'", raw) else None
+    d = E.define(raw) if re.match(r"^\s*[A-Za-zΑ-Ωα-ω][\wΑ-Ωα-ω]*\s*\([^)]*\)\s*=", raw) and not re.search(r"y'", raw) else None
     if d:
         name, args, expr = d
         return dict(ok=True, title="تعريف دالة", steps=[f"تم تعريف {name}({', '.join(map(str, args))}) = {S(expr)}", f"دلوقتي تقدر تكتب {name}(3) أو {name}'(x) أو {name}(x)+1"], result=f"{name}({', '.join(map(str, args))}) = {S(expr)}", check="", kind='define')
@@ -803,10 +803,27 @@ def _assign(st):
     return dict(ok=True, title="تخزين متغيّر", steps=[], result=f"{name} = {S(v)}", check="")
 
 
+def _doit_budget(v, secs=6):
+    """تقييم رمزي (doit) بسقف وقت: تكاملات/مجاميع صعبة ممكن تعلّق — عند السقف نسيب الصيغة زي ما هي والناتج الرقمي بيتجاب بـ N."""
+    import threading, ctypes
+    box = {}
+    def w():
+        try: box['r'] = v.doit()
+        except BaseException: pass
+    th = threading.Thread(target=w, daemon=True)
+    th.start(); th.join(secs)
+    if th.is_alive():
+        try: ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(th.ident), ctypes.py_object(E._Deadline))
+        except Exception: pass
+        return v
+    return box.get('r', v)
+
 def calc(text):
     v = P(text)
     if sp.Symbol('i') in v.free_symbols and v.free_symbols <= {sp.Symbol('i')}:
         v = v.subs(sp.Symbol('i'), sp.I)
+    if not v.free_symbols and v.has(sp.Integral, sp.Sum, sp.Product, sp.Limit, sp.Derivative):
+        v = _doit_budget(v)
     if v.has(sp.I) and not v.free_symbols - {sp.I}:
         ex = sp.expand(v)
         if ex.has(sp.Pow) or ex.has(sp.exp):
