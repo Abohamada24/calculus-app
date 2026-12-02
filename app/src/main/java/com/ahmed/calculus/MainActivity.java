@@ -79,6 +79,10 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void openUrl(String url) {
+            try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))); } catch (Throwable e) { }
+        }
+        @JavascriptInterface
         public void aiRequest(final int id, final String url, final String hdrs, final String body) {
             new Thread(new Runnable() { public void run() {
                 int st = 0;
