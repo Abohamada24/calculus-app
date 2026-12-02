@@ -12,7 +12,9 @@ want = {'tin-exists': [True], 'caret-var': ['#d33'], 'conv-plo': [True], 'conv-p
         'tabs': ['123:1 ∞≠∈:1 abc:1 αβγ:1'], 'txt-mf': [True], 'txt-mlvk': [True], 'abc-gone': [True], 'gpad-gone': [True],
         'txt-roundtrip': ['f(x,y)=x^2*y'], 'txt-routine': ['routine crit(f) = d/dx f ; solve $1 = 0'],
         'scanbox-open': [True], 'scanfix-mf': [True], 'scanfix-mlvk': [True], 'zkb': ['OK'], 'zfix': ['OK'],
-        'scanfix-roundtrip': ['x^2+sin(x)'], 'mq-no-mlvk': [True], 'uq-syskb': [True]}
+        'scanfix-roundtrip': ['x^2+sin(x)'], 'mq-no-mlvk': [True], 'uq-syskb': [True],
+        'bar-exists': [True], 'fn-saved': [1], 'done-hides-kb': [True], 'plot-focus': [True], 'plot-kb': [True],
+        'plot-go': [1], 'x-hides-kb': [True], 'tap-out': [True], 'scan-accept': [1]}
 bad = [(k, rows.get(k), v) for k, v in want.items() if rows.get(k) != v]
 for b in bad: print('FAIL', b)
 print('ui_suite %d/%d' % (len(want) - len(bad), len(want))); sys.exit(1 if bad else 0)
