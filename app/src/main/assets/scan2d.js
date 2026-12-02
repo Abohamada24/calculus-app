@@ -146,7 +146,34 @@ function finish(s){
 function splitTop(s){var d=0,o=[],c='';for(var i=0;i<s.length;i++){var ch=s[i];if(ch=='(')d++;else if(ch==')')d--;if(ch==','&&d==0){o.push(c);c=''}else c+=ch}o.push(c);return o}
 function conv(t){var out='',i=0;while(i<t.length){var c=t[i];if(c==MK.sqrt||c==MK.root){var isRoot=c==MK.root,j=i+1;if(t[j]!='('){out+=c;i++;continue}var d=0,k=j;for(;k<t.length;k++){if(t[k]=='(')d++;else if(t[k]==')'){d--;if(d==0)break}}
    var inner=t.slice(j+1,k);if(isRoot){var cs=splitTop(inner);out+='root('+conv(cs[0])+','+conv(cs.slice(1).join(','))+')'}else out+='sqrt('+conv(inner)+')';i=k+1}else{out+=c;i++}}return out}
-function engine(s){s=conv(s);s=s.replace(/(arcsin|arccos|arctan|sin|cos|tan|ln|log)([a-z0-9]+(?:\^\([^()]*\))?)/g,function(_,f,a){return f+'('+a+')'});
+/* A power on a function name in print (sec²x, cos³3x) first glues to the function
+   token (sec^(2)x). The convention here puts the power after the argument:
+   sec(x)^2. Bare arguments stop at a differential (sec^(2)xdy -> sec(x)^2dy) and
+   at another function name; a bare argument carrying its own exponent is left
+   alone (ambiguous), as is a function with no argument at all. */
+var FNS=['arcsinh','arccosh','arctanh','arccoth','arcsech','arccsch','arcsin','arccos','arctan','arccot','arcsec','arccsc','sinh','cosh','tanh','coth','sech','csch','sin','cos','tan','cot','sec','csc','ln','log','exp'];
+function fnpow(s){var out='',i=0,n=s.length;
+ while(i<n){var fn=null;
+  for(var f=0;f<FNS.length;f++){var w=FNS[f];if(s.startsWith(w,i)&&s.substr(i+w.length,2)==='^('){fn=w;break}}
+  if(!fn){out+=s[i];i++;continue}
+  var j=i+fn.length+2,d=1,k=j;
+  for(;k<n;k++){if(s[k]=='(')d++;else if(s[k]==')'){d--;if(d===0)break}}
+  if(d!==0||k+1>=n){out+=s[i];i++;continue}
+  var N=s.slice(j,k),rest=k+1;
+  if(s[rest]==='('){var d2=0,m=rest;for(;m<n;m++){if(s[m]=='(')d2++;else if(s[m]==')'){d2--;if(d2===0)break}}
+   if(d2!==0){out+=s[i];i++;continue}
+   out+=fn+s.slice(rest,m+1)+'^('+N+')';i=m+1;continue}
+  var run=/^[a-z0-9.]+/.exec(s.slice(rest));
+  if(!run||/^[a-z0-9.]+\^\(/.test(s.slice(rest))){out+=s[i];i++;continue}
+  run=run[0];if(/^d[a-z]/.test(run)){out+=s[i];i++;continue}
+  var cut=run.length;
+  for(var q=1;q<run.length;q++){var tail=run.slice(q),isfn=/^d[a-z]/.test(tail);
+   if(!isfn)for(var f2=0;f2<FNS.length;f2++){if(tail.indexOf(FNS[f2])===0){isfn=true;break}}
+   if(isfn){cut=q;break}}
+  if(cut===0){out+=s[i];i++;continue}
+  out+=fn+'('+run.slice(0,cut)+')^('+N+')';i=rest+cut}
+ return out}
+function engine(s){s=conv(s);s=fnpow(s);s=s.replace(/(arcsinh|arccosh|arctanh|arcsin(?!h)|arccos(?!h)|arctan(?!h)|sinh|cosh|tanh|sin(?!h)|cos(?!h)|tan(?!h)|ln|log)([a-z0-9]+(?:\^\([^()]*\))?)/g,function(_,f,a){return f+'('+a+')'});
  // a variable or number glued to a function (xsin(x), 2arctan(x)) needs an explicit product; arc/hyperbolic names are matched whole first so they are never cut
  return s.replace(/(arcsinh|arccosh|arctanh|arccoth|arcsech|arccsch|arcsin|arccos|arctan|arccot|arcsec|arccsc|sinh|cosh|tanh|coth|sech|csch|sin|cos|tan|cot|sec|csc|ln|log|sqrt)\(/g,function(m,f,off,str){return(off>0&&/[a-z]/i.test(str[off-1])?'*':'')+m})}
 function hasBar(S_){var xs=S_.map(function(u){return u.b[2]}),x0=S_.map(function(u){return u.b[0]});var span=Math.max.apply(null,xs)-Math.min.apply(null,x0);return S_.some(function(t){return isBar(t)&&W_(t)>=6&&W_(t)>=0.4*span})}
@@ -261,6 +288,6 @@ function readImage0(gray,W,H,bank,opt){opt=opt||{};
  bands(items,W,H).forEach(function(bd){ctx.n=0;ctx.sum=0;var raw=parse(ctx,bd.items,0);
   var bb=union(bd.items).b;res.push({raw:engine(raw),text:engine(finish(raw)),conf:ctx.n?ctx.sum/ctx.n:9,n:ctx.n,box:bb})});
  return res}
-root.SCAN2D={readImage:readImage,stripNum:stripNum,label:label};
+root.SCAN2D={readImage:readImage,stripNum:stripNum,label:label,_engine:engine,_finish:finish,_fnpow:fnpow};
 if(typeof module!='undefined')module.exports=root.SCAN2D;
 })(typeof window!='undefined'?window:globalThis);
