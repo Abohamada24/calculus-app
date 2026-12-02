@@ -14,7 +14,12 @@ want = {'tin-exists': [True], 'caret-var': ['#d33'], 'conv-plo': [True], 'conv-p
         'scanbox-open': [True], 'scanfix-mf': [True], 'scanfix-mlvk': [True], 'zkb': ['OK'], 'zfix': ['OK'],
         'scanfix-roundtrip': ['x^2+sin(x)'], 'mq-no-mlvk': [True], 'uq-syskb': [True],
         'bar-exists': [True], 'fn-saved': [1], 'done-hides-kb': [True], 'plot-focus': [True], 'plot-kb': [True],
-        'plot-go': [1], 'x-hides-kb': [True], 'tap-out': [True], 'scan-accept': [1]}
+        'plot-go': [1], 'x-hides-kb': [True], 'tap-out': [True], 'scan-accept': [1],
+        'def-text': ['Gamma(alpha)=integral of e^(-t)t^(alpha-1) from 0 to oo dt'], 'def-done': [True],
+        'def-title': [True, True], 'def-noeval': [True], 'def-stored': [True],
+        'def-dlg': [True], 'dlg-xb': [True], 'def-dlg-closed': [True],
+        'call-done': [True], 'gamma2': ['1'], 'wipe-done': [True], 'wiped': [True],
+        'replay-done': [True], 'replayed': [True], 'gamma2-after': ['1']}
 bad = [(k, rows.get(k), v) for k, v in want.items() if rows.get(k) != v]
 for b in bad: print('FAIL', b)
 print('ui_suite %d/%d' % (len(want) - len(bad), len(want))); sys.exit(1 if bad else 0)
