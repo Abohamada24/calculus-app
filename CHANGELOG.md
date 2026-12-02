@@ -1,3 +1,8 @@
+## v0.40.0-beta.3
+- Fix Ahmed's blocker on beta.2: on screens using the math keypad there was no way to save or to close the keypad. The old QWERTY pads had a ✓ (save/done) and ✕ (close); the math keypad has neither, so on the Functions screen a definition could be typed but not saved, and the keypad could not be dismissed.
+- New: a small action bar above the math keypad whenever it is open: ✓ does the screen's own save/run action (define the function in Functions/text edit, run Plot on the Plot screen, accept the text in the scan edit box) and closes the keypad; ⌄ just closes the keypad. Tapping anywhere outside the keypad also closes it. The Android back button already closed it.
+- Tests: the UI suite grows to 37 checks with real end-to-end flows: type a function definition and save it via ✓ (solve called once, keypad closes), run Plot via ✓ from the plot field, close via ⌄ without running, dismiss by tapping outside, accept scan text via ✓. The 0.39.0 build scores 14/37; this build scores 37/37.
+
 ## v0.40.0-beta.2
 - Keypad, corrected per Ahmed: the Numeric math keypad (the one with the 123 / symbols / abc / greek tabs) is now the single keypad on every screen outside the main calculator: Functions definitions, Plot (function, from/to, shade, 3D range), text-edit mode, and the scan-text edit box. The main calculator's own keypad is unchanged in the normal input, differential equations and transforms. The two QWERTY pads are removed.
 - Numeric fields on the Plot screen and the scan-text edit box are now math boxes, so the same keypad types into them; their stored text is unchanged (round-trip tested, including -3,3,-3,3 and routine definitions).
