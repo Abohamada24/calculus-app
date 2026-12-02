@@ -1067,7 +1067,7 @@ def exec_route(route, args, kind_hint=None):
         r = E.integral(a, b or None, c or None)
         if not r.get('ok') and b:
             try:
-                f = P(a); v = sp.Integral(f, (x, P(b), P(c))).evalf(15)
+                f = P(a); v = sp.Integral(f, (E.autovar(f), P(b), P(c))).evalf(15)
                 r = dict(ok=True, title="تكامل محدد (عددي)", steps=r.get('steps', []) + ["الحل الرمزي مش متاح، فبنحسب التكامل عددياً (mpmath)"], result="≈ " + str(v), check="حل تقريبي")
             except Exception:
                 pass

@@ -1249,6 +1249,21 @@ def integral(expr, a=None, b=None):
         raise ex
     f = P(expr); x = autovar(f)
     A, B = P(a), P(b)
+    _params = sorted([q for q in f.free_symbols if q != x], key=lambda z: z.name)
+    def _pos_try():
+        # متغير التكامل هو اللي في d__ بس؛ أي حرف تاني ثابت (زي s في لابلاس). لو المسار العادي
+        # وصل لمتباعد/فشل مع وجود ثوابت رمزية، نحاول بافتراض الثوابت موجبة (شرط التقارب المعتاد)
+        # ونعلن الافتراض ده صراحة في الخطوات.
+        if not _params: return None
+        try:
+            _sub = {q: sp.Symbol(q.name, positive=True) for q in _params}
+            _Rp, _eRp = _run_capped(lambda: sp.integrate(f.subs(_sub), (x, A.subs(_sub), B.subs(_sub))), 8)
+            if _eRp is None and _Rp is not None and not (_Rp.has(sp.Integral) or _Rp.has(sp.Piecewise) or _Rp.has(sp.meijerg) or _Rp.has(sp.zoo, sp.nan, sp.oo, -sp.oo)):
+                _cn = '، '.join(S(q) + ' > 0' for q in _params)
+                return dict(ok=True, title="تكامل محدد", steps=[f"المطلوب: ∫ {S(f)} d{x} من {a} إلى {b}", f"متغير التكامل {x} والباقي ثوابت. بافتراض {_cn} (شرط التقارب): الناتج {S(_Rp)}"], result=S(_Rp), check="حل بافتراض موجبية الثوابت")
+        except Exception:
+            pass
+        return None
     _rt = _tricks_try(f, x, A, B)
     if _rt is None:
         try:
@@ -1275,6 +1290,8 @@ def integral(expr, a=None, b=None):
         num = None
     r, ex = _run_capped(lambda: _integral_sym(expr, a, b), 4)
     if r is not None and r.get('ok') and re.search(r'∞|zoo|nan', str(r.get('result'))) and not str(r.get('result')).startswith('≈'):
+        _pt = _pos_try()
+        if _pt is not None: return _pt
         if re.fullmatch(r'-?∞|zoo|nan', str(r.get('result')).strip()):
             r['result'] = 'التكامل متباعد (القيمة ' + str(r['result']) + ')'
         else:
@@ -1306,6 +1323,8 @@ def integral(expr, a=None, b=None):
         if nerr is not None and nerr > 1e-8:
             st.append(f"الخطأ ± {_mp.nstr(nerr, 2)}")
         return dict(ok=True, title="تكامل محدد (عددي)", steps=st, result="≈ " + txt, check="")
+    _pt2 = _pos_try()
+    if _pt2 is not None: return _pt2
     return dict(ok=False, title="تكامل", steps=[], result="مقدرتش أحسب التكامل ده، لا رمزياً ولا عددياً (ممكن يكون متباعد).", check="")
 
 def _gl(n):
