@@ -1,3 +1,8 @@
+## v0.35.0-dev
+- Feedback log: the app records every solve, scan and AI call on the device. From the Reports tile in the menu you can turn on sending (off by default): only failed operations and scans you corrected by hand are sent to the developer, with the problem text and the failure reason, plus plain counts. No photos, no account, no device id, no personal data. Sent entries are never re-sent, the log can be cleared from the same dialog, and no internet or any error stays silent.
+- Reports tile shows the sending state and how many entries are waiting, with send-now, on/off and clear-log buttons. Sending is a single POST to a Google Form; nothing else leaves the device.
+- Tests: fb_suite (buffer cap and truncation, opt-in gating, failures-only payload with counts, drop-on-success and keep-on-error, offline silence, payload size cap, no-cors POST to the form only, hook presence in engine/scan/AI paths, no image data in the log).
+
 ## v0.34.0-dev
 - Update check: on app start the app asks GitHub whether a newer release exists (one plain request to the public releases API, no account and no user data). If there is one, a dialog shows what is new with a direct APK download button and a link to the Releases page. No internet or any error: it stays silent and offline use is unaffected. A version you dismiss is not shown again; the check can be switched off from the Update tile in the menu, which also has a check-now button.
 - Tests: upd_suite (mock releases responses: newer, same, older, malformed, no internet; dismiss and off-switch behavior; version compare; APK asset pick).
