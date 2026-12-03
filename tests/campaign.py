@@ -5,6 +5,7 @@ import api, engine as E
 mp.mp.dps = 25
 x = E.x
 def run(q):
+    api.precompute_clean()  # الحارس بيحاكي الموبايل: أول حساب بعد live يقتل الخيوط اليتيمة
     r = json.loads(api.run('smart', q, '', '', ''))
     if not r.get('ok') and r.get('err_raw'): r['result'] = r['result'] + ' ' + r['err_raw']
     return r
@@ -116,11 +117,27 @@ case('subscript', 'x2', 'x2', lambda r: r['ok'])
 case('equation', '6x-2=3', '6x - 2 = 3', lambda r: r['ok'] and '5/6' in r['result'])
 case('integral-indefinite', 'empty-bounds 5 dx', 'integral 5 dx', lambda r: r['ok'] and '5·x' in r['result'])
 case('limit', 'phone 2x/(2x-1)', 'lim x->0 ((2x)/(2x-1))', num(0))
-def live(q): return json.loads(api.run_limited('live', q, '', '', '', 5))
-case('live', 'live solves equation', '6x-2=3', lambda r: (lambda l: l['ok'] and '5/6' in l['result'])(live('6x-2=3')))
-case('live', 'live half-typed returns not-ok (UI ignores it)', 'x^2+', lambda r: (lambda l: l['ok'] is False)(live('x^2+')))
-case('live', 'live huge exponent no hang', '(x+1)^5000', lambda r: (lambda l: not l['ok'])(live('(x+1)^5000')))
-case('live', 'live timeout is silent', 'integral sin(x)^50 dx', lambda r: (lambda l: l.get('live_skip') or l['ok'])(live('integral sin(x)^50 dx')))
+def live(q):
+    r = json.loads(api.run_limited('live', q, '', '', '', 5))
+    # عزل الحالات: خيط live اتجاوز مهتلّه بينسخ خيوط حساب فرعية (capped) بتفضل شغالة وتسحب المعالج
+    # من الحالات اللي بعدها. نكرر القتل لحد ما ميفضلش ولا خيط حي (القتل بينزل شجرة الخيوط بالتدريج).
+    import ctypes, threading as _th
+    for _round in range(8):
+        alive = [t for t in _th.enumerate() if t is not _th.current_thread() and t.is_alive()]
+        if not alive: break
+        E._kill_compute()
+        for t in alive:
+            try: ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(t.ident), ctypes.py_object(E._Deadline))
+            except Exception: pass
+            t.join(2)
+    return r
+# حالات live بتقود نفسها عبر live() (نفس مسار run_limited بتاع الموبايل)؛ بادئة SKIP: تمنع المنفّذ
+# من تشغيل الاستعلام مسبقاً عبر run() غير المحدود على الخيط الرئيسي (تشغيل لا يفعله الموبايل أبداً
+# وكان يسمّم العملية بحالة مفسّر لاصقة بعد قتل منتصف-الحساب — راجع CHANGELOG beta.9).
+case('live', 'live solves equation', 'SKIP:6x-2=3', lambda r: (lambda l: l['ok'] and '5/6' in l['result'])(live('6x-2=3')))
+case('live', 'live half-typed returns not-ok (UI ignores it)', 'SKIP:x^2+', lambda r: (lambda l: l['ok'] is False)(live('x^2+')))
+case('live', 'live huge exponent no hang', 'SKIP:(x+1)^5000', lambda r: (lambda l: not l['ok'])(live('(x+1)^5000')))
+case('live', 'live timeout is silent', 'SKIP:integral sin(x)^50 dx', lambda r: (lambda l: l.get('live_skip') or l['ok'])(live('integral sin(x)^50 dx')))
 # --- v0.6.13: auto plots, exact tidy results, live speed
 def curves_of(q):
     return json.loads(api.run_limited('live', q, '', '', '', 8))
@@ -174,6 +191,12 @@ case('call-def', 'sum body numeric', '1+1', _defcall(['S1(n)=SERIES|k|1|n|k'], '
 case('call-def', 'sum body symbolic', '1+1', _defcall(['S1(n)=SERIES|k|1|n|k'], 'S1(n)', lambda r: r['ok'] and r['result'].replace(' ', '') == 'n·(n+1)/2'))
 case('call-def', 'limit body', '1+1', _defcall(['H2(x)=lim u->0 sin(u)/u'], 'H2(5)', lambda r: r['ok'] and r['result'] == '1'))
 case('plot', 'user-def t plot roots+intercept', '1+1', _defcall(['G(t)=t^2-3t'], 'plot G(t)', lambda r: 'جذور' in _steps_text(r) and '0 ، 3' in _steps_text(r) and 'f(0) = 0' in _steps_text(r) and 'غير معرّفة' not in _steps_text(r)))
+case('call-def', 'reserved C rejected', 'C(t)=t^2', lambda r: not r['ok'] and 'محجوز' in r['result'] and 'nCr' in r['result'])
+case('call-def', 'reserved lowercase c rejected', 'c(t)=t^2', lambda r: not r['ok'] and 'محجوز' in r['result'])
+case('call-def', 'reserved P rejected', 'P(t)=t^2', lambda r: not r['ok'] and 'محجوز' in r['result'] and 'nPr' in r['result'])
+case('call-def', 'reserved lowercase p rejected', 'p(t)=t^2', lambda r: not r['ok'] and 'محجوز' in r['result'])
+case('call-def', 'nCr intact after rejection', '1+1', lambda r: (lambda d: d['result'] == '120')(json.loads(api.run('smart', 'C(10,3)'))))
+case('call-def', 'routine reserved C rejected', 'routine C(x): x+1', lambda r: not r['ok'] and 'محجوز' in r['result'])
 case('call-def', 'kernel-only fallback', '1+1', _defcall(['K(t)=integral of e^(-s*t) from 0 to oo dt'], 'K(t^2)', lambda r: r['ok'] and r['result'].replace(' ', '') == '1/s'))
 case('call-def', 'gamma-style def', '1+1', _defcall(['Γ(α)=integral of e^(-t)*t^(α-1) from 0 to oo dt'], 'Γ(5)', lambda r: r['ok'] and r['result'] == '24'))
 case('call-def', 'no dump on call', '1+1', _defcall(_DL, 'L(t^2)', lambda r: 'Integral(' not in r['result']))
@@ -244,7 +267,7 @@ def _shadow_chk(r):
     finally:
         E.DEFS.clear(); E.DEFS.update(keep)
 case('call-def', 'shadow and restore', '1+1', _shadow_chk)
-case('live', 'live typical latency under 2s (desktop)', 'integral x^2*sin(x) dx', lambda r: (lambda t0, l: time.time() - t0 < 2 and l['ok'])(time.time(), curves_of('integral x^2*sin(x) dx')))
+case('live', 'live typical latency under 2s (desktop)', 'SKIP:integral x^2*sin(x) dx', lambda r: (lambda t0, l: time.time() - t0 < 2 and l['ok'])(time.time(), curves_of('integral x^2*sin(x) dx')))
 case('security-units', 'eval-escape', '__import__("os")', lambda r: not r['ok'])
 case('security-units', 'attr', '5 m.__class__', lambda r: not r['ok'])
 case('undefined', '1/0', '1/0', lambda r: 'zoo' not in r['result'] and 'غير معرّف' in r['result'])
@@ -363,14 +386,19 @@ def h(*a): raise TO()
 signal.signal(signal.SIGALRM, h)
 only = sys.argv[1].split(',') if len(sys.argv) > 1 else None
 rows = []; stats = {}
+import os as _os
+_namefilter = _os.environ.get('CASE')
 for cat, name, q, ck in CASES:
     if only and cat not in only: continue
+    if _namefilter and _namefilter not in name and cat != 'live': continue
     t = time.time(); st = 'PASS'; note = ''
     signal.alarm(25)
     try:
         if q.startswith('DEG:'):
             E.SESSION['angle'] = 'deg'; q = q[4:]
-        if q.startswith('LIVE:'):
+        if q.startswith('SKIP:'):
+            r = {'ok': True, 'result': ''}  # حالة ذاتية القيادة: الـlambda تنفّذ عبر مسار live نفسه
+        elif q.startswith('LIVE:'):
             k_, a_ = q[5:].split('|', 1); r = json.loads(api.run_limited('live', a_, k_, '', '', 8))
         else: r = run(q)
         if not ck(r): st = 'FAIL'; note = str(r.get('result'))[:70]
