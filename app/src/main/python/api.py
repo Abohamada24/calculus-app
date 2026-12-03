@@ -498,7 +498,7 @@ def _routine_route(raw):
         if not all(re.fullmatch(r'[A-Za-z]\w*', p) for p in params) or len(params) > 6:
             raise InputError("⚠ أسماء المتغيرات غلط")
         if not (1 <= len(steps) <= 10): raise InputError("⚠ الخطوات من 1 لـ 10")
-        if nm in E._safe_globals() or nm in E.FUNCS or nm in E.DEFS or nm.lower() in ('int', 'diff', 'lim', 'solve', 'sum', 'integral', 'routine', 'def', 'analyze', 'analyse'):
+        if nm in E._safe_globals() or nm in E.FUNCS or nm in E.DEFS or nm.lower() in ('int', 'diff', 'lim', 'solve', 'sum', 'integral', 'routine', 'def', 'analyze', 'analyse', 'c', 'p'):
             raise InputError("⚠ الاسم %s محجوز" % nm)
         return dict(route='routine', args=('def', nm, json.dumps([params, steps], ensure_ascii=False)))
     m = re.match(r'^\s*([A-Za-z]\w*)\s*\((.*)\)\s*$', raw, re.S)
@@ -1384,9 +1384,7 @@ def run_limited(kind, a="", b="", c="", d="", secs=22):
     inner = 'smart' if live else kind
     if live and b in ('laplace', 'ilaplace', 'ftrans', 'iftrans', 'ztrans', 'iztrans'): inner = b; b = ''
     if not live:
-        for t_ in list(_LIVE):
-            try: ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(t_.ident), ctypes.py_object(E._Deadline))
-            except Exception: pass
+        precompute_clean()
     box = {}
     def w():
         _TL.live = live
@@ -1413,6 +1411,15 @@ def run_limited(kind, a="", b="", c="", d="", secs=22):
 
 _LIVE = []
 _ACTIVE = []
+def precompute_clean():
+    # قبل أي حساب عادي (مش live): يقتل خيوط live القديمة وأي خيط حساب يتيم،
+    # زي ما بيحصل على الموبايل مع أول ضغطة بعد توقف الحساب المباشر.
+    import ctypes
+    for t_ in list(_LIVE):
+        try: ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(t_.ident), ctypes.py_object(E._Deadline))
+        except Exception: pass
+    E._kill_compute()
+
 def cancel_all():
     """زرار الإيقاف: يوقف كل الحسابات الشغالة فعلاً (استثناء داخل الخيوط)."""
     import ctypes
@@ -1421,7 +1428,7 @@ def cancel_all():
         if th.is_alive():
             try: ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(th.ident), ctypes.py_object(E._Deadline)); n += 1
             except Exception: pass
-    return n
+    return n + E._kill_compute()
 
 
 def warmup():

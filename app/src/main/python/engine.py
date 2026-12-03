@@ -217,8 +217,7 @@ def _check_power_size(s):
                 i_ -= 1
             base_ = pre[max(i_, 0):]
             if not re.search(r'[A-Za-z]', base_): continue
-            lim = 1000
-            if re.search(r'(?:tan|cot|sin|cos|sec|csc)\s*$', pre[:max(i_, 0)]) : lim = 1000000
+            lim = 1000  # بلا استثناء للدوال المثلثية: sin(x)^100000 ونحوها تعلّق التكامل/التفاضل (hang-guards)
         else:
             lim = 10000
         if e_ > lim: raise InputError("الأس كبير جداً على مقدار فيه متغير (الحد %d). صغّر الأس." % lim)
@@ -342,6 +341,8 @@ def define(text):
     name = norm(m.group(1))
     if name in FUNCS:
         return None
+    if name.lower() in ('c', 'p'):
+        raise InputError("⚠ الاسم %s محجوز (%s)" % (m.group(1), 'nCr' if name.lower() == 'c' else 'nPr'))
     args = tuple(sp.Symbol(norm(a.strip())) for a in m.group(2).split(','))
     rhs = m.group(3)
     _im = re.match(r"(?is)^\s*integral\s+(?:of\s+)?(.+?)\s+from\s+(.+?)\s+to\s+(.+?)\s*d\s*([a-z])\s*$", rhs)
@@ -1187,13 +1188,25 @@ def _integral_sym(expr, a=None, b=None):
     return out
 
 
+_CAPPED = []  # كل خيوط الحساب الحية (ومنها أحفاد _run_capped) عشان الإلغاء يوصلها كلها
+def _kill_compute():
+    # يقتل كل خيط حساب لسه شغال: _Deadline BaseException فسيمبي مش بيمسكه
+    import ctypes
+    n = 0
+    for th in list(_CAPPED):
+        if th.is_alive():
+            try: ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(th.ident), ctypes.py_object(_Deadline)); n += 1
+            except Exception: pass
+    _CAPPED[:] = [t for t in _CAPPED if t.is_alive()]
+    return n
 def _run_capped(fn, secs):
     import threading
     box = {}
     def w():
         try: box['r'] = fn()
         except BaseException as ex: box['e'] = ex
-    th = threading.Thread(target=w, daemon=True); th.start(); th.join(secs)
+    _CAPPED[:] = [t for t in _CAPPED if t.is_alive()]
+    th = threading.Thread(target=w, daemon=True); _CAPPED.append(th); th.start(); th.join(secs)
     if th.is_alive():
         try:
             import ctypes
@@ -1523,7 +1536,8 @@ def _run_limited(fn, secs):
     def w():
         try: box['r'] = fn()
         except BaseException as e: box['e'] = e
-    t = threading.Thread(target=w, daemon=True); t.start(); t.join(secs)
+    _CAPPED[:] = [q for q in _CAPPED if q.is_alive()]
+    t = threading.Thread(target=w, daemon=True); _CAPPED.append(t); t.start(); t.join(secs)
     if t.is_alive():
         try: ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(t.ident), ctypes.py_object(SystemExit))
         except Exception: pass
