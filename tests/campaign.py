@@ -384,6 +384,25 @@ case('transform-theorems', 'steps named rule (ln inverse)', 'LIVE:ilaplace|ln((s
 class TO(Exception): pass
 def h(*a): raise TO()
 signal.signal(signal.SIGALRM, h)
+# --- v0.40.1: weekly feedback bug classes (matrix eval, Gamma, laplace no-transform, typed integrals, piecewise, integral of user call)
+case('matrix', 'bare MAT eval', 'MAT[[1,2],[3,4]]', lambda r: r['ok'] and '1' in r['result'] and '4' in r['result'])
+case('matrix', 'MAT add', 'MAT[[1,2],[3,4]]+MAT[[5,6],[7,8]]', lambda r: r['ok'] and '6' in r['result'] and '12' in r['result'])
+case('matrix', 'MAT mul', 'MAT[[1,2],[3,4]]*MAT[[5,6],[7,8]]', lambda r: r['ok'] and '19' in r['result'] and '50' in r['result'])
+case('matrix', 'MATRIX pipe prefix', 'MATRIX|[[1,2],[3,4]]', lambda r: r['ok'] and '1' in r['result'])
+case('matrix', 'scalar times MAT', '2*MAT[[1,2],[3,4]]', lambda r: r['ok'] and '8' in r['result'])
+case('gamma', 'Gamma numeric', 'Gamma(5)', lambda r: r['ok'] and r['result'] == '24')
+case('gamma', 'Gamma half', 'Gamma(1/2)', lambda r: r['ok'] and close(val(r['result']), mp.sqrt(mp.pi)))
+case('gamma', 'Gamma symbolic kept', 'Gamma(n)', lambda r: r['ok'] and 'gamma' in r['result'].lower())
+case('laplace', 'tan no transform', 'laplace tan(t)', lambda r: r['ok'] and 'مفيش تحويل لابلاس' in r['result'])
+case('laplace', 't*tan no transform', 'laplace t*tan(t)', lambda r: r['ok'] and 'مفيش تحويل لابلاس' in r['result'])
+case('integral-definite', 'the-prefix typed', 'the integral of x^2 from 0 to 1', num(sp.Rational(1, 3)))
+case('integral-definite', 'bounds with var=', 'integral of x^2 from x=0 to x=1', num(sp.Rational(1, 3)))
+case('call-def', 'integral of user call dt', '1+1', _defcall(_DL, 'integral L(t^2) dt', lambda r: r['ok'] and r['result'].replace(' ', '') == '2·t/s^3+C'.replace(' ', '')))
+case('call-def', 'product with user call', '1+1', _defcall(_DL, 'integral x*L(1) dx', lambda r: r['ok'] and r['result'].replace(' ', '') == 'x^2/(2·s)+C'.replace(' ', '')))
+case('piecewise', 'cases define and eval', '1+1', _defcall([r'f(x) = \begin{cases} x^2 & x>0 \\ -x & x<=0 \end{cases}'], 'f(2)', lambda r: r['ok'] and r['result'] == '4'))
+case('piecewise', 'cases otherwise row', '1+1', _defcall([r'g(x) = \begin{cases} x^2 & x>0 \\ -x \end{cases}'], 'g(-3)', lambda r: r['ok'] and r['result'] == '3'))
+
+
 only = sys.argv[1].split(',') if len(sys.argv) > 1 else None
 rows = []; stats = {}
 import os as _os
