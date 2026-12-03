@@ -1189,31 +1189,49 @@ def _integral_sym(expr, a=None, b=None):
 
 
 _CAPPED = []  # كل خيوط الحساب الحية (ومنها أحفاد _run_capped) عشان الإلغاء يوصلها كلها
+import threading as _threading
+_TLS = _threading.local()  # مهلة الغطاء الحالي (وقت مطلق) — الأغطية المتداخلة ترثها
 def _kill_compute():
-    # يقتل كل خيط حساب لسه شغال: _Deadline BaseException فسيمبي مش بيمسكه
+    # يقتل كل خيط حساب لسه شغال: _Deadline BaseException فسيمبي مش بيمسكه.
+    # حقنة ممكن تتبلع من except فاضية جوه سيمبي، فبنكرر الحقن مع join محدود لحد ما يموت فعلاً.
     import ctypes
     n = 0
-    for th in list(_CAPPED):
-        if th.is_alive():
+    for _round in range(3):
+        alive = [th for th in _CAPPED if th.is_alive()]
+        if not alive: break
+        for th in alive:
             try: ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(th.ident), ctypes.py_object(_Deadline)); n += 1
             except Exception: pass
+        for th in alive: th.join(0.3)
     _CAPPED[:] = [t for t in _CAPPED if t.is_alive()]
     return n
 def _run_capped(fn, secs):
-    import threading
+    import threading, ctypes, time as _t
+    # الغطاء الداخلي ميعمرش أكتر من الغلاف بتاعه: لو احنا جوه غطاء، المهلة الفعلية أقلها الباقي من الغلاف
+    parent_end = getattr(_TLS, 'end', None)
+    if parent_end is not None:
+        secs = max(0.05, min(secs, parent_end - _t.time()))
     box = {}
+    my_end = _t.time() + secs
     def w():
+        prev = getattr(_TLS, 'end', None); _TLS.end = my_end
         try: box['r'] = fn()
         except BaseException as ex: box['e'] = ex
+        finally:
+            if prev is None: _TLS.__dict__.pop('end', None)
+            else: _TLS.end = prev
     _CAPPED[:] = [t for t in _CAPPED if t.is_alive()]
     th = threading.Thread(target=w, daemon=True); _CAPPED.append(th); th.start(); th.join(secs)
-    if th.is_alive():
-        try:
-            import ctypes
-            ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(th.ident), ctypes.py_object(_Deadline))
+    # عند انتهاء الوقت: احقن وانتظر موت الخيط بحدود، وكرر لو الحقنة اتبلعت — مفيش خيط يتيم يفضل ياكل المعالج
+    for _round in range(3):
+        if not th.is_alive(): break
+        try: ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(th.ident), ctypes.py_object(_Deadline))
         except Exception: pass
-        return None, 'timeout'
-    if 'e' in box: return None, box['e']
+        th.join(0.3)
+    if th.is_alive(): return None, 'timeout'
+    if 'e' in box:
+        if isinstance(box['e'], _Deadline): return None, 'timeout'
+        return None, box['e']
     return box['r'], None
 
 def _numeric_definite(f, x, A, B):
@@ -1531,19 +1549,30 @@ def _multi_numeric(f, spec):
 
 def _run_limited(fn, secs):
     """شغّل fn في thread ووقّفه لو عدّى الوقت (نرجع للحساب العددي)."""
-    import threading, ctypes
+    import threading, ctypes, time as _t
+    parent_end = getattr(_TLS, 'end', None)
+    if parent_end is not None:
+        secs = max(0.05, min(secs, parent_end - _t.time()))
     box = {}
+    my_end = _t.time() + secs
     def w():
+        prev = getattr(_TLS, 'end', None); _TLS.end = my_end
         try: box['r'] = fn()
         except BaseException as e: box['e'] = e
+        finally:
+            if prev is None: _TLS.__dict__.pop('end', None)
+            else: _TLS.end = prev
     _CAPPED[:] = [q for q in _CAPPED if q.is_alive()]
     t = threading.Thread(target=w, daemon=True); _CAPPED.append(t); t.start(); t.join(secs)
-    if t.is_alive():
-        try: ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(t.ident), ctypes.py_object(SystemExit))
+    for _round in range(3):
+        if not t.is_alive(): break
+        try: ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(t.ident), ctypes.py_object(_Deadline))
         except Exception: pass
-        t.join(1.0)
-        raise TimeoutError('slow')
-    if 'e' in box: raise box['e']
+        t.join(0.3)
+    if t.is_alive(): raise TimeoutError('slow')
+    if 'e' in box:
+        if isinstance(box['e'], _Deadline): raise TimeoutError('slow')
+        raise box['e']
     return box['r']
 
 def multi_integral(expr, spec):
