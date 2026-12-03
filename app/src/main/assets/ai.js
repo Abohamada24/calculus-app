@@ -177,11 +177,25 @@ function doAsk(prompt,img){
  var model=(c.m[c.p]||p.models[0]).trim()||p.models[0];
  var req;try{req=buildRequest(c.p,model,key,prompt,img)}catch(e){stat('provider?');return}
  busyOut();
- transport(req,function(r){
-  var _pin=img?'[image]':String(prompt).split('المسألة:\n').pop().slice(0,240),_mod=c.p+'/'+model;
-  if(!r||!r.status){if(window.FB)try{FB.op('fail','ai',_pin,'net',_mod)}catch(e){}showErr(AT('مفيش نت أو الاتصال اتقطع'));return}
-  if(r.status>=200&&r.status<300){var t=extractText(p.kind,r.body);if(t.ok){if(window.FB)try{FB.op('ok','ai',_pin,'',_mod)}catch(e){}showOut(t.text)}else{if(window.FB)try{FB.op('fail','ai',_pin,String(t.err||'empty'),_mod)}catch(e){}showErr(t.err=='empty'?AT('رد فاضي'):t.err)}}
-  else{var _er=errFor(r.status,r.body);if(window.FB)try{FB.op('fail','ai',_pin,'http '+r.status+': '+_er,_mod)}catch(e){}showErr(_er)}})}
+ var _pin=img?'[image]':String(prompt).split('المسألة:\n').pop().slice(0,240),_mod=c.p+'/'+model;
+ function failFinal(netMsg){
+  // الرجوع الأوفلاين: نفس المسألة على المحرك المحلي (مثلاً معكوس مصفوفة) بدل ما نسيب المستخدم من غير إجابة
+  if(!img&&window.call){var v=String(prompt).split('المسألة:\n').pop().trim();
+   if(v){try{call('smart',v,'','','',function(rs){var rr=null;try{rr=(typeof rs=='string')?JSON.parse(rs):rs}catch(e){}
+    if(rr&&rr.ok){showOut(AT('النت أو السيرفر مش متاحين — دي الإجابة من المحرك المحلي الأوفلاين')+':\n\n'+(rr.latex?('$$'+rr.latex+'$$'):String(rr.result||'')))}
+    else netMsg()});return}catch(e){}}}
+  netMsg()}
+ var attempt=function(n){
+  transport(req,function(r){
+   if(!r||!r.status){if(n<2){stat(AT('الشبكة متعثرة · بنحاول تاني'));setTimeout(function(){attempt(n+1)},n?3500:1200);return}
+    if(window.FB)try{FB.op('fail','ai',_pin,'net',_mod)}catch(e){}
+    failFinal(function(){showErr(AT('مفيش نت أو الاتصال اتقطع'))});return}
+   if(r.status>=200&&r.status<300){var t=extractText(p.kind,r.body);if(t.ok){if(window.FB)try{FB.op('ok','ai',_pin,'',_mod)}catch(e){}showOut(t.text)}else{if(window.FB)try{FB.op('fail','ai',_pin,String(t.err||'empty'),_mod)}catch(e){}showErr(t.err=='empty'?AT('رد فاضي'):t.err)}}
+   else if(r.status>=500){if(n<2){stat(AT('السيرفر فيه مشكلة · بنحاول تاني'));setTimeout(function(){attempt(n+1)},n?3500:1200);return}
+    var _er=errFor(r.status,r.body);if(window.FB)try{FB.op('fail','ai',_pin,'http '+r.status+': '+_er,_mod)}catch(e){}
+    failFinal(function(){showErr(_er)})}
+   else{var _er2=errFor(r.status,r.body);if(window.FB)try{FB.op('fail','ai',_pin,'http '+r.status+': '+_er2,_mod)}catch(e){}showErr(_er2)}})}
+ attempt(0)}
 
 var TRN={laplace:['تحويل لابلاس','t','s'],ilaplace:['معكوس تحويل لابلاس','s','t'],ftrans:['تحويل فورييه','t','ω'],iftrans:['معكوس تحويل فورييه','ω','t'],ztrans:['تحويل زد','n','z'],iztrans:['معكوس تحويل زد','z','n']};
 function P_TR(k,v){var t=TRN[k]||TRN.laplace;return 'احسب '+t[0]+' للمسألة دي خطوة بخطوة بالعربي. أول سطر وضّح تغيير المتغير: المتغير '+t[1]+' بيبقى '+t[2]+'. كل خطوة سطر قصير يبدأ برقم ومعه السبب، وأي رياضيات LaTeX بين $. آخر سطر: الناتج: $...$ على سطر لوحده. المسألة:\n'+v}
