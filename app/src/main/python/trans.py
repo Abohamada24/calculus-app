@@ -3,6 +3,7 @@
 import re
 import sympy as sp
 from engine import x, P, PR, S, InputError
+import engine as E
 import adv
 
 def _fx(e):
@@ -42,7 +43,8 @@ def laplace(expr):
         for pat, tx in tab:
             if g.match(pat) is not None or g == pat: rule = tx; break
         r = lap_core(p_, tt, s_)
-        r = sp.simplify(r) if r is not None else sp.Symbol('?')
+        if r is None: return _nolap(f, steps)
+        r = sp.simplify(r)
         if rule is None:
             fac = sp.Mul.make_args(g)
             if any(q.func == sp.exp for q in fac) and len(fac) > 1:
@@ -67,12 +69,19 @@ def laplace(expr):
     if _bad(res):
         w = lap_core(f, tt, s_)
         if w is not None and not _bad(w): res = sp.simplify(w)
+        else: return _nolap(f, steps)
     try:
         if sp.fraction(sp.together(f))[1].has(tt) and sp.simplify(f * tt).is_polynomial(tt) is not None and not sp.simplify(f * tt).has(1 / tt) and sp.denom(sp.together(f)).has(tt):
             steps.append(_st("القسمة على t", ('m', r"\mathcal{L}\left\{\frac{f(t)}{t}\right\}=\int_{s}^{\infty}F(u)\,du")))
     except Exception: pass
     return _res("تحويل لابلاس", steps, res, "تحقق: معكوس لابلاس يرجّع الدالة" if _chk_lap(res, f, s_, tt) else "")
 
+
+def _nolap(f, steps):
+    """فشل أو مهلة في حساب التحويل: رسالة واضحة بدل خانة فاضية أو رموز خام."""
+    steps = list(steps or [])
+    steps.append(_st("⚠ مفيش تحويل", ('t', "مفيش تحويل لابلاس للدالة دي: التكامل متباعد على [0, ∞) (زي tan(t) اللي عندها مقاربات رأسية عند π/2 + kπ) أو مالوش صيغة مغلقة معروفة.")))
+    return dict(ok=True, title="تحويل لابلاس", steps=steps, result="⚠ مفيش تحويل لابلاس للدالة دي", latex='', check="")
 
 def _bad(e):
     return e is None or e.has(sp.InverseLaplaceTransform) or e.has(sp.LaplaceTransform) or e.has(sp.Integral) or e.has(sp.nan) or e.has(sp.zoo)
@@ -154,20 +163,27 @@ def ilap_core(F, s_, tt, depth=0):
         if g is not None: return sp.simplify(-g / tt)
     return None
 
-def lap_core(f, tt, s_):
+def lap_core(f, tt, s_, _d=0):
+    # كل نداء sympy تقيل بسقف وقت (الميزانية بتتورث من السقف الخارجي): tan(t) وعيلتها
+    # كانت بتعلّق laplace_transform بلا نهاية بدل ما نرد "مفيش تحويل".
     r = None
-    try: r = sp.laplace_transform(f, tt, s_, noconds=True)
+    try:
+        r, _e = E._run_capped(lambda: sp.laplace_transform(f, tt, s_, noconds=True), 6)
+        if _e is not None: r = None
     except Exception: r = None
     if r is not None and not _bad(r): return r
-    # f = g/t  ->  تكامل G من s إلى ما لا نهاية
+    # f = g/t  ->  تكامل G من s إلى ما لا نهاية. بس لما يكون فيه t في المقام فعلاً
+    # (من غير الشرط ده tan(t) كانت بتتضاعف في t لانهائياً) وبعمق محدود.
     try:
-        k = sp.simplify(f * tt)
-        if k != f and not k.has(sp.Integral):
-            G = lap_core(sp.expand(k), tt, s_) if not (k.has(1 / tt)) else None
+        if _d >= 3 or not sp.fraction(sp.together(f))[1].has(tt): return r
+        k, _e2 = E._run_capped(lambda: sp.simplify(f * tt), 2)
+        if _e2 is not None: k = None
+        if k is not None and k != f and not k.has(sp.Integral):
+            G = lap_core(sp.expand(k), tt, s_, _d + 1) if not (k.has(1 / tt)) else None
             if G is not None:
                 u = sp.Symbol('u', positive=True)
-                I = sp.integrate(sp.simplify(G.subs(s_, u)), (u, s_, sp.oo))
-                if not _bad(I): return sp.simplify(sp.logcombine(sp.expand_log(I, force=True), force=True))
+                I, _e3 = E._run_capped(lambda: sp.integrate(sp.simplify(G.subs(s_, u)), (u, s_, sp.oo)), 6)
+                if _e3 is None and I is not None and not _bad(I): return sp.simplify(sp.logcombine(sp.expand_log(I, force=True), force=True))
     except Exception: pass
     return r
 

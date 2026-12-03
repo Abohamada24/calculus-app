@@ -243,7 +243,7 @@ def _check_words(s):
             raise InputError("⚠ %s من غير دالة" % ("d/dx" if w == "diff" else w))
         if w in _FNW and (nxt == '' or nxt in '+*/,)=<>'):
             raise InputError("⚠ %s من غير قيمة" % w)
-    _allow = set(_safe_globals()) | set(_OPW) | set(_FNW) | {'of', 'from', 'to', 'the', 'wrt', 'Gam', 'prod', 'arcsin', 'arccos', 'arctan', 'asin', 'acos', 'atan', 'Heaviside', 'DiracDelta', 'sinc', 'int', 'integral', 'sum', 'sgn', 'abs', 'ln', 'e', 'cosec', 'ceil', 'round', 'log10', 'log2', 'cbrt', 'mod', 'Mod', 'sqrt', 'dx', 'dy', 'dz', 'dt', 'du', 'left', 'right', 'frac', 'cdot', 'operatorname', 'mathrm', 'text'}
+    _allow = set(_safe_globals()) | set(_OPW) | set(_FNW) | {'of', 'from', 'to', 'the', 'wrt', 'Gam', 'prod', 'arcsin', 'arccos', 'arctan', 'asin', 'acos', 'atan', 'Heaviside', 'DiracDelta', 'sinc', 'int', 'integral', 'sum', 'sgn', 'abs', 'ln', 'e', 'cosec', 'ceil', 'round', 'log10', 'log2', 'cbrt', 'mod', 'Mod', 'sqrt', 'dx', 'dy', 'dz', 'dt', 'du', 'left', 'right', 'frac', 'cdot', 'operatorname', 'mathrm', 'text', 'gamma', 'Gamma'}
     for m in re.finditer(r'(?<![A-Za-z_0-9])([A-Za-z]{2,})\s*\(', s):
         w = m.group(1)
         if w not in _allow and not re.fullmatch(r'D\d_.*', w) and w not in DEFS \
@@ -258,7 +258,7 @@ def _check_words(s):
 _GREEKW = {'alpha', 'beta', 'gamma', 'delta', 'epsilon', 'theta', 'lambda', 'mu', 'sigma', 'tau', 'phi', 'rho', 'omega', 'psi', 'zeta', 'eta', 'kappa', 'nu', 'xi', 'pi', 'chi'}
 def _check_unknown_words(s):
     """كلمة طويلة (4 حروف فأكتر) مش دالة ولا ثابت: خطأ واضح بدل ما تتفك لحروف مضروبة"""
-    _ok = set(_safe_globals()) | set(_OPW) | set(_FNW) | _GREEKW | set(DEFS) | {'Ans', 'ans', 'Gam', 'prod', 'arcsin', 'arccos', 'arctan', 'Heaviside', 'DiracDelta', 'sinc', 'integral', 'sgn', 'cosec', 'ceil', 'round', 'log10', 'log2', 'cbrt', 'sqrt', 'left', 'right', 'frac', 'cdot', 'operatorname', 'mathrm', 'text', 'binomial', 'nCr', 'nPr', 'lgten', 'lgtwo', 'Abs', 'Matrix', 'Rational', 'Integer', 'Float', 'Symbol', 'Function'}
+    _ok = set(_safe_globals()) | set(_OPW) | set(_FNW) | _GREEKW | set(DEFS) | {'Ans', 'ans', 'Gam', 'prod', 'arcsin', 'arccos', 'arctan', 'Heaviside', 'DiracDelta', 'sinc', 'integral', 'sgn', 'cosec', 'ceil', 'round', 'log10', 'log2', 'cbrt', 'sqrt', 'left', 'right', 'frac', 'cdot', 'operatorname', 'mathrm', 'text', 'binomial', 'nCr', 'nPr', 'lgten', 'lgtwo', 'Abs', 'Matrix', 'Rational', 'Integer', 'Float', 'Symbol', 'Function', 'Gamma', 'True'}
     for m in re.finditer(r'(?<![A-Za-z_0-9])(to|of|from|the|and)(?![A-Za-z_0-9])', s):
         raise InputError("⚠ كلمة مش معروفة: %s" % m.group(1))
     s = re.sub(r'(?<![A-Za-z_0-9.])(\d+(?:\.\d+)?)(?=[A-Za-z])', r'\1 ', s)  # coefficient glued to a word (2hello): check the word itself
@@ -300,9 +300,30 @@ def PR(s):
     try: return P(s)
     finally: _TL.rad = old
 
+def _cases_to_piecewise(s):
+    """\\begin{cases} x^2 & x>0 \\\\ -x & x<=0 \\end{cases} -> Piecewise((x^2, x>0), (-x, x<=0)).
+    الصف بدون شرط أو بشرط otherwise/else/غير ذلك يبقى الفرع الافتراضي (True)."""
+    import re as _re
+    m = _re.search(r'\\begin\{cases\}(.*?)\\end\{cases\}', s, _re.S)
+    if not m: return s
+    rows = [r.strip() for r in _re.split(r'\\\\', m.group(1)) if r.strip()]
+    if not rows: raise InputError("⚠ صيغة cases فاضية")
+    parts = []
+    for r in rows:
+        seg = [q.strip() for q in r.split('&')]
+        ex = seg[0]
+        if not ex: raise InputError("⚠ صيغة cases ناقصة: صف من غير مقدار")
+        cd = seg[1] if len(seg) > 1 else ''
+        if not cd or cd.lower() in ('otherwise', 'else', 'other', '\text{otherwise}') or cd in ('غير ذلك', 'خلاف ذلك'):
+            cd = 'True'
+        parts.append('(%s, %s)' % (ex, cd))
+    return s[:m.start()] + 'Piecewise(' + ', '.join(parts) + ')' + s[m.end():]
+
+
 def P(s):
     import re
     s = norm(s)
+    s = _cases_to_piecewise(s)
     for _gn in ('gamma', 'Gamma'):
         if _gn not in DEFS:
             s = re.sub(r'(?<![A-Za-z_])%s\s*\(' % _gn, 'Gam(', s)
@@ -1312,7 +1333,49 @@ def _tricks_try(f, x, A, B):
         if r is not None and r.get('ok'): return r
     return None
 
+def _eval_inner_integrals(f):
+    """استدعاء دالة معرّفة جوه تكامل (زي integral L(t^2) dt): التعويض بيدي تكامل محدد غير مقيّم
+    كجزء من المقدار — قيّمه بنفس المسار العادي (مع افتراض موجبية الثوابت) قبل التكامل الخارجي."""
+    global FORCEVAR
+    steps = []
+    if not (isinstance(f, sp.Basic) and f.has(sp.Integral)): return f, steps
+    for it in list(f.atoms(sp.Integral)):
+        if not (len(it.limits) == 1 and len(it.limits[0]) == 3): continue
+        try:
+            _fv0 = FORCEVAR
+            FORCEVAR = str(it.variables[0])
+            try:
+                ri, rei = _run_capped(lambda q=it: integral(str(q.function), str(q.limits[0][1]), str(q.limits[0][2])), 10)
+            finally:
+                FORCEVAR = _fv0
+            if rei is None and ri and ri.get('ok'):
+                rs = str(ri.get('result', '')).split('≈')[0].strip()
+                if rs and 'Integral' not in rs:
+                    ev = P(rs)
+                    if ev is not None and not ev.has(sp.Integral):
+                        f = f.subs(it, ev) if f != it else ev
+                        steps.extend(ri.get('steps') or [])
+        except Exception:
+            pass
+    return f, steps
+
 def integral(expr, a=None, b=None):
+    _pre = []
+    try:
+        if isinstance(expr, str):
+            _fp = P(expr)
+            if isinstance(_fp, sp.Basic) and _fp.has(sp.Integral):
+                _fp2, _pre = _eval_inner_integrals(_fp)
+                if _fp2 is not _fp and not _fp2.has(sp.Integral):
+                    expr = S(_fp2)
+    except Exception:
+        pass
+    r = _integral_impl(expr, a, b)
+    if _pre and isinstance(r, dict) and r.get('ok'):
+        r['steps'] = list(_pre) + list(r.get('steps') or [])
+    return r
+
+def _integral_impl(expr, a=None, b=None):
     if a in (None, ''):
         try:
             _f0 = P(expr); _x0 = autovar(_f0)

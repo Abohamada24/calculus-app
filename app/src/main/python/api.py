@@ -672,6 +672,7 @@ def smart(text, opts=None):
     _md = re.match(r'^\s*d\s*/\s*d\s*([a-z])(?![A-Za-z0-9])\s*(.*)$', raw, re.S)
     if _md and _md.group(1) != 'x' and _md.group(2).strip():
         _fv = _md.group(1); raw = 'diff ' + _md.group(2)
+    raw = re.sub(r'(?i)^\s*the\s+', '', raw)
     kind, rest = strip_kw(raw)
     s = re.sub(r'(?i)^\s*(of|the)\s+', '', rest)
     if ARABIC.search(s):
@@ -694,7 +695,9 @@ def smart(text, opts=None):
         m = re.search(r'(?:من|from)\s*(.+?)\s*(?:الى|إلى|to)\s*(.+)$', s)
         if m:
             body = s[:m.start()].strip() or ''
-            return dict(route='int', args=(body, m.group(1).strip(), m.group(2).strip()))
+            _lo = re.sub(r'^[A-Za-z]\s*=\s*', '', m.group(1).strip())
+            _hi = re.sub(r'^[A-Za-z]\s*=\s*', '', m.group(2).strip())
+            return dict(route='int', args=(body, _lo, _hi))
         m = re.match(r'^(-?[\w.]+)\s+(?:to|الى|إلى)\s+(-?[\w.]+)\s+(.+)$', s)
         if m and re.match(r'^-?[\d.]+$|^-?(?:pi|oo)$', m.group(1)) and re.match(r'^-?[\d.]+$|^-?(?:pi|oo)$', m.group(2)):
             return dict(route='int', args=(m.group(3), m.group(1), m.group(2)))
@@ -732,11 +735,12 @@ def smart(text, opts=None):
     s = rest
     if ARABIC.search(s):
         s = arabic_to_math(s)
-    st = s.strip()
+    st = s.strip().replace('MATRIX|', 'MAT')
+    st = re.sub(r'MAT\s+(?=\[)', 'MAT', st)
     _ML = r'\[(?:\s*\[[^\[\]]*\]\s*,?)+\s*\]'
     if (st.startswith('[[') or re.search(_ML, st)) and not re.fullmatch(_ML, st):
         if re.search(_ML, st):
-            return dict(route='matrix', args=('eval', re.sub(_ML, lambda m_: 'MAT' + m_.group(0), st), ''))
+            return dict(route='matrix', args=('eval', re.sub(r'(?<!MAT)' + _ML, lambda m_: 'MAT' + m_.group(0), st), ''))
         raise InputError("⚠ مصفوفة ناقصة")
     if st.startswith('[['):
         M = A.parse_matrix(st)
@@ -1089,6 +1093,7 @@ def auto_curves(route, args, r):
 
 def _la_route(op, a, b=''):
     import la
+    if not op and ('MAT[' in (a or '') or 'MATRIX|' in (a or '')): op = 'eval'
     def lit(x):
         x = (x or '').strip()
         if 'MAT[' in x or 'MATRIX|' in x: return x
