@@ -324,6 +324,8 @@ def P(s):
     import re
     s = norm(s)
     s = _cases_to_piecewise(s)
+    if SESSION.get('ans') is None and re.search(r'(?<![A-Za-z_0-9])Ans(?![A-Za-z_0-9])', s):
+        raise InputError("⚠ مفيش Ans لسه، احسب حاجة الأول")
     for _gn in ('gamma', 'Gamma'):
         if _gn not in DEFS:
             s = re.sub(r'(?<![A-Za-z_])%s\s*\(' % _gn, 'Gam(', s)
@@ -336,7 +338,7 @@ def P(s):
         raise
     except Exception as e:
         raise InputError(explain_error(s, e))
-    if not isinstance(r, sp.Basic):
+    if not isinstance(r, (sp.Basic, sp.MatrixBase)):
         raise InputError('المدخل فاضي أو فيه أقواس بس. اكتب مقداراً كاملاً.')
     import difflib
     for w in re.findall(r'(?<![A-Za-z])[A-Za-z]{3,}(?![A-Za-z])', s):

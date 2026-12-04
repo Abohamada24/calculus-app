@@ -737,6 +737,11 @@ def smart(text, opts=None):
         s = arabic_to_math(s)
     st = s.strip().replace('MATRIX|', 'MAT')
     st = re.sub(r'MAT\s+(?=\[)', 'MAT', st)
+    _av = E.SESSION.get('ans')
+    if isinstance(_av, sp.MatrixBase) and re.search(r'(?<![A-Za-z_0-9])Ans(?![A-Za-z_0-9])', st):
+        _lit = 'MAT[' + ','.join('[' + ','.join(S(v) for v in _av.row(i_)) + ']' for i_ in range(_av.rows)) + ']'
+        st = re.sub(r'(?<![A-Za-z_0-9])Ans(?![A-Za-z_0-9])', _lit, st)
+        if re.fullmatch(r'MAT\[.*\]', st): return dict(route='matrix', args=('eval', st, ''))
     _ML = r'\[(?:\s*\[[^\[\]]*\]\s*,?)+\s*\]'
     if (st.startswith('[[') or re.search(_ML, st)) and not re.fullmatch(_ML, st):
         if re.search(_ML, st):
@@ -1259,6 +1264,13 @@ def run(kind, a="", b="", c="", d=""):
     with _LOCK:
         if key in _CACHE:
             v_ = _CACHE.pop(key); _CACHE[key] = v_
+            if kind == 'smart' and not getattr(_TL, 'live', False):
+                try:
+                    _rr = json.loads(v_) if isinstance(v_, str) else v_
+                    if _rr.get('ok') and _rr.get('result') and not _rr.get('curves'):
+                        SESSION['ans'] = _ans_value(_rr['result'])
+                except Exception:
+                    pass
             return v_
     try:
         out = _run(kind, a, b, c, d)
@@ -1313,7 +1325,7 @@ def _run(kind, a, b, c, d):
         r['input'] = a
         try:
             if r.get('ok') and r.get('result') and not r.get('curves') and not getattr(_TL, 'live', False):
-                SESSION['ans'] = PR(re.sub(r'\s*\+\s*C$', '', r['result'].split('|')[0].split('،')[0].strip()))
+                SESSION['ans'] = _ans_value(r['result'])
         except Exception:
             pass
         try: auto_curves(res['route'], res['args'], r)
@@ -1373,10 +1385,18 @@ def _decfmt(n):
     except Exception: pass
     return str(sp.N(n, 12))
 
+def _ans_value(txt):
+    """قيمة Ans من نص النتيجة: مصفوفة [[..] ; [..]] تتحول لـ Matrix، وغير كده تتحلل كتعبير."""
+    t0 = txt.split('|')[0].strip()
+    if t0.startswith('[['):
+        import adv
+        return adv.parse_matrix(t0.replace(' ; ', ','))
+    return PR(re.sub(r'\s*\+\s*C$', '', t0.split('،')[0].strip()))
+
 _TL = threading.local()
 
 def _commit_ans(res):
-    try: SESSION['ans'] = PR(re.sub(r'\s*\+\s*C$', '', str(res).split('|')[0].split('،')[0].strip()))
+    try: SESSION['ans'] = _ans_value(str(res))
     except Exception: pass
 
 def run_limited(kind, a="", b="", c="", d="", secs=22):
