@@ -1,3 +1,9 @@
+## v0.40.1-beta.2
+- Fix (Ans, general class): after a matrix result, Ans*2 silently answered 2*A*n*s (wrong, shown as ok) and Ans + MAT[[..]] said "Ans مش مفهومة", because matrix results were never stored in Ans. Matrix results are now kept in Ans: Ans*2, Ans+MAT[[..]], Ans^2, Ans^-1, det(Ans), inv Ans all work.
+- Fix (Ans with nothing stored): Ans in a fresh session turned into the letters A, n, s. It now says "مفيش Ans لسه، احسب حاجة الأول".
+- Fix (Ans after a repeated input): re-running an input that was already in the result cache did not update Ans (Ans kept the previous answer). Cache hits now update Ans exactly like fresh runs.
+- Tests: campaign adds category ans (11 cases). No existing expectation loosened.
+
 ## v0.40.1-beta.1
 - Weekly feedback round (Dec 2-3 tester sends), fixed as general classes:
 - Fix (matrix eval, general class): typing or pasting MAT[[..]] in the main input said "MAT مش مفهومة" - the smart route re-prefixed MAT onto text that already had it (MATMAT[[..]]). Bare MAT[[1,2],[3,4]] now evaluates to the matrix, MAT+MAT / MAT*MAT / 2*MAT compute, MATRIX|[[..]] works, and the matrix screen defaults to eval when no operation is picked instead of "عملية غير معروفة".
