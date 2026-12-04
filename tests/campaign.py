@@ -403,6 +403,30 @@ case('piecewise', 'cases define and eval', '1+1', _defcall([r'f(x) = \begin{case
 case('piecewise', 'cases otherwise row', '1+1', _defcall([r'g(x) = \begin{cases} x^2 & x>0 \\ -x \end{cases}'], 'g(-3)', lambda r: r['ok'] and r['result'] == '3'))
 
 
+# ---- ans: Ans after matrix results, empty Ans, cache-hit Ans (Dec 4 class) ----
+def _anscase(seq, last, chk):
+    def f(r):
+        E.SESSION['ans'] = None
+        try:
+            for q in seq: json.loads(api.run('smart', q))
+            return chk(json.loads(api.run('smart', last)))
+        finally: E.SESSION['ans'] = None
+    return f
+_M = 'MAT[[1,2],[3,4]]'
+_rs = lambda r: r.get('result', '').replace(' ', '')
+case('ans', 'matrix Ans*2', '1+1', _anscase([_M], 'Ans*2', lambda r: r['ok'] and _rs(r) == '[[2,4];[6,8]]'))
+case('ans', 'matrix Ans+MAT', '1+1', _anscase([_M], 'Ans+MAT[[1,0],[0,1]]', lambda r: r['ok'] and _rs(r) == '[[2,2];[3,5]]'))
+case('ans', 'matrix Ans^2', '1+1', _anscase([_M], 'Ans^2', lambda r: r['ok'] and _rs(r) == '[[7,10];[15,22]]'))
+case('ans', 'matrix Ans^-1', '1+1', _anscase([_M], 'Ans^-1', lambda r: r['ok'] and _rs(r) == '[[-2,1];[3/2,-1/2]]'))
+case('ans', 'matrix det(Ans)', '1+1', _anscase([_M], 'det(Ans)', lambda r: r['ok'] and r['result'] == '-2'))
+case('ans', 'matrix Ans alone', '1+1', _anscase([_M], 'Ans', lambda r: r['ok'] and _rs(r) == '[[1,2];[3,4]]'))
+case('ans', 'empty Ans*2 errors', '1+1', _anscase([], 'Ans*2', lambda r: not r['ok'] and 'A·n·s' not in r['result'] and 'Ans' in r['result']))
+case('ans', 'empty Ans+1 errors', '1+1', _anscase([], 'Ans+1', lambda r: not r['ok'] and 'Ans' in r['result']))
+case('ans', 'cache-hit sets Ans', '1+1', _anscase(['2+3', '4+4', '2+3'], 'Ans*10', lambda r: r['ok'] and r['result'] == '50'))
+case('ans', 'cache-hit matrix sets Ans', '1+1', _anscase([_M, 'Ans^2', _M], 'Ans^-1', lambda r: r['ok'] and _rs(r) == '[[-2,1];[3/2,-1/2]]'))
+case('ans', 'scalar Ans still ok', '1+1', _anscase(['2+3'], 'Ans*2', lambda r: r['ok'] and r['result'] == '10'))
+
+
 only = sys.argv[1].split(',') if len(sys.argv) > 1 else None
 rows = []; stats = {}
 import os as _os
