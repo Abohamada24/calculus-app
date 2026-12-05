@@ -1,3 +1,8 @@
+## v0.40.1-beta.3
+- Fix (big factorials, general class): 2000! and larger showed a blank "تعذّر الحساب" because Python caps int-to-text at 4300 digits (2000! has 5736). The cap is raised to 30000 digits, so 2000! and 3000! now print in full (about 2s and 5s here). Beyond 3300! (9000 digits, slow on a phone) the typed forms n!, factorial(n), fact(n), gamma(n) say "الرقم كبير جداً للمضروب" in a few ms instead of spinning for 15-25s and timing out (5000! took 15s here and would time out on the phone).
+- Live typing latency probed (progressive prefixes of 9 numeric inputs, preview path, Ans-heavy live): worst 331ms (1000^1000), no change needed.
+- Tests: campaign hang-guards 13 -> 17, factorial 6 -> 8. No existing expectation loosened.
+
 ## v0.40.1-beta.2
 - Fix (Ans, general class): after a matrix result, Ans*2 silently answered 2*A*n*s (wrong, shown as ok) and Ans + MAT[[..]] said "Ans مش مفهومة", because matrix results were never stored in Ans. Matrix results are now kept in Ans: Ans*2, Ans+MAT[[..]], Ans^2, Ans^-1, det(Ans), inv Ans all work.
 - Fix (Ans with nothing stored): Ans in a fresh session turned into the letters A, n, s. It now says "مفيش Ans لسه، احسب حاجة الأول".
