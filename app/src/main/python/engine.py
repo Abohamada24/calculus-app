@@ -3,6 +3,9 @@
 import json, math, re
 import re
 import sympy as sp
+import sys as _sys0
+try: _sys0.set_int_max_str_digits(30000)
+except Exception: pass
 from sympy.parsing.sympy_parser import (parse_expr, standard_transformations,
     implicit_multiplication_application, convert_xor, function_exponentiation)
 
@@ -229,9 +232,10 @@ def _check_power_size(s):
         pre_ = s[:m.start()].rstrip()
         if pre_ and (pre_[-1].isalpha() or pre_[-1] == ')') and v_ > 1000:
             raise InputError("الأس كبير جداً على مقدار فيه متغير (الحد 1000). صغّر الأس.")
-    for m in re.finditer(r'(?<![A-Za-z])(factorial|fact|binomial|C|P)\s*\(\s*(\d+)', s):
-        if int(m.group(2)) > 20000: raise InputError("الرقم كبير جداً للمضروب.")
-    if re.search(r'(\d+)\s*!', s) and any(int(v) > 20000 for v in re.findall(r'(\d+)\s*!', s)): raise InputError("الرقم كبير جداً للمضروب.")
+    for m in re.finditer(r'(?<![A-Za-z])(factorial|fact|binomial|C|P|gamma|Gamma|Gam)\s*\(\s*(\d+)\s*[,)]', s):
+        _lim = 3300 if m.group(1) in ('factorial', 'fact', 'gamma', 'Gamma', 'Gam') else 20000  # 3300! = 9000 رقم ≈ 6s هنا (الموبايل أبطأ)
+        if int(m.group(2)) > _lim: raise InputError("الرقم كبير جداً للمضروب.")
+    if re.search(r'(\d+)\s*!', s) and any(int(v) > 3300 for v in re.findall(r'(\d+)\s*!', s)): raise InputError("الرقم كبير جداً للمضروب.")
 
 _OPW = ('diff', 'integral', 'lim', 'limit', 'solve', 'laplace', 'ilaplace', 'fourier', 'simplify', 'factor', 'expand', 'apart', 'together', 'taylor', 'plot', 'analyze', 'analyse', 'crit')
 _FNW = ('arcsinh', 'arccosh', 'arctanh', 'arccoth', 'arcsech', 'arccsch', 'arsinh', 'arcosh', 'artanh', 'arccot', 'arcsec', 'arccsc', 'asec', 'acsc', 'acot', 'coth', 'sech', 'csch', 'sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'sinh', 'cosh', 'tanh', 'arcsin', 'arccos', 'arctan', 'asin', 'acos', 'atan', 'ln', 'log', 'exp', 'sqrt', 'abs', 'det', 'factorial')

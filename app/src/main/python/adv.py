@@ -821,6 +821,7 @@ def comb(text):
     m = re.match(r'(\d+)!$', s)
     if m:
         n = int(m.group(1))
+        if n > 3300: raise InputError("الرقم كبير جداً للمضروب.")  # 3300! = 9000 رقم ≈ 6s هنا؛ الموبايل أبطأ
         return dict(ok=True, title="مضروب", steps=[f"{n}! = " + "×".join(str(i) for i in range(n, 0, -1))], result=str(sp.factorial(n)), check="")
     raise InputError("اكتب مثلاً C(10,3) أو P(5,2) أو 6!")
 
