@@ -76,6 +76,9 @@ def norm(s):
                    ('"', ''), ('\u200f', ''), ('\u200e', ''), ('[', '(') if False else ('\u00a0', ' ')):
         s = s.replace(a_, b_)
     s = s.strip()
+    if not re.fullmatch(r'(?i)(?:ncr|npr|c|p)\s*\(\s*\d+\s*,\s*\d+\s*\)', s):
+        s = re.sub(r'(?<![A-Za-z0-9_])(?:nCr|C)\(([^(),]+),([^(),]+)\)', r'binomial(\1,\2)', s)
+        s = re.sub(r'(?<![A-Za-z0-9_])(?:nPr|P)\(([^(),]+),([^(),]+)\)', r'(factorial(\1)/factorial((\1)-(\2)))', s)
     s = re.sub(r'\s*!\s*!', '!!', s)
     s = re.sub(r'(?<=[\w)])\s+!(?!=)', '!', s)
     s = re.sub(r'(?i)(?<![A-Za-z])(' + _FRE + r')(?![A-Za-z])', lambda m: m.group(1).lower(), s)
@@ -247,7 +250,7 @@ def _check_words(s):
             raise InputError("⚠ %s من غير دالة" % ("d/dx" if w == "diff" else w))
         if w in _FNW and (nxt == '' or nxt in '+*/,)=<>'):
             raise InputError("⚠ %s من غير قيمة" % w)
-    _allow = set(_safe_globals()) | set(_OPW) | set(_FNW) | {'of', 'from', 'to', 'the', 'wrt', 'Gam', 'prod', 'arcsin', 'arccos', 'arctan', 'asin', 'acos', 'atan', 'Heaviside', 'DiracDelta', 'sinc', 'int', 'integral', 'sum', 'sgn', 'abs', 'ln', 'e', 'cosec', 'ceil', 'round', 'log10', 'log2', 'cbrt', 'mod', 'Mod', 'sqrt', 'dx', 'dy', 'dz', 'dt', 'du', 'left', 'right', 'frac', 'cdot', 'operatorname', 'mathrm', 'text', 'gamma', 'Gamma'}
+    _allow = set(_safe_globals()) | set(_OPW) | set(_FNW) | {'nCr', 'nPr', 'of', 'from', 'to', 'the', 'wrt', 'Gam', 'prod', 'arcsin', 'arccos', 'arctan', 'asin', 'acos', 'atan', 'Heaviside', 'DiracDelta', 'sinc', 'int', 'integral', 'sum', 'sgn', 'abs', 'ln', 'e', 'cosec', 'ceil', 'round', 'log10', 'log2', 'cbrt', 'mod', 'Mod', 'sqrt', 'dx', 'dy', 'dz', 'dt', 'du', 'left', 'right', 'frac', 'cdot', 'operatorname', 'mathrm', 'text', 'gamma', 'Gamma'}
     for m in re.finditer(r'(?<![A-Za-z_0-9])([A-Za-z]{2,})\s*\(', s):
         w = m.group(1)
         if w not in _allow and not re.fullmatch(r'D\d_.*', w) and w not in DEFS \
@@ -658,6 +661,18 @@ def partial_ops(kind, expr, vars_=None):
         return dict(ok=True, title="مصفوفة هيسيان", steps=st, result="H = " + str(H.tolist()).replace('**', '^').replace('*', '·'), check="")
     raise InputError("⚠ نوع مش معروف")
 
+def limit(expr, point, direction='', var=None):
+    out = _limit_core(expr, point, direction, var)
+    try:
+        m = re.fullmatch(r'AccumBounds\((.+), (.+)\)', str(out.get('result') or '').strip())
+        if m and out.get('ok'):
+            out['steps'] = list(out.get('steps') or []) + ["الدالة بتفضل تتذبذب ومبتستقرش على قيمة واحدة (بين %s و %s)" % (m.group(1), m.group(2))]
+            out['result'] = "∄  (بتتذبذب بين %s و %s)" % (m.group(1), m.group(2))
+            out.pop('latex', None); out.pop('decimal', None)
+    except Exception:
+        pass
+    return out
+
 def limit_multi(expr, vars_, pts):
     """نهاية دالة في متغيرين (x,y)->(a,b): تبسيط وتعويض، ثم مسارات، ثم الإحداثيات القطبية."""
     X_, Y_ = [sp.Symbol(v) for v in vars_]
@@ -712,7 +727,7 @@ def limit_multi(expr, vars_, pts):
         pass
     raise InputError("مقدرتش أحسم النهاية دي (كل المسارات اللي جربتها متطابقة بس مفيش إثبات)")
 
-def limit(expr, point, direction='', var=None):
+def _limit_core(expr, point, direction='', var=None):
     f = P(expr); pt = P(point)
     xv = sp.Symbol(var) if var and var != 'x' else x; vs = var if var else 'x'   # limit variable (h in a difference quotient); other symbols stay free parameters
     d = {'+': '+', '-': '-', '': '+-'}.get(direction, '+-')
