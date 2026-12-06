@@ -1,3 +1,8 @@
+## v0.40.1-beta.4
+- Fix (limits that oscillate, general class): limit sin(1/x) as x->0, limit cos(x) as x->oo and limit sin(x) as x->oo showed the raw text AccumBounds(-1, 1). They now say the limit does not exist because the function keeps oscillating between -1 and 1.
+- Fix (nCr / nPr, general class): nCr(10,3) and nPr(5,2) were rejected as unknown functions, and C(5,2)+1, 2*P(5,2), nCr(5,2)+1 failed inside bigger expressions. nCr, nPr, C and P with two arguments now work alone and inside expressions (C(5,2)+1 = 11, 2*P(5,2) = 40). The big-number guards still apply.
+- Tests: campaign limit 9 -> 12, new category comb (7 cases). No existing expectation loosened.
+
 ## v0.40.1-beta.3
 - Fix (big factorials, general class): 2000! and larger showed a blank "تعذّر الحساب" because Python caps int-to-text at 4300 digits (2000! has 5736). The cap is raised to 30000 digits, so 2000! and 3000! now print in full (about 2s and 5s here). Beyond 3300! (9000 digits, slow on a phone) the typed forms n!, factorial(n), fact(n), gamma(n) say "الرقم كبير جداً للمضروب" in a few ms instead of spinning for 15-25s and timing out (5000! took 15s here and would time out on the phone).
 - Live typing latency probed (progressive prefixes of 9 numeric inputs, preview path, Ans-heavy live): worst 331ms (1000^1000), no change needed.
