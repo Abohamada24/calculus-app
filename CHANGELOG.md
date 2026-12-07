@@ -1,3 +1,9 @@
+## v0.40.1-beta.5
+- Fix (words between numbers, general class): "10 choose 3" and "5 factorial" now work (also inside bigger expressions like "(3 factorial) + 1" and "5 factorial + 2"). It is one rewrite of "<number> choose <number>" and "<number> factorial" before parsing, so "x factorial" and words inside other words are untouched. The big-factorial cap still applies.
+- Fix (natural phrasing, general class): "sum 1/n^2 from 1 to oo", "sum n^2 from n=1 to 5", "prod k from 1 to 5", "taylor e^x at 0 order 5" (also "degree"/"terms", and without an order it uses 5 like the Taylor button) and "integral from 0 to pi sin(x)^2 dx" (bounds before the integrand) are rewritten to the forms the app already solves. Before, the first two said "unknown word: from", and "taylor e^x at 0" silently answered 0 because "at" was read as a*t.
+- Fix (series with a parameter): sum(x^n, n, 0, oo) said "no elementary antiderivative" (wrong message for a sum). It now answers 1/(1-x) with the condition |x| < 1. A sum with no closed form now says so for sums instead of the integral message.
+- Tests: campaign natlang 0 -> 8 new cases, comb +3, factorial +3, series +2. No existing expectation loosened. Full battery green (campaign 292/292, ui 72/72, input_ode 124/124, scan 32/0, gen 61/0, equiv 192/0, words 352/0, upd 34/0, fuzz 43/0, paste/valid/rep/dxocr_sync green).
+
 ## v0.40.1-beta.4
 - Fix (limits that oscillate, general class): limit sin(1/x) as x->0, limit cos(x) as x->oo and limit sin(x) as x->oo showed the raw text AccumBounds(-1, 1). They now say the limit does not exist because the function keeps oscillating between -1 and 1.
 - Fix (nCr / nPr, general class): nCr(10,3) and nPr(5,2) were rejected as unknown functions, and C(5,2)+1, 2*P(5,2), nCr(5,2)+1 failed inside bigger expressions. nCr, nPr, C and P with two arguments now work alone and inside expressions (C(5,2)+1 = 11, 2*P(5,2) = 40). The big-number guards still apply.
