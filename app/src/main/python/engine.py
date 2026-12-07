@@ -57,9 +57,37 @@ def _log10_rewrite(s):
         i = m.end()
     return ''.join(out)
 
+def natlang(s):
+    """صيغ إنجليزي طبيعية → الصيغ اللي التطبيق فاهمها (إعادة كتابة عامة، مش حالات):
+    taylor f at a order n | sum f from n=1 to oo | integral from a to b f dx"""
+    import re
+    t = s.strip()
+    m = re.fullmatch(r'(?is)taylor\s+(.+?)\s+(?:at|around|about)\s+(?:x\s*=\s*)?(-?\d+(?:\.\d+)?)(?:\s+(?:order|degree|terms?|n\s*=)\s*(\d+))?', t)
+    if m: return 'taylor %s %s %s' % (m.group(1), m.group(2), m.group(3) or '5')
+    m = re.fullmatch(r'(?is)(sum|prod)\s+(.+?)\s+(?:for\s+)?(?:([a-z])\s*=\s*)?(?:from\s+)?(?:([a-z])\s*=\s*)?(\S+)\s+to\s+(\S+)', t)
+    if m:
+        kind, body, v1, v2, lo, hi = m.groups(); v = v1 or v2
+        if re.search(r'(?<![A-Za-z])from\s*$', body): body = re.sub(r'\s*from\s*$', '', body)
+        if v is None:
+            letters = set(re.findall(r'(?<![A-Za-z_0-9])([a-z])(?![A-Za-z_0-9(])', body)) - {'e'}
+            if len(letters) == 1: v = letters.pop()
+        if v and ('from' in t.lower() or v1 or v2) and not re.search(r'\bof\b', body):
+            return '%s %s from %s to %s of %s' % (kind, v, lo, hi, body)
+    m = re.fullmatch(r'(?is)(integral|int)\s+from\s+(\S+)\s+to\s+(\S+)\s+(?:of\s+)?(.+?)', t)
+    if m and re.search(r'd\s*[a-z]\s*$', m.group(4)):
+        return '%s %s from %s to %s' % (m.group(1), m.group(4), m.group(2), m.group(3))
+    return s
+
+def natwords(s):
+    """'10 choose 3' / '5 factorial' → binomial(10,3) / factorial(5) (كلمات بس بين أرقام)"""
+    import re
+    s = re.sub(r'(?<![A-Za-z0-9_])(\d+)\s+choose\s+(\d+)', r'binomial(\1,\2)', s)
+    return re.sub(r'(?<![A-Za-z0-9_])(\d+)\s+factorial(?![A-Za-z0-9_])', r'factorial(\1)', s)
+
 def norm(s):
     import re
     s = s.translate(_DIG)
+    s = natwords(s)
     s = re.sub(r'(?<![A-Za-z])log_(\d+)\s*\(([^()]*)\)', r'log(\2,\1)', s)
     s = _log10_rewrite(s)
     s = re.sub(r'(?<![A-Za-z])log10(?=\s*\()', 'lgten', s); s = re.sub(r'(?<![A-Za-z])log2(?=\s*\()', 'lgtwo', s)
@@ -2035,6 +2063,10 @@ def series_sum(expr, n_lo='1', n_hi='oo', var='n', prod=False):
                 note = " (r ≠ 1)"
         except Exception: res = None
         if res is None: res = sp.summation(f, (n, lo, hi))
+    if isinstance(res, sp.Piecewise) and res.has(sp.Sum, sp.Product):
+        _good = [(e_, c_) for e_, c_ in res.args if not e_.has(sp.Sum, sp.Product) and c_ is not sp.true]
+        if len(_good) == 1:  # صيغة مغلقة بشرط (زي هندسية x^n: 1/(1-x) لما |x|<1)
+            _cd = re.sub(r"Abs\(([^()]*)\)", r"|\1|", S(_good[0][1])); res = _good[0][0]; note = " (بشرط %s)" % _cd; st.append("الصيغة صحيحة بشرط التقارب: %s" % _cd)
     if res.has(sp.Sum, sp.Product): raise InputError("مفيش صيغة مغلقة للمجموع ده.")
     ok = True; chk = ""
     try:

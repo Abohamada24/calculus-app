@@ -636,6 +636,7 @@ def smart(text, opts=None):
     if _nf: return dict(route='numfacts', args=(_nf[0], str(_nf[1])))
     _pr = _routine_route(raw) or _partial_route(raw)
     if _pr: return _pr
+    raw = E.natwords(E.natlang(raw))
     E._check_words(raw)
     if '=' not in raw and re.fullmatch(r'\s*\(?\s*d\d?\^?\d?[xyzt]\s*\)?\s*/\s*\(?\s*d[xyzt]\^?\d?\s*\)?\s*', raw): raise InputError("⚠ dy/dx من غير معادلة")
     if not raw:
@@ -1188,6 +1189,7 @@ def _label(msg):
     if mm: return '؟ ' + mm.group(1) + '(…)'
     if re.search(r'وقت طويل|اتوقفت|أخد وقت|أخدت وقت', m): return '⏱ وقت طويل'
     if re.search(r'مقدرتش ألاقي دالة أولية', m): return '؟ مقدرتش أحله'
+    if 'مفيش صيغة مغلقة للمجموع' in m: return '∄ مفيش صيغة مغلقة للمجموع'
     if re.search(r'مقدرتش أحسب التكامل|مفيش صيغة مغلقة', m): return '∄ مفيش دالة أولية'
     if 'وحدات' in m or 'وحدة' in m: return '⚠ وحدات'
     if 'متباعد' in m: return 'متباعد'
