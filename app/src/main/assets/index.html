@@ -197,7 +197,7 @@ body.nc{background:var(--bg)}
 <!-- إعدادات -->
 <div class="page hide" id="p_set">
  <div class="card">
-  <label data-nt="1">Language / اللغة</label><select id="s_lang" data-nt="1" onchange="setSet()"><option value="en">English</option><option value="ar">العربية</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="pt">Português</option><option value="tr">Türkçe</option></select>
+  <label data-nt="1">Language / اللغة</label><select id="s_lang" data-nt="1" onchange="setSet()"><option value="en">English</option><option value="ar">العربية</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="pt">Português</option><option value="tr">Türkçe</option><option value="zh">中文</option></select>
   <label>الوضع</label><select id="s_theme" onchange="setSet()"><option value="light">فاتح</option><option value="dark">داكن</option></select>
   <label>حجم الخط</label><input type="range" id="s_fs" min="14" max="24" onchange="setSet()" style="direction:ltr">
   <label>زاوية الدوال المثلثية</label><select id="s_ang" onchange="setSet()"><option value="rad">راديان</option><option value="deg">درجات</option></select>
@@ -744,7 +744,7 @@ function boot(){applySet();call('defs',localStorage.getItem('DEFS')||'[]','','',
 document.addEventListener('contextmenu',function(e){if(e.target.closest&&e.target.closest('#pad,.opch,.ind'))e.preventDefault()});document.addEventListener('selectstart',function(e){var t=e.target.nodeType==1?e.target:e.target.parentNode;if(t&&t.closest&&t.closest('#pad,.opch,.ind'))e.preventDefault()});
 window.addEventListener('load',function(){setTimeout(boot,50)});
 $('mr+').onclick=function(){DR=Math.min(6,DR+1);$('mrv').textContent=DR};$('mr-').onclick=function(){DR=Math.max(1,DR-1);$('mrv').textContent=DR};$('mc+').onclick=function(){DC=Math.min(6,DC+1);$('mcv').textContent=DC};$('mc-').onclick=function(){DC=Math.max(1,DC-1);$('mcv').textContent=DC};$('mx').onclick=function(){$('mdlg').classList.add('hide')};$('mok').onclick=function(){matIns(DR,DC,false)};$('mvec').onclick=function(){DR=3;DC=1;matDlg()};$('mid').onclick=function(){matIns(DR,DR,true)};
-</script><script src="scanui.js"></script><script>window.APPVER="0.40.1-beta.5"</script>
+</script><script src="scanui.js"></script><script>window.APPVER="0.41.0"</script>
 <script src="ai.js"></script>
 <script src="upd.js"></script>
 <script src="fb.js"></script>

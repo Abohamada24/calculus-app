@@ -2,7 +2,7 @@
    Arabic is the source language. English is the default. Unknown words fall back to English, never to Arabic
    where a translation exists. Math (LaTeX/ASCII) is never touched. */
 (function(){
-var LANGS=[['en','English'],['ar','العربية'],['es','Español'],['fr','Français'],['de','Deutsch'],['pt','Português'],['tr','Türkçe']];
+var LANGS=[['en','English'],['ar','العربية'],['es','Español'],['fr','Français'],['de','Deutsch'],['pt','Português'],['tr','Türkçe'],['zh','中文']];
 var LANG='en';
 var AR='\u0621-\u0652\u0671-\u06D3\u0640';
 var RUN=new RegExp('['+AR+']+(?:[ \u00a0]['+AR+']+)*','g');
@@ -13,6 +13,7 @@ var MAXN=1;
 function norm(s){return s.replace(/[\u064B-\u0652\u0640]/g,'').replace(/[\u0623\u0625\u0622\u0671]/g,'\u0627').replace(/\u0649/g,'\u064A').replace(/\u0629/g,'\u0647')}
 function build(l){if(NORM[l])return NORM[l];var o={},d=DATA[l]||{};for(var k in d){var n=norm(k);o[n]=d[k];var c=n.split(' ').length;if(c>MAXN)MAXN=c}return NORM[l]=o}
 var CACHE={};
+var CJK=false;
 function runTr(run,D,E){
  var k=norm(run);
  if(D[k]!==undefined)return D[k];
@@ -27,14 +28,17 @@ function runTr(run,D,E){
   }
   if(!done){out.push(w[i]);i++}
  }
- return out.join(' ')
+ if(!CJK)return out.join(' ');
+ var r=out[0]||'',H=/[\u3000-\u9fff\uff00-\uffef]/;
+ for(var j=1;j<out.length;j++){var a=r.slice(-1),b=out[j].charAt(0);r+=(H.test(a)&&H.test(b)?'':' ')+out[j]}
+ return r
 }
 function T(s,lang){
  lang=lang||LANG;
  if(typeof s!=='string'||lang==='ar'||!HAS.test(s))return s;
  var ck=lang+'\u0001'+s,c=CACHE[ck];if(c!==undefined)return c;
- var D=build(lang),E=lang==='en'?null:build('en');
- var r=s.replace(RUN,function(m){return runTr(m,D,E)}).replace(/\u060C/g,',').replace(/\u061F/g,'?').replace(/\u061B/g,';');
+ var D=build(lang),E=lang==='en'?null:build('en');CJK=(lang==='zh');
+ var r=s.replace(RUN,function(m){return runTr(m,D,E)}).replace(/\u060C/g,CJK?'\uFF0C':',').replace(/\u061F/g,CJK?'\uFF1F':'?').replace(/\u061B/g,CJK?'\uFF1B':';');
  if(Object.keys(CACHE).length>6000)CACHE={};
  CACHE[ck]=r;return r
 }
@@ -95,7 +99,7 @@ function startObs(){
 }
 function setLang(l){
  if(!DATA[l]&&l!=='ar')l='en';
- LANG=l;
+ LANG=l;CJK=(l==='zh');CACHE={};
  var h=document.documentElement;h.lang=l;h.dir=l==='ar'?'rtl':'ltr';
  try{document.title=T('حاسبة التفاضل والتكامل')+''}catch(e){}
  walk(document.documentElement);startObs();
