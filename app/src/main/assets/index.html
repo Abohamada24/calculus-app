@@ -744,7 +744,7 @@ function boot(){applySet();call('defs',localStorage.getItem('DEFS')||'[]','','',
 document.addEventListener('contextmenu',function(e){if(e.target.closest&&e.target.closest('#pad,.opch,.ind'))e.preventDefault()});document.addEventListener('selectstart',function(e){var t=e.target.nodeType==1?e.target:e.target.parentNode;if(t&&t.closest&&t.closest('#pad,.opch,.ind'))e.preventDefault()});
 window.addEventListener('load',function(){setTimeout(boot,50)});
 $('mr+').onclick=function(){DR=Math.min(6,DR+1);$('mrv').textContent=DR};$('mr-').onclick=function(){DR=Math.max(1,DR-1);$('mrv').textContent=DR};$('mc+').onclick=function(){DC=Math.min(6,DC+1);$('mcv').textContent=DC};$('mc-').onclick=function(){DC=Math.max(1,DC-1);$('mcv').textContent=DC};$('mx').onclick=function(){$('mdlg').classList.add('hide')};$('mok').onclick=function(){matIns(DR,DC,false)};$('mvec').onclick=function(){DR=3;DC=1;matDlg()};$('mid').onclick=function(){matIns(DR,DR,true)};
-</script><script src="scanui.js"></script><script>window.APPVER="0.41.0"</script>
+</script><script src="scanui.js"></script><script>window.APPVER="0.41.1-beta.1"</script>
 <script src="ai.js"></script>
 <script src="upd.js"></script>
 <script src="fb.js"></script>
