@@ -1,3 +1,13 @@
+## v0.41.1-beta.1
+Bug-hunt round after v0.41.0. Probed random derivatives (60), definite integrals (50), indefinite integrals (44), limits (60), equations (37) and natural phrasings against sympy/mpmath. Derivatives and limits had no wrong answers. Fixed these classes:
+- Fix (divergent definite integrals, general class): when the antiderivative is not elementary and the integrand blows up at a limit (1/ln(x) from 1 to 2, 1/(1-x) from 0 to 1, abs(x)/ln(x) + x^6 from 1 to 2), the app showed an unevaluated Integral, a bogus number like 256, or "0.e+2". It now says the integral diverges, after a numeric check that the area grows without bound at that endpoint. 1/sqrt(x) and ln(x) from 0 to 1 still converge (2 and -1).
+- Fix (equations with no real solution, general class): abs(x)=-1, sqrt(x)=-1, 2^x=0, e^(-x)=0, 1/x=0 and abs(x-1)+abs(x+1)=1 said "calculation failed" or listed fake roots like x = -70.18 (2^x=0). They now say there is no solution, checked with solveset over the reals.
+- Fix (indefinite integral with |x| or sign, general class): integral of abs(x), abs(x-1), x*abs(x), abs(x^2-1), sign(x), abs(x)*exp(x) all failed. They now answer with a piecewise antiderivative checked by differentiating at 10 points on both sides (abs(sin(x)) is refused because the piecewise form would be wrong after 2pi).
+- Fix (derivative of ln|x|): d/dx ln(abs(x)) showed Piecewise((0, Eq(x, 0)), (1/x, True)); it now shows 1/x.
+- Fix (natural phrasing, general class): "derivative of x^x at x=2" read "at" as the letters a and t and answered garbage. "derivative of F at x=a", "d/dx F at a", "slope of F at x=a" now give the derivative value (and say when it is not defined there, like sqrt(x) at 0). Also "maclaurin cos(x) order 4", "taylor sin(x) order 5", "taylor of F at a order n".
+- i18n: 7 new step phrases translated in all 7 languages; i18n_suite now checks them.
+- Tests: campaign +33 cases (integral-definite +5, equation +8, diffnat 9, integral-abs 7, natlang +4). No existing expectation loosened.
+
 ## v0.41.0
 - New (Chinese, issue #1): the app now has a Simplified Chinese (中文) language, chosen in Settings > Language. All 1565 UI and step phrases, all 63 rule titles and all 37 "why" explanations are translated. Chinese joins translated pieces without spaces and uses Chinese punctuation, while untranslated pieces keep their spacing so nothing runs together. The translations are AI-made and not reviewed by a native speaker, so corrections are welcome.
 - Fix (Chinese step wording): a few phrases that were fragments in the source (limit points, "term N", "value at x = a", the substitution sentence) were reworded so the finished sentence reads naturally.
