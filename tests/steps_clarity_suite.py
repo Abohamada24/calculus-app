@@ -52,7 +52,7 @@ chk('المصفوفة الأولى' in ts and 'المصفوفة الثانية' 
 # i18n: new keys present in every language section
 data = json.loads(re.match(r'window\.I18N_DATA=(\{.*\});?\s*$', open(os.path.join(os.path.dirname(__file__), '..', 'app', 'src', 'main', 'assets', 'i18n_data.js')).read(), re.S).group(1))
 for k in ('ناتج الحد', 'المصفوفة الأولى', 'المصفوفة الثانية', 'قاعدة المحدد 2×2', 'نعوّض بالقيم', 'فك الصف 1'):
-    for l in ('en', 'es', 'fr', 'de', 'pt', 'tr'):
+    for l in ('en', 'es', 'fr', 'de', 'pt', 'tr', 'zh'):
         chk(k in data[l], 'i18n %s %s' % (l, k))
 
 print('steps_clarity_suite', 'FAILS %d' % bad if bad else 'ALL GREEN')
