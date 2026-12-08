@@ -42,5 +42,13 @@ out = json.loads(r.stdout or '[]')
 chk(len(out) == 4 and not any(re.search('[\u0600-\u06FF]', o) for o in (out[0], out[2], out[3])) and out[1].split()[0]=='هل', 'runtime T zh: %s %s' % (out, r.stderr[:100]))
 chk(len(out) == 4 and cjk.search(out[0]) and ' ' not in out[0].replace('1/5', '').strip().replace(' ', ''), 'zh output spacing')
 chk(len(out) == 4 and '?' not in out[1], 'zh question mark ASCII: %s' % out[1:2])
+
+# new v0.41.1 step phrases: no Arabic left in any language
+t2 = r'''global.window=global;global.document={documentElement:{},createTreeWalker(){}};const fs=require('fs');
+eval(fs.readFileSync(process.argv[1]+'/i18n_data.js','utf8'));eval(fs.readFileSync(process.argv[1]+'/i18n.js','utf8'));
+const P=['مشتقة عند نقطة','المشتقة غير معرّفة عند','الدالة بتكبر بلا حدود عند','ومساحتها هناك بتزيد من غير حد','الناتج على كل المحور','القيمة المطلقة بتغيّر الصيغة عند الصفر','نكامل كل جزء على حدة ونوصلهم بحيث الدالة تفضل متصلة'];
+const bad=[];['en','es','fr','de','pt','tr','zh'].forEach(l=>P.forEach(p=>{if(/[\u0600-\u06FF]/.test(I18N.T(p,l)))bad.push(l+':'+p)}));console.log(JSON.stringify(bad))'''
+r2 = subprocess.run(['node', '-e', t2, A], capture_output=True, text=True)
+chk(r2.stdout.strip() == '[]', 'new phrases leak Arabic: %s %s' % (r2.stdout[:200], r2.stderr[:100]))
 print('i18n_suite', 'FAILS %d' % bad if bad else 'ALL GREEN')
 sys.exit(1 if bad else 0)
