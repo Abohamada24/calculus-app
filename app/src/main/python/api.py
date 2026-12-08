@@ -615,6 +615,9 @@ def smart(text, opts=None):
         raw = re.sub(r'(?<=[\d)])\s*(?:°|(?<![A-Za-z])deg(?![A-Za-z]))', '', raw)
     else:
         raw = re.sub(r'(?<=[\d)])\s*(?:°|(?<![A-Za-z])deg(?![A-Za-z]))', '*(pi/180)', raw)
+    _m2 = re.match(r'(?is)^\s*(?:(?:the\s+)?derivative\s+of|differentiate|diff|d\s*/\s*d([a-z])|slope\s+of)\s*(.+?)\s+(?:at|@|when)\s+(?:([a-z])\s*=\s*)?(-?[0-9.]+(?:/[0-9]+)?|pi|e|-pi)\s*$', raw)
+    if _m2 and not re.search(r'(?i)\b(?:at|when)\b', _m2.group(2)):
+        return dict(route='diffat', args=(_m2.group(2).strip(), _m2.group(4)))
     _m2 = re.match(r'(?is)^\s*(second|third|2nd|3rd)\s+derivative\s+(?:of\s+)?(.+)$', raw)
     if _m2: raw = 'diff ' + _m2.group(2).strip() + (' second' if _m2.group(1).lower() in ('second', '2nd') else ' third')
     _m2 = re.match(r'(?is)^\s*(\d+(?:\.\d+)?)\s*(?:°\s*)?([FCK])\s+(?:to|in|->|الى|إلى)\s+°?\s*([FCK])\s*$', raw)
@@ -1111,6 +1114,8 @@ def _la_route(op, a, b=''):
 
 
 def exec_route(route, args, kind_hint=None):
+    if route == 'diffat':
+        return E.derivative_at(args[0], args[1]), 'diff', args[0]
     if route == 'diff':
         return E.derivative(args[0], int(args[1])), 'diff', args[0]
     if route == 'int':

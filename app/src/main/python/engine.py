@@ -64,6 +64,10 @@ def natlang(s):
     t = s.strip()
     m = re.fullmatch(r'(?is)taylor\s+(.+?)\s+(?:at|around|about)\s+(?:x\s*=\s*)?(-?\d+(?:\.\d+)?)(?:\s+(?:order|degree|terms?|n\s*=)\s*(\d+))?', t)
     if m: return 'taylor %s %s %s' % (m.group(1), m.group(2), m.group(3) or '5')
+    m = re.fullmatch(r'(?is)(?:maclaurin|taylor)\s+(?:of\s+)?(.+?)\s+(?:order|degree|terms?|n\s*=)\s*(\d+)', t)
+    if m and not re.search(r'(?i)\b(?:at|around|about)\b', m.group(1)): return 'taylor %s 0 %s' % (m.group(1), m.group(2))
+    m = re.fullmatch(r'(?is)taylor\s+of\s+(.+?)\s+(?:at|around|about)\s+(?:x\s*=\s*)?(-?\d+(?:\.\d+)?)(?:\s+(?:order|degree|terms?|n\s*=)\s*(\d+))?', t)
+    if m: return 'taylor %s %s %s' % (m.group(1), m.group(2), m.group(3) or '5')
     m = re.fullmatch(r'(?is)(sum|prod)\s+(.+?)\s+(?:for\s+)?(?:([a-z])\s*=\s*)?(?:from\s+)?(?:([a-z])\s*=\s*)?(\S+)\s+to\s+(\S+)', t)
     if m:
         kind, body, v1, v2, lo, hi = m.groups(); v = v1 or v2
@@ -616,6 +620,18 @@ def _abs_tidy(e, v):
     except Exception: pass
     return e
 
+def _drop_pt_piecewise(e):
+    """Piecewise((c, Eq(x, a)), (g, True)) -> g : حالة النقطة المنفردة (زي d/dx ln|x| عند 0 اللي مش معرّفة أصلاً)"""
+    try:
+        def fix(p):
+            a = p.args
+            if len(a) == 2 and a[1][1] == True and isinstance(a[0][1], sp.Equality):
+                return a[1][0]
+            return p
+        return e.replace(lambda q: isinstance(q, sp.Piecewise), fix) if e.has(sp.Piecewise) else e
+    except Exception:
+        return e
+
 def derivative(expr, order=1, var='x'):
     f = P(expr)
     v = autovar(f) if var == 'x' else sp.Symbol(var)
@@ -640,6 +656,7 @@ def derivative(expr, order=1, var='x'):
                 if sp.count_ops(_c2) <= sp.count_ops(simp) + 2 and sp.simplify(_c2 - simp) == 0: simp = _c2
             except Exception: pass
             simp = _abs_tidy(simp, v)
+            simp = _drop_pt_piecewise(simp)
             if sp.simplify(raw - simp) == 0 and S(raw) != S(simp):
                 st.append(f"نجمّع ونبسّط الناتج: {S(simp)}")
         cur = simp
@@ -1424,6 +1441,64 @@ def integral(expr, a=None, b=None):
         r['steps'] = list(_pre) + list(r.get('steps') or [])
     return r
 
+def _endpoint_diverges(f, x, A, B):
+    """نقطة نهاية محدودة بتنفجر عندها الدالة وتكامل الدالة بيزيد بلا حد (عددياً): يرجّع النقطة أو None"""
+    import mpmath as _mp
+    if f.free_symbols - {x}: return None
+    if any(v in (sp.oo, -sp.oo) for v in (A, B)): return None
+    _mp.mp.dps = 30
+    try:
+        lo = _mp.mpf(str(sp.N(A, 25))); hi = _mp.mpf(str(sp.N(B, 25)))
+    except Exception:
+        return None
+    if lo == hi: return None
+    sg = 1
+    if lo > hi: lo, hi, sg = hi, lo, -1
+    fn = sp.lambdify(x, f, 'mpmath')
+    d = min(_mp.mpf('0.1'), (hi - lo) / 4)
+    for e, s in ((lo, 1), (hi, -1)):
+        try:
+            if abs(fn(e + s * _mp.mpf('1e-15'))) < 1e6: continue
+            g = []
+            for h in ('1e-4', '1e-8', '1e-12'):
+                h = _mp.mpf(h)
+                g.append(abs(_mp.quad(fn, [e + s * d, e + s * h]) if s == 1 else _mp.quad(fn, [e + s * h, e + s * d])))
+            if g[1] - g[0] > 2 and g[2] - g[1] > 2: return sp.nsimplify(float(e)) if e == int(e) else sp.Float(float(e))
+        except Exception:
+            continue
+    return None
+
+def _abs_antiderivative(expr):
+    """تكامل غير محدد لدوال فيها |..| (أو sign): نحلها على الأعداد الحقيقية ونتحقق بالاشتقاق عددياً"""
+    try:
+        f0 = P(expr)
+        if not (f0.has(sp.Abs) or f0.has(sp.sign)): return None
+        v0 = autovar(f0)
+        rv = sp.Symbol(v0.name, real=True)
+        f = f0.subs(v0, rv)
+        if f.free_symbols - {rv}: return None
+        F = sp.integrate(f, rv)
+        if F.has(sp.Integral): return None
+        d = sp.diff(F, rv)
+        import random as _rn
+        for t in (0.37, 1.9, -0.83, 2.6, -1.7, 4.9, 7.5, -7.3, 12.2, -12.9):
+            try:
+                a1 = complex(sp.N(d.subs(rv, t))); a2 = complex(sp.N(f.subs(rv, t)))
+            except Exception: continue
+            if a1 != a1 or a2 != a2: continue
+            if abs(a1 - a2) > 1e-7 * (1 + abs(a2)): return None
+            if abs(complex(sp.N(F.subs(rv, t))).imag) > 1e-9: return None
+        F = F.subs(rv, v0)
+        st = [f"المطلوب: ∫ {S(f0)} d{v0}", "القيمة المطلقة بتغيّر الصيغة عند الصفر: نكامل كل جزء على حدة ونوصلهم بحيث الدالة تفضل متصلة", f"الناتج على كل المحور: {S(F)}"]
+        try:
+            import api as _api
+            _tx = _api.fixtex(sp.latex(F)) + ' + C'
+        except Exception:
+            _tx = sp.latex(F) + ' + C'
+        return dict(ok=True, title="تكامل غير محدد", steps=st, result=S(F) + " + C", latex=_tx, check="تحقق بالاشتقاق ✓")
+    except Exception:
+        return None
+
 def _integral_impl(expr, a=None, b=None):
     if a in (None, ''):
         try:
@@ -1441,12 +1516,21 @@ def _integral_impl(expr, a=None, b=None):
         except Exception:
             pass
         r, ex = _run_capped(lambda: _integral_sym(expr, a, b), 12)
+        if r is not None and not r.get('ok'):
+            _ra = _abs_antiderivative(expr)
+            if _ra is not None: return _ra
         if r is not None: return r
         if ex == 'timeout':
             return dict(ok=False, title="تكامل", steps=[], result="الحل الرمزي أخد وقت طويل وتوقفت عنه. جرّب مسألة أبسط أو حدد حدود للتكامل عشان أديك قيمة تقريبية.", check="")
         raise ex
     f = P(expr); x = autovar(f)
     A, B = P(a), P(b)
+    try:
+        _ed = _endpoint_diverges(f, x, A, B)
+    except Exception:
+        _ed = None
+    if _ed is not None:
+        return dict(ok=True, title="تكامل محدد", steps=[f"المطلوب: ∫ {S(f)} d{x} من {a} إلى {b}", f"الدالة بتكبر بلا حدود عند {x} = {S(_ed)} ومساحتها هناك بتزيد من غير حد"], result="التكامل متباعد", check="تحقق عددي ✓")
     _params = sorted([q for q in f.free_symbols if q != x], key=lambda z: z.name)
     def _pos_try():
         # متغير التكامل هو اللي في d__ بس؛ أي حرف تاني ثابت (زي s في لابلاس). لو المسار العادي
@@ -1885,6 +1969,22 @@ def critical(expr):
             st.append(f"عند {S(q)}: D = {S(Dv)} ، fxx = {S(fxx)} → {kind} ، f = {S(val)}")
             out.append(f"{S(q)}: {kind} ({S(val)})")
     return dict(ok=True, title="النقاط الحرجة", steps=st, result=" | ".join(out) or "لا يوجد", check="")
+
+def derivative_at(expr, a):
+    """المشتقة عند نقطة: نشتق ثم نعوّض (نفس خطوات المشتقة + خطوة التعويض)"""
+    r = derivative(expr, 1)
+    if not r.get('ok'): return r
+    f = P(expr); v = autovar(f); A = P(a)
+    d = sp.diff(f, v)
+    val = sp.simplify(d.subs(v, A))
+    if val.has(sp.zoo, sp.oo, -sp.oo, sp.nan) or not val.is_finite is not False and val.has(sp.nan):
+        return dict(ok=True, title="مشتقة عند نقطة", steps=list(r.get('steps') or []), result="المشتقة غير معرّفة عند %s = %s" % (v, S(A)), check="")
+    st = list(r.get('steps') or []) + [f"نعوّض {v} = {S(A)} في المشتقة: f'({S(A)}) = {S(val)}"]
+    try:
+        n = complex(sp.N(val))
+        if not isinstance(val, (sp.Integer, sp.Rational)) and abs(n.imag) < 1e-12: st.append(f"بالتقريب ≈ {n.real:.6g}")
+    except Exception: pass
+    return dict(ok=True, title="مشتقة عند نقطة", steps=st, result=S(val), check="")
 
 def tangent(expr, a):
     f = P(expr); A = P(a)

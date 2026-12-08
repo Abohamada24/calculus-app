@@ -240,6 +240,17 @@ def _equation(s):
         sols = sp.solve(f, v)
     except Exception:
         pass
+    if not sols and len(f.free_symbols) == 1:
+        try:
+            import engine as _EE
+            _rv2 = sp.Symbol(str(v), real=True)
+            _ss2, _ex2 = _EE._run_capped(lambda: sp.solveset(f.subs(v, _rv2), _rv2, sp.S.Reals), 4)
+            if _ss2 == sp.S.EmptySet:
+                raise InputError("مفيش حل حقيقي")
+        except InputError:
+            raise
+        except Exception:
+            pass
     if not sols:
         nums = _numeric_roots(f, v)
         if nums:
