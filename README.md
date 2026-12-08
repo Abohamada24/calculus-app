@@ -55,7 +55,7 @@ Built for engineering students. A built-in keypad (no system keyboard) enters ma
 - **Export PDF** of the steps and **Trace** on graphs.
 - **Units**, exact / decimal toggle, share solution with steps.
 - **Typeset math everywhere**, offline (KaTeX and MathLive bundled).
-- **Languages**: English (default), Arabic (right-to-left), Spanish, French, German, Portuguese, Turkish.
+- **Languages**: English (default), Arabic (right-to-left), Spanish, French, German, Portuguese, Turkish, Chinese (Simplified).
 - **Private**: no INTERNET permission, everything runs on the device with an embedded SymPy engine.
 
 ## Usage examples
@@ -101,8 +101,8 @@ Run tests from `app/src/main/python`: `PYTHONPATH=. python3 ../../../../tests/va
 The vendored `sympy` (1.12) and `mpmath` (1.3.0) folders are not committed (size); copy them from PyPI or use the full source zip of a release.
 
 ## Languages: honest status
-English and Arabic are complete. Spanish, French, German, Portuguese and Turkish cover all screens, menus and rule titles;
-long step sentences and some errors still show in English. All translations are AI-made and **not reviewed by native speakers** (Turkish is least certain).
+English and Arabic are complete. Spanish, French, German, Portuguese, Turkish and Chinese cover all screens, menus and rule titles;
+long step sentences and some errors still show in English. All translations are AI-made and **not reviewed by native speakers** (Turkish and Chinese are the least certain).
 
 ## Contributing
 See [`CONTRIBUTING.md`](CONTRIBUTING.md). Bug reports with the exact input and a screenshot are the most useful thing.

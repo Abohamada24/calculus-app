@@ -1,3 +1,9 @@
+## v0.41.0
+- New (Chinese, issue #1): the app now has a Simplified Chinese (中文) language, chosen in Settings > Language. All 1565 UI and step phrases, all 63 rule titles and all 37 "why" explanations are translated. Chinese joins translated pieces without spaces and uses Chinese punctuation, while untranslated pieces keep their spacing so nothing runs together. The translations are AI-made and not reviewed by a native speaker, so corrections are welcome.
+- Fix (Chinese step wording): a few phrases that were fragments in the source (limit points, "term N", "value at x = a", the substitution sentence) were reworded so the finished sentence reads naturally.
+- Tests: new tests/i18n_suite.py (every language has the same keys as English, math in $..$ is identical, rules/why complete, Chinese is real Chinese, picker lists zh, no Arabic leaks, Chinese spacing). steps_clarity_suite now checks zh too. No existing expectation loosened.
+- This is the first stable release since v0.40.0 and includes all of beta.1 to beta.5.
+
 ## v0.40.1-beta.5
 - Fix (words between numbers, general class): "10 choose 3" and "5 factorial" now work (also inside bigger expressions like "(3 factorial) + 1" and "5 factorial + 2"). It is one rewrite of "<number> choose <number>" and "<number> factorial" before parsing, so "x factorial" and words inside other words are untouched. The big-factorial cap still applies.
 - Fix (natural phrasing, general class): "sum 1/n^2 from 1 to oo", "sum n^2 from n=1 to 5", "prod k from 1 to 5", "taylor e^x at 0 order 5" (also "degree"/"terms", and without an order it uses 5 like the Taylor button) and "integral from 0 to pi sin(x)^2 dx" (bounds before the integrand) are rewritten to the forms the app already solves. Before, the first two said "unknown word: from", and "taylor e^x at 0" silently answered 0 because "at" was read as a*t.
