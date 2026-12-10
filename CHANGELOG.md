@@ -1,3 +1,12 @@
+## v0.41.2-beta.1
+Weekly failure review (Dec 3-9) from the opt-in error log. Fixed by class:
+- New (tangent radicals, general class): integral of sqrt(tan(x)), 1/sqrt(tan(x)), tan(x)^(1/3), sqrt(tan(2x)), sqrt(cot(x)) and sqrt(tan(x))/(1+tan(x)) all failed with "could not solve it". They now solve by substituting t = tan(a·x+b) and then v = t^(1/q), which turns them into a rational integral in v; every answer is checked by differentiating it back. Ones with no elementary form (sqrt(tan(x^2))) are refused with an explicit "no antiderivative" verdict instead of a generic failure.
+- New (Beta function): beta(p,q) and Beta(p,q) now work next to Gamma. beta(2,3)=1/12, beta(1/2,1/3)=sqrt(pi)·gamma(1/3)/gamma(5/6) ≈ 4.2065463, and beta(p,q) symbolically gives the Gamma form. It no longer says "beta is not a known function".
+- Fix (repeated identical failure): an input that fails no longer re-runs the whole attempt. The failure is remembered for 10 minutes for that input, so pressing = again returns the same message immediately instead of spending the solve budget again.
+- Fix (empty output box): a smart input can no longer end with an empty result box; unsupported or invalid input always gets a short message.
+- Fix (integral time budget): the indefinite-integral stages now share one 18 s budget instead of 6 + 8 + 12 s each, so a hard integral returns the timeout message inside the cap.
+- Tests: campaign +15 cases (6 tangent-radical cases with derivative checks, 7 Beta cases, 1 honest-refusal case, 1 rational-function case from the sheet) and a new tests/failcache_suite.py (8 checks). One stale rep_suite expectation was updated: it asserted that sqrt(tan(x)) must fail; it now asserts that it solves and that sqrt(tan(x^2)) refuses, so it is stricter, not looser.
+
 ## v0.41.1
 Official release. Replaces v0.41.0 as the latest version. Same code as v0.41.1-beta.1, shipped under the clean version number.
 Bug-hunt round after v0.41.0. Probed random derivatives (60), definite integrals (50), indefinite integrals (44), limits (60), equations (37) and natural phrasings against sympy/mpmath. Derivatives and limits had no wrong answers. Fixed these classes:
