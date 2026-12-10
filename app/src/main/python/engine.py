@@ -19,7 +19,7 @@ LOCALS = dict({'x': x, 'y': y, 'z': z, 't': t, 'e': sp.E, 'pi': sp.pi, 'ln': sp.
           'arccoth': sp.acoth, 'arcsech': sp.asech, 'arccsch': sp.acsch, 'arsinh': sp.asinh, 'arcosh': sp.acosh, 'artanh': sp.atanh,
           'arccot': lambda a: sp.pi/2 - sp.atan(a), 'arcsec': sp.asec, 'arccsc': sp.acsc, 'asec': sp.asec, 'acsc': sp.acsc, 'acot': lambda a: sp.pi/2 - sp.atan(a),
           'tanh': sp.tanh, 'sinh': sp.sinh, 'cosh': sp.cosh, 'exp': sp.exp, 'sqrt': sp.sqrt,
-          'sin': sp.sin, 'cos': sp.cos, 'tan': sp.tan, 'log': sp.log, 'Gam': sp.gamma}, **_GREEK)
+          'sin': sp.sin, 'cos': sp.cos, 'tan': sp.tan, 'log': sp.log, 'Gam': sp.gamma, 'Bet': sp.beta}, **_GREEK)
 for _c in ('C1', 'C2', 'C3'):
     LOCALS.setdefault(_c, sp.Symbol(_c))
 for _c in 'abcdfghkmnpqrsuvw':
@@ -220,7 +220,7 @@ def _safe_globals():
         g = {'__builtins__': {}}
         for n in ('Integer', 'Float', 'Rational', 'Symbol', 'Function', 'Mul', 'Add', 'Pow', 'Tuple', 'factorial', 'factorial2', 'Mod', 'binomial',
                   'Abs', 'sqrt', 'exp', 'log', 'sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh', 'asinh', 'acosh',
-                  'atanh', 'floor', 'ceiling', 'sign', 'gamma', 'erf', 'Heaviside', 'DiracDelta', 'pi', 'E', 'I', 'oo', 'zoo', 'nan', 'Eq', 'Le', 'Ge', 'Lt', 'Gt', 'Ne',
+                  'atanh', 'floor', 'ceiling', 'sign', 'gamma', 'beta', 'erf', 'Heaviside', 'DiracDelta', 'pi', 'E', 'I', 'oo', 'zoo', 'nan', 'Eq', 'Le', 'Ge', 'Lt', 'Gt', 'Ne',
                   'Number', 'Max', 'Min', 're', 'im', 'conjugate', 'arg', 'gcd', 'lcm', 'Si', 'Ci', 'Ei', 'erfc', 'erfi', 'besselj', 'zeta', 'atan2', 'Matrix', 'Piecewise'):
             if hasattr(sp, n): g[n] = getattr(sp, n)
         g['lgten'] = lambda v: sp.log(v, 10)
@@ -282,7 +282,7 @@ def _check_words(s):
             raise InputError("⚠ %s من غير دالة" % ("d/dx" if w == "diff" else w))
         if w in _FNW and (nxt == '' or nxt in '+*/,)=<>'):
             raise InputError("⚠ %s من غير قيمة" % w)
-    _allow = set(_safe_globals()) | set(_OPW) | set(_FNW) | {'nCr', 'nPr', 'of', 'from', 'to', 'the', 'wrt', 'Gam', 'prod', 'arcsin', 'arccos', 'arctan', 'asin', 'acos', 'atan', 'Heaviside', 'DiracDelta', 'sinc', 'int', 'integral', 'sum', 'sgn', 'abs', 'ln', 'e', 'cosec', 'ceil', 'round', 'log10', 'log2', 'cbrt', 'mod', 'Mod', 'sqrt', 'dx', 'dy', 'dz', 'dt', 'du', 'left', 'right', 'frac', 'cdot', 'operatorname', 'mathrm', 'text', 'gamma', 'Gamma'}
+    _allow = set(_safe_globals()) | set(_OPW) | set(_FNW) | {'nCr', 'nPr', 'of', 'from', 'to', 'the', 'wrt', 'Gam', 'prod', 'arcsin', 'arccos', 'arctan', 'asin', 'acos', 'atan', 'Heaviside', 'DiracDelta', 'sinc', 'int', 'integral', 'sum', 'sgn', 'abs', 'ln', 'e', 'cosec', 'ceil', 'round', 'log10', 'log2', 'cbrt', 'mod', 'Mod', 'sqrt', 'dx', 'dy', 'dz', 'dt', 'du', 'left', 'right', 'frac', 'cdot', 'operatorname', 'mathrm', 'text', 'gamma', 'Gamma', 'beta', 'Beta', 'Bet'}
     for m in re.finditer(r'(?<![A-Za-z_0-9])([A-Za-z]{2,})\s*\(', s):
         w = m.group(1)
         if w not in _allow and not re.fullmatch(r'D\d_.*', w) and w not in DEFS \
@@ -297,7 +297,7 @@ def _check_words(s):
 _GREEKW = {'alpha', 'beta', 'gamma', 'delta', 'epsilon', 'theta', 'lambda', 'mu', 'sigma', 'tau', 'phi', 'rho', 'omega', 'psi', 'zeta', 'eta', 'kappa', 'nu', 'xi', 'pi', 'chi'}
 def _check_unknown_words(s):
     """كلمة طويلة (4 حروف فأكتر) مش دالة ولا ثابت: خطأ واضح بدل ما تتفك لحروف مضروبة"""
-    _ok = set(_safe_globals()) | set(_OPW) | set(_FNW) | _GREEKW | set(DEFS) | {'Ans', 'ans', 'Gam', 'prod', 'arcsin', 'arccos', 'arctan', 'Heaviside', 'DiracDelta', 'sinc', 'integral', 'sgn', 'cosec', 'ceil', 'round', 'log10', 'log2', 'cbrt', 'sqrt', 'left', 'right', 'frac', 'cdot', 'operatorname', 'mathrm', 'text', 'binomial', 'nCr', 'nPr', 'lgten', 'lgtwo', 'Abs', 'Matrix', 'Rational', 'Integer', 'Float', 'Symbol', 'Function', 'Gamma', 'True'}
+    _ok = set(_safe_globals()) | set(_OPW) | set(_FNW) | _GREEKW | set(DEFS) | {'Ans', 'ans', 'Gam', 'prod', 'arcsin', 'arccos', 'arctan', 'Heaviside', 'DiracDelta', 'sinc', 'integral', 'sgn', 'cosec', 'ceil', 'round', 'log10', 'log2', 'cbrt', 'sqrt', 'left', 'right', 'frac', 'cdot', 'operatorname', 'mathrm', 'text', 'binomial', 'nCr', 'nPr', 'lgten', 'lgtwo', 'Abs', 'Matrix', 'Rational', 'Integer', 'Float', 'Symbol', 'Function', 'Gamma', 'beta', 'Beta', 'Bet', 'True'}
     for m in re.finditer(r'(?<![A-Za-z_0-9])(to|of|from|the|and)(?![A-Za-z_0-9])', s):
         raise InputError("⚠ كلمة مش معروفة: %s" % m.group(1))
     s = re.sub(r'(?<![A-Za-z_0-9.])(\d+(?:\.\d+)?)(?=[A-Za-z])', r'\1 ', s)  # coefficient glued to a word (2hello): check the word itself
@@ -368,6 +368,9 @@ def P(s):
     for _gn in ('gamma', 'Gamma'):
         if _gn not in DEFS:
             s = re.sub(r'(?<![A-Za-z_])%s\s*\(' % _gn, 'Gam(', s)
+    for _gn in ('beta', 'Beta'):
+        if _gn not in DEFS:
+            s = re.sub(r'(?<![A-Za-z_])%s\s*\(' % _gn, 'Bet(', s)
     if DEFS:
         for name in DEFS:
             s = re.sub(r"(?<![A-Za-z])%s('{1,3})\(" % re.escape(name), lambda m: 'D%d_%s(' % (len(m.group(1)), name), s)
@@ -391,6 +394,11 @@ def P(s):
         if len(nm) > 1 and nm not in _GREEK and nm not in ('Ans', 'ans') and not nm.startswith('C') and not re.fullmatch(r'[A-Za-z]_\d{1,2}', nm):
             c = difflib.get_close_matches(nm, FUNCS, n=1, cutoff=0.6)
             raise InputError("مش فاهم (%s)%s" % (nm, (" . هل تقصد %s(…)؟" % c[0]) if c else " . اكتب كل حرف لوحده أو استخدم دالة معروفة (sin, cos, ln, sqrt)"))
+    try:
+        if isinstance(r, sp.Basic) and r.has(sp.beta):
+            r = r.rewrite(sp.gamma)   # B(p,q) = Γ(p)Γ(q)/Γ(p+q) عشان تتحسب وتتعرض زي Gamma
+    except Exception:
+        pass
     return r
 
 def define(text):
@@ -1499,23 +1507,88 @@ def _abs_antiderivative(expr):
     except Exception:
         return None
 
+def _tan_radical(expr):
+    """فئة تكاملات جذور الظل/ظل التمام: t = tan(a·x+b) ثم v = t^(1/q).
+    sympy بيرجعها غير محلولة (sqrt(tan(x)), 1/sqrt(tan(x)), tan(x)^(1/3)...)
+    والتعويض ده بيحوّلها لدالة كسرية في v بنحلها ونتحقق منها بالاشتقاق."""
+    try:
+        f = P(expr)
+        if not (f.has(sp.tan) or f.has(sp.cot)): return None
+        if f.has(sp.Abs) or f.has(sp.sign): return None
+        if f.has(sp.tan) and f.has(sp.cot): return None
+        x0 = autovar(f)
+        base = sp.tan if f.has(sp.tan) else sp.cot
+        fns = list(f.atoms(base))
+        if not fns: return None
+        args = {q_.args[0] for q_ in fns}
+        if len(args) != 1: return None
+        arg = args.pop()
+        a_ = sp.simplify(sp.diff(arg, x0))
+        if a_ == 0 or a_.has(x0): return None
+        if not any(p_.exp.is_Rational and p_.exp.q > 1 and p_.base.has(base) for p_ in f.atoms(sp.Pow)):
+            return None
+        u = sp.Symbol('_u', positive=True); v = sp.Symbol('_v', positive=True)
+        F = f.xreplace({base(arg): u})
+        if F.has(x0) or not F.has(u): return None
+        sgn = 1 if base is sp.tan else -1
+        for qq in (2, 3, 4, 6):
+            cand = sp.simplify(F.subs(u, v ** qq))
+            if cand.has(u) or cand.has(x0): continue
+            try:
+                num, den = sp.fraction(sp.together(cand))
+                sp.Poly(num, v); sp.Poly(den, v)
+            except Exception:
+                continue
+            _inner = cand * qq * v ** (qq - 1) / (1 + v ** (2 * qq))
+            G, _ge = _run_capped(lambda c=_inner: sp.integrate(c, v), 8)
+            if G is None or G.has(sp.Integral) or G.has(sp.Piecewise) or G.has(sp.meijerg): continue
+            R = G.subs(v, u ** sp.Rational(1, qq)).subs(u, base(arg)) / (a_ * sgn)
+            if _num_same(sp.diff(R, x0), f, x0) is not True: continue
+            _mult = f" × {S(1 / (a_ * sgn))}" if (a_ * sgn) != 1 else ""
+            st = [f"المطلوب: ∫ {S(f)} d{x0}",
+                  f"ثم نعوّض t = {S(base(arg))} ، dt = {S(a_ * sgn)}·(1 + t²) d{x0}",
+                  f"∫ {S(F)} / (1 + t²) dt{_mult}",
+                  f"ثم نعوّض v = t^(1/{qq}) ، t = v^{qq} ، dt = {qq}·v^{qq - 1} dv",
+                  f"∫ {S(_inner)} dv",
+                  f"الدالة الأصلية: {S(R)} + C"]
+            try:
+                import api as _api
+                _tx = _api.fixtex(sp.latex(R)) + ' + C'
+            except Exception:
+                _tx = sp.latex(R) + ' + C'
+            return dict(ok=True, title="تكامل غير محدد", steps=st, result=S(R) + " + C", latex=_tx, check="تحقق بالاشتقاق ✓")
+    except Exception:
+        return None
+    return None
+
 def _integral_impl(expr, a=None, b=None):
     if a in (None, ''):
+        import time as _tm
+        _t_start = _tm.time()
+
+        def _rem(cap):
+            # سقف كلي للتكامل غير المحدد: المراحل بتقتسم نفس الميزانية بدل ما كل مرحلة تاخد وقتها كامل
+            return max(1.0, min(cap, 18.0 - (_tm.time() - _t_start)))
+        try:
+            _tr0, _ = _run_capped(lambda: _tan_radical(expr), _rem(10))
+            if _tr0 is not None and _tr0.get('ok'): return _tr0
+        except Exception:
+            pass
         try:
             _f0 = P(expr); _x0 = autovar(_f0)
             import tricks as _tk
-            _r0, _e0 = _run_capped(lambda: _tk.trigratio(_f0, _x0, None, None, S), 6)
+            _r0, _e0 = _run_capped(lambda: _tk.trigratio(_f0, _x0, None, None, S), _rem(6))
             if _r0 is not None and _r0.get('ok'): return _r0
             if any(p_.exp.is_Integer and abs(int(p_.exp)) > 60 and p_.base.has(sp.sin, sp.cos, sp.tan, sp.cot, sp.sec, sp.csc) for p_ in _f0.atoms(sp.Pow)):
                 return dict(ok=False, title="تكامل", steps=[], result="⚠ مفيش صيغة بسيطة للتكامل غير المحدد مع أس كبير زي ده. جرّب تكامل محدد (مثلاً من 0 إلى π/2) وهيطلع بخاصية الانعكاس.", check="", error=True)
         except Exception:
             pass
         try:
-            r0, ex0 = _run_capped(lambda: _integral_rational(expr), 8)
+            r0, ex0 = _run_capped(lambda: _integral_rational(expr), _rem(8))
             if r0 is not None and r0.get('ok') and r0.get('check') == '✓': return r0
         except Exception:
             pass
-        r, ex = _run_capped(lambda: _integral_sym(expr, a, b), 12)
+        r, ex = _run_capped(lambda: _integral_sym(expr, a, b), _rem(12))
         if r is not None and not r.get('ok'):
             _ra = _abs_antiderivative(expr)
             if _ra is not None: return _ra

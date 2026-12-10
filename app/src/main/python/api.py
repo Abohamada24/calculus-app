@@ -11,6 +11,7 @@ import units as U
 from engine import x, y, z, t, P, PR, S, same, InputError, norm, SESSION, DEFS
 
 _CACHE = {}
+_FAILCACHE = {}   # نفس مدخل فشل: نرجّع نفس الرسالة فوراً بدل ما نعيد نفس المحاولة
 _LOCK = threading.Lock()
 
 # ------------------------------------------------------------ تسميات القواعد (عربي / إنجليزي)
@@ -1193,7 +1194,7 @@ def _label(msg):
     mm = re.search(r'تقصد\s+([A-Za-z0-9_]+)', m)
     if mm: return '؟ ' + mm.group(1) + '(…)'
     if re.search(r'وقت طويل|اتوقفت|أخد وقت|أخدت وقت', m): return '⏱ وقت طويل'
-    if re.search(r'مقدرتش ألاقي دالة أولية', m): return '؟ مقدرتش أحله'
+    if re.search(r'مقدرتش ألاقي دالة أولية', m): return '∄ مفيش دالة أولية'
     if 'مفيش صيغة مغلقة للمجموع' in m: return '∄ مفيش صيغة مغلقة للمجموع'
     if re.search(r'مقدرتش أحسب التكامل|مفيش صيغة مغلقة', m): return '∄ مفيش دالة أولية'
     if 'وحدات' in m or 'وحدة' in m: return '⚠ وحدات'
@@ -1279,6 +1280,9 @@ def run(kind, a="", b="", c="", d=""):
                 except Exception:
                     pass
             return v_
+    _fc = _FAILCACHE.get(key)
+    if _fc is not None and (time.time() - _fc[1]) < 600:
+        return _fc[0]
     try:
         out = _run(kind, a, b, c, d)
     except InputError as e:
@@ -1301,11 +1305,19 @@ def run(kind, a="", b="", c="", d=""):
     try: _roots_tex(out)
     except Exception: out.pop('rootsTex', None)
     out = _terse(out)
+    if kind == 'smart' and not (isinstance(out.get('result'), str) and out['result'].strip()):
+        out['result'] = 'مفيش ناتج للعملية دي. جرّب تكتب المسألة بشكل تاني.' if not out.get('ok') else 'النتيجة في الخطوات'
+        out['latex'] = ''
     s = json.dumps(out, ensure_ascii=False, default=str)
     if out.get('ok') and kind not in ('practice',):
         with _LOCK:
             while len(_CACHE) > 200: _CACHE.pop(next(iter(_CACHE)))
             _CACHE[key] = s
+        _FAILCACHE.pop(key, None)
+    elif kind == 'smart':
+        with _LOCK:
+            while len(_FAILCACHE) > 100: _FAILCACHE.pop(next(iter(_FAILCACHE)))
+            _FAILCACHE[key] = (s, time.time())
     return s
 
 def _run(kind, a, b, c, d):
