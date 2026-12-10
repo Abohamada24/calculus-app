@@ -483,6 +483,21 @@ case('ans', 'cache-hit matrix sets Ans', '1+1', _anscase([_M, 'Ans^2', _M], 'Ans
 case('ans', 'scalar Ans still ok', '1+1', _anscase(['2+3'], 'Ans*2', lambda r: r['ok'] and r['result'] == '10'))
 
 
+# --- v0.41.2 weekly failure review (Dec 3-9): المدخلات نفسها من شيت الملاحظات والفئات اللي وراها
+for n, f in [('tanrad-sqrt', 'sqrt(tan(x))'), ('tanrad-inv', '1/sqrt(tan(x))'), ('tanrad-cbrt', 'tan(x)^(1/3)'),
+             ('tanrad-2x', 'sqrt(tan(2x))'), ('tanrad-cot', 'sqrt(cot(x))'), ('tanrad-ratio', 'sqrt(tan(x))/(1+tan(x))')]:
+    case('integral-indefinite', n, 'integral ' + f + ' dx', indefinite(f))
+case('integral-indefinite', 'tanrad-nonelem honest', 'integral sqrt(tan(x^2)) dx',
+     lambda r: (not r['ok']) and r['result'].startswith('\u2204'))
+case('integral-indefinite', 'sheet rational 8+x/8-x', 'integral ((8+x)/(8-x)) dx', indefinite('(8+x)/(8-x)'))
+case('beta-fn', 'beta 2,3', 'beta(2,3)', lambda r: r['ok'] and r['result'] == '1/12')
+case('beta-fn', 'beta 1,1', 'beta(1,1)', lambda r: r['ok'] and r['result'] == '1')
+case('beta-fn', 'beta half third', 'beta(1/2,1/3)', lambda r: r['ok'] and 'gamma' in r['result'] and '4.2065' in str(r.get('decimal', '')))
+case('beta-fn', 'beta symbolic', 'beta(p,q)', lambda r: r['ok'] and 'gamma(p)' in r['result'] and 'gamma(q)' in r['result'])
+case('beta-fn', 'Beta capital', 'Beta(2,3)', lambda r: r['ok'] and r['result'] == '1/12')
+case('beta-fn', 'beta numeric args', 'beta(0.5,0.3333)', lambda r: r['ok'] and r['result'].startswith('4.2068'))
+case('beta-fn', 'beta not a word', 'beta + 1', lambda r: r['ok'] and 'beta' in r['result'])
+
 only = sys.argv[1].split(',') if len(sys.argv) > 1 else None
 rows = []; stats = {}
 import os as _os
