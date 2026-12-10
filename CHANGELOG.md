@@ -1,4 +1,5 @@
-## v0.41.1-beta.1
+## v0.41.1
+Official release. Replaces v0.41.0 as the latest version. Same code as v0.41.1-beta.1, shipped under the clean version number.
 Bug-hunt round after v0.41.0. Probed random derivatives (60), definite integrals (50), indefinite integrals (44), limits (60), equations (37) and natural phrasings against sympy/mpmath. Derivatives and limits had no wrong answers. Fixed these classes:
 - Fix (divergent definite integrals, general class): when the antiderivative is not elementary and the integrand blows up at a limit (1/ln(x) from 1 to 2, 1/(1-x) from 0 to 1, abs(x)/ln(x) + x^6 from 1 to 2), the app showed an unevaluated Integral, a bogus number like 256, or "0.e+2". It now says the integral diverges, after a numeric check that the area grows without bound at that endpoint. 1/sqrt(x) and ln(x) from 0 to 1 still converge (2 and -1).
 - Fix (equations with no real solution, general class): abs(x)=-1, sqrt(x)=-1, 2^x=0, e^(-x)=0, 1/x=0 and abs(x-1)+abs(x+1)=1 said "calculation failed" or listed fake roots like x = -70.18 (2^x=0). They now say there is no solution, checked with solveset over the reals.
