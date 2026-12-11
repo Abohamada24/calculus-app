@@ -44,6 +44,9 @@ RULES = [
     ('Jacobian', 'معامل التحويل', 'Jacobian'), ('نكامل بالنسبة', 'تكامل متكرر', 'Iterated integral'),
     ('تقاطع', 'نقط التقاطع', 'Intersection points'), ('فحص الأبعاد', 'فحص الأبعاد', 'Dimension check'),
     ('نحوّل كل وحدة', 'تحويل الوحدات', 'Unit conversion'), ('ننقل كل الحدود', 'نقل الحدود', 'Move terms'),
+    ('التكامل العددي', 'التكامل العددي', 'Numerical integration'), ('جدول القيم', 'جدول القيم', 'Table of values'),
+    ('قاعدة شبه المنحرف', 'قاعدة شبه المنحرف', 'Trapezoid rule'), ('قاعدة سمبسون', 'قاعدة سمبسون', "Simpson's rule"),
+    ('القيمة المضبوطة', 'القيمة المضبوطة', 'Exact value'),
     ('نحدد', 'خطوة', 'Step'), ('قاعدة أساسية', 'قاعدة أساسية', 'Basic rule'), ('نقسم التكامل', 'خطية التكامل', 'Linearity'),
 ]
 
@@ -685,7 +688,18 @@ def smart(text, opts=None):
     # نص عربي: تنظيف كلمات الربط
     s = re.sub(r'(?<![A-Za-z])(الدالة|دالة|معادلة|المعادلة|التعبير|المقدار|بالنسبة|لـ)(?![A-Za-z])', ' ', s).strip()
     E.FORCEVAR = _fv
+    _nnum, _rule = None, None
     if kind == 'int':
+        _nreq = False
+        _mn = re.search(r'(?i)(?:with\s+|بـ?\s*)?\bn\s*=\s*(\d{1,3})\b', s)
+        if _mn:
+            _nnum = int(_mn.group(1)); _nreq = True; s = (s[:_mn.start()] + ' ' + s[_mn.end():])
+        if re.search(r'(?i)\bsimpson\b|سمبسون', s):
+            _rule = 'simpson'; s = re.sub(r'(?i)\bsimpson\b|سمبسون', ' ', s)
+        elif re.search(r'(?i)trapezoid(al)?|شبه\s*المنحرف', s):
+            _rule = 'trap'; s = re.sub(r'(?i)trapezoid(al)?|شبه\s*المنحرف', ' ', s)
+        elif re.search(r'(?i)\bnumerical?\b|عددي', s):
+            _rule = 'num'; s = re.sub(r'(?i)\bnumerical?\b|عددي', ' ', s)
         _dv = re.findall(r'(?<![A-Za-z_])d([a-zA-Z])(?![A-Za-z_(])', s)
         if _dv:
             E.FORCEVAR = _dv[-1]
@@ -697,19 +711,29 @@ def smart(text, opts=None):
         s = re.sub(r'(مرتين|المرتبة الثانية|الثانية|ثانية|second|الثالثة|ثالثة|third)', '', s).strip()
         return dict(route='diff', args=(s, order))
     if kind == 'int':
+        def _int_ret(body, lo, hi):
+            body = re.sub(r'(?i)^\s*(?:of|the)\s+', '', (body or '').strip())
+            if _nreq or _rule:
+                return dict(route='numint', args=(body, lo, hi, _nnum or 4, _rule))
+            return dict(route='int', args=(body, lo, hi))
+        m = re.match(r'^(?:from|من)\s*(.+?)\s*(?:to|الى|إلى)\s*(.+?)\s+(?:of|لـ|ل)\s+(.+)$', s)
+        if m:
+            _lo = re.sub(r'^[A-Za-z]\s*=\s*', '', m.group(1).strip())
+            _hi = re.sub(r'^[A-Za-z]\s*=\s*', '', m.group(2).strip())
+            return _int_ret(m.group(3).strip(), _lo, _hi)
         m = re.search(r'(?:من|from)\s*(.+?)\s*(?:الى|إلى|to)\s*(.+)$', s)
         if m:
             body = s[:m.start()].strip() or ''
             _lo = re.sub(r'^[A-Za-z]\s*=\s*', '', m.group(1).strip())
             _hi = re.sub(r'^[A-Za-z]\s*=\s*', '', m.group(2).strip())
-            return dict(route='int', args=(body, _lo, _hi))
+            return _int_ret(body, _lo, _hi)
         m = re.match(r'^(-?[\w.]+)\s+(?:to|الى|إلى)\s+(-?[\w.]+)\s+(.+)$', s)
         if m and re.match(r'^-?[\d.]+$|^-?(?:pi|oo)$', m.group(1)) and re.match(r'^-?[\d.]+$|^-?(?:pi|oo)$', m.group(2)):
-            return dict(route='int', args=(m.group(3), m.group(1), m.group(2)))
+            return _int_ret(m.group(3), m.group(1), m.group(2))
         m = re.match(r'^_?\(?\s*(-?[\w.]+)\s*\)?\s*\^\s*\(?\s*(-?[\w.]+)\s*\)?\s+(.+)$', s)
         if m and re.match(r'^-?(?:[\d.]+|pi|oo)$', m.group(1)) and re.match(r'^-?(?:[\d.]+|pi|oo)$', m.group(2)):
-            return dict(route='int', args=(m.group(3), m.group(1), m.group(2)))
-        return dict(route='int', args=(s, '', ''))
+            return _int_ret(m.group(3), m.group(1), m.group(2))
+        return _int_ret(s, '', '')
     if kind == 'limit':
         _mm = re.search(r'^\s*\(?\s*([a-z])\s*,\s*([a-z])\s*\)?\s*(?:->|→|=>)\s*\(?\s*([^,()]+(?:\([^()]*\))?[^,()]*?)\s*,\s*([^()]+?(?:\([^()]*\))?[^()]*?)\s*\)?\s+(.+)$', s)
         if _mm:
@@ -1119,6 +1143,12 @@ def exec_route(route, args, kind_hint=None):
         return E.derivative_at(args[0], args[1]), 'diff', args[0]
     if route == 'diff':
         return E.derivative(args[0], int(args[1])), 'diff', args[0]
+    if route == 'numint':
+        body, lo, hi, n_, rule_ = args
+        r = E.numeric_integral(body, lo, hi, n_, rule_)
+        if not r:
+            r = E.integral(body, lo, hi)
+        return r, 'int', body
     if route == 'int':
         a, b, c = args
         r = E.integral(a, b or None, c or None)

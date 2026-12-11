@@ -2296,3 +2296,125 @@ def run(kind, a="", b="", c="", d=""):
     except Exception as e:
         r = dict(ok=False, title="خطأ", steps=[], result="مقدرتش أفهم المسألة: راجع الكتابة (مثال: x^2*sin(x))", check=str(e)[:80])
     return json.dumps(r, ensure_ascii=False)
+
+
+def _numfmt(v, sig=6):
+    """تنسيق رقم للعرض: من غير أصفار زايدة ولا صيغة أسية غريبة"""
+    try:
+        fv = float(v)
+    except Exception:
+        return str(v)
+    if fv == int(fv) and abs(fv) < 1e12:
+        return str(int(fv))
+    s = ('%.' + str(sig) + 'g') % fv
+    if 'e' in s or 'E' in s:
+        s = (('%.' + str(sig + 6) + 'f') % fv).rstrip('0').rstrip('.')
+        if s in ('', '-0', '-', '.'):
+            s = '0'
+    return s
+
+
+def numeric_integral(expr, a, b, n=4, rule=None):
+    """تكامل عددي بخطوات: جدول قيم ثم قاعدة شبه المنحرف وقاعدة سمبسون.
+    n عدد الأجزاء (افتراضي 4). سمبسون بيحتاج عدد أجزاء زوجي، فلو n فردي بنستخدم n+1 ونقول كده."""
+    try:
+        f = P(expr)
+        v = autovar(f)
+        A, B = P(a), P(b)
+        if A.free_symbols or B.free_symbols:
+            return None
+        if A in (sp.oo, -sp.oo) or B in (sp.oo, -sp.oo):
+            return None
+        try:
+            n = int(n)
+        except Exception:
+            n = 4
+        if n < 1:
+            n = 4
+        if n > 100:
+            n = 100
+        fa, fb = sp.N(A, 20), sp.N(B, 20)
+        if fa == fb:
+            return dict(ok=True, title="تكامل عددي", steps=[f"الحدين متساويين، فالتكامل = 0"],
+                        result="0", check="")
+        h = (fb - fa) / n
+        try:
+            fn = sp.lambdify(v, f, 'math')
+        except Exception:
+            return None
+        xs = [fa + i * h for i in range(n + 1)]
+        ys = []
+        for xx in xs:
+            try:
+                y = float(fn(float(xx)))
+            except Exception:
+                return None
+            if y != y or y in (float('inf'), float('-inf')):
+                return None
+            ys.append(y)
+        hf = float(h)
+        T = hf * (ys[0] / 2.0 + sum(ys[1:-1]) + ys[-1] / 2.0)
+        # سمبسون: عدد الأجزاء لازم زوجي
+        ne = n if n % 2 == 0 else n + 1
+        if ne != n:
+            h2 = (fb - fa) / ne
+            xs2 = [fa + i * h2 for i in range(ne + 1)]
+            ys2 = []
+            for xx in xs2:
+                try:
+                    ys2.append(float(fn(float(xx))))
+                except Exception:
+                    return None
+            h2f = float(h2)
+        else:
+            h2f, ys2 = hf, ys
+        Sm = h2f / 3.0 * (ys2[0] + 4.0 * sum(ys2[1:-1:2]) + 2.0 * sum(ys2[2:-1:2]) + ys2[-1])
+        st = []
+        st.append("التكامل العددي: عدد الأجزاء n = %d ، طول الجزء h = %s" % (n, _numfmt(hf)))
+        tbl = []
+        for i, (xx, yy) in enumerate(zip(xs, ys)):
+            tbl.append("f(%s) = %s" % (_numfmt(float(xx)), _numfmt(yy)))
+        st.append("جدول القيم: " + " ، ".join(tbl))
+        odds = " + ".join(_numfmt(y) for y in ys[1:-1:2]) or "0"
+        evens = " + ".join(_numfmt(y) for y in ys[2:-1:2]) or "0"
+        inner = " + ".join(_numfmt(y) for y in ys[1:-1])
+        if n > 1:
+            st.append("قاعدة شبه المنحرف: T = (h/2) [ f(a) + 2(%s) + f(b) ] = %s" % (inner, _numfmt(T)))
+        else:
+            st.append("قاعدة شبه المنحرف: T = (h/2) [ f(a) + f(b) ] = %s" % _numfmt(T))
+        if ne != n:
+            st.append("قاعدة سمبسون بتحتاج عدد أجزاء زوجي، فبنستخدم n = %d هنا" % ne)
+        _sm = "قاعدة سمبسون: S = (h/3) [ f(a) + 4(%s)" % odds
+        if evens != '0':
+            _sm += " + 2(%s)" % evens
+        _sm += " + f(b) ] = %s" % _numfmt(Sm)
+        st.append(_sm)
+        # القيمة المضبوطة لو متاحة (بميزانية قصيرة)
+        ex = None
+        try:
+            import time as _tm2
+            _t0 = _tm2.time()
+            F0 = sp.integrate(f, v)
+            if not F0.has(sp.Integral) and _tm2.time() - _t0 < 6:
+                ex = sp.simplify(F0.subs(v, B) - F0.subs(v, A))
+                if ex.has(sp.Integral) or ex.has(sp.nan) or ex.is_real is False:
+                    ex = None
+        except Exception:
+            ex = None
+        res = "شبه المنحرف ≈ %s ، سمبسون ≈ %s" % (_numfmt(T), _numfmt(Sm))
+        if ex is not None:
+            try:
+                exf = float(sp.N(ex, 20))
+                st.append("القيمة المضبوطة: %s ، فرق شبه المنحرف = %s ، فرق سمبسون = %s"
+                          % (S(ex), _numfmt(abs(T - exf)), _numfmt(abs(Sm - exf))))
+                res = "شبه المنحرف ≈ %s ، سمبسون ≈ %s ، المضبوط = %s" % (_numfmt(T), _numfmt(Sm), S(ex))
+            except Exception:
+                pass
+        try:
+            import api as _api2
+            _ltx = _api2.fixtex(sp.latex(sp.Float(Sm)))
+        except Exception:
+            _ltx = sp.latex(sp.Float(Sm))
+        return dict(ok=True, title="تكامل عددي", steps=st, result=res, latex=_ltx, check="تحقق: قارن مع القيمة المضبوطة")
+    except Exception:
+        return None
