@@ -1,3 +1,13 @@
+## v0.42.0-beta.1
+New feature (ranked list #1): numerical integration with steps.
+- "integral 0 to 1 x^2 dx n=4" (also "from a to b of f(x) dx with n = 4", "trapezoid", "simpson", "numerical", and the Arabic form) now shows the whole exam answer: h, a table of values, the trapezoid sum with the numbers substituted, the Simpson sum with the numbers substituted, and the exact value with both errors when a closed form exists.
+- Simpson needs an even number of subintervals: an odd n is stated and Simpson uses n+1, while the trapezoid keeps the n you asked for.
+- Functions with no closed form (for example sqrt(tan(x^2))) now get a numeric answer with the same steps instead of a failure.
+- n is clamped to 1..100; n = 0 or a missing n means 4.
+- Definite integrals without an n behave exactly as before.
+- Parser: the "from a to b of ..." form is now accepted with or without the leading "from".
+Tests: campaign +14 cases (integral-numeric class), all green.
+
 ## v0.41.2-beta.1
 Weekly failure review (Dec 3-9) from the opt-in error log. Fixed by class:
 - New (tangent radicals, general class): integral of sqrt(tan(x)), 1/sqrt(tan(x)), tan(x)^(1/3), sqrt(tan(2x)), sqrt(cot(x)) and sqrt(tan(x))/(1+tan(x)) all failed with "could not solve it". They now solve by substituting t = tan(a·x+b) and then v = t^(1/q), which turns them into a rational integral in v; every answer is checked by differentiating it back. Ones with no elementary form (sqrt(tan(x^2))) are refused with an explicit "no antiderivative" verdict instead of a generic failure.
