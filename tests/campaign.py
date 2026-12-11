@@ -498,6 +498,43 @@ case('beta-fn', 'Beta capital', 'Beta(2,3)', lambda r: r['ok'] and r['result'] =
 case('beta-fn', 'beta numeric args', 'beta(0.5,0.3333)', lambda r: r['ok'] and r['result'].startswith('4.2068'))
 case('beta-fn', 'beta not a word', 'beta + 1', lambda r: r['ok'] and 'beta' in r['result'])
 
+
+# --- تكامل عددي بخطوات (شبه المنحرف + سمبسون)
+def _steps(r):
+    out = []
+    for s in (r.get('steps') or []):
+        out.append(s.get('t', '') if isinstance(s, dict) else str(s))
+    return '\n'.join(out)
+
+case('integral-numeric', 'num x^2 n=4', 'integral 0 to 1 x^2 dx n=4',
+     lambda r: r['ok'] and '0.34375' in r['result'] and '1/3' in r['result'])
+case('integral-numeric', 'num table rows', 'integral 0 to 1 x^2 dx n=4',
+     lambda r: r['ok'] and 'جدول القيم' in _steps(r) and 'f(0.75) = 0.5625' in _steps(r))
+case('integral-numeric', 'num trap formula', 'integral 0 to 1 x^2 dx n=4',
+     lambda r: r['ok'] and 'قاعدة شبه المنحرف' in _steps(r) and '0.0625 + 0.25 + 0.5625' in _steps(r))
+case('integral-numeric', 'num simpson sin', 'integral 0 to pi sin(x) dx n=6',
+     lambda r: r['ok'] and '2.00086' in r['result'] and 'المضبوط = 2' in r['result'])
+case('integral-numeric', 'num 1/x ln2', 'integral 1 to 2 1/x dx n=4',
+     lambda r: r['ok'] and '0.697024' in r['result'] and '0.693254' in r['result'] and 'ln(2)' in r['result'])
+case('integral-numeric', 'num odd n simpson even', 'integral 0 to 1 x^2 dx n=3',
+     lambda r: r['ok'] and 'n = 4' in _steps(r) and '0.333333' in r['result'])
+case('integral-numeric', 'num reversed bounds', 'integral 1 to 0 x dx n=2',
+     lambda r: r['ok'] and '-0.5' in r['result'])
+case('integral-numeric', 'num no closed form', 'integral from 0 to 1 of sqrt(tan(x^2)) dx with n=4',
+     lambda r: r['ok'] and 'شبه المنحرف' in r['result'] and 'المضبوط' not in r['result'])
+case('integral-numeric', 'num arabic', 'تكامل x^2 من 0 إلى 1 n=4',
+     lambda r: r['ok'] and '0.34375' in r['result'])
+case('integral-numeric', 'num n=0 falls back to 4', 'integral 0 to 1 x^2 dx n=0',
+     lambda r: r['ok'] and '0.34375' in r['result'] and 'n = 4' in _steps(r))
+case('integral-numeric', 'num of-form', 'integral 0 to 1 of sqrt(x) dx numerical n=8',
+     lambda r: r['ok'] and '0.663079' in r['result'])
+case('integral-numeric', 'num keyword no n', 'integral 0 to 1 x^2 dx trapezoid',
+     lambda r: r['ok'] and 'n = 4' in _steps(r) and '0.34375' in r['result'])
+case('integral-numeric', 'num plain definite unchanged', 'integral 0 to 1 x^2 dx',
+     lambda r: r['ok'] and r['result'] == '1/3')
+case('integral-numeric', 'num cubic exact by simpson', 'integral 0 to 2 x^3 dx n=4',
+     lambda r: r['ok'] and '4.25' in r['result'] and 'سمبسون ≈ 4' in r['result'])
+
 only = sys.argv[1].split(',') if len(sys.argv) > 1 else None
 rows = []; stats = {}
 import os as _os
