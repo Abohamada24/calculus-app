@@ -186,6 +186,19 @@ body.nc{background:var(--bg)}
   <input id="pa" class="hide" placeholder="اكتب إجابتك">
   <button class="go hide" id="pc" onclick="pracCheck()">تحقق من إجابتي</button><div id="pr"></div>
  </div>
+ <div class="card"><b>امتحان موقوت</b>
+  <div class="row wrap">
+   <select id="ext" aria-label="نوع الأسئلة"><option value="mixed" selected>منوّع</option><option value="derivative">اشتقاق</option><option value="integral">تكامل</option><option value="limit">نهايات</option><option value="solve">معادلات</option><option value="definite">تكامل محدد</option></select>
+   <select id="exn" aria-label="عدد الأسئلة"><option value="5">٥ أسئلة</option><option value="10" selected>١٠ أسئلة</option></select>
+   <select id="exm" aria-label="المدة"><option value="5">٥ دقايق</option><option value="10" selected>١٠ دقايق</option><option value="15">١٥ دقيقة</option></select>
+   <button class="go" id="exstart" onclick="examStart()">ابدأ الامتحان</button>
+  </div>
+  <div id="exbar" class="tb hide"></div>
+  <div id="exq" class="tb hide"></div>
+  <input id="exa" class="hide" placeholder="اكتب إجابتك" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <button class="go hide" id="exnext" onclick="examNext()">سؤال تالي</button>
+  <div id="exres"></div>
+ </div>
  <div class="card"><b>فاحص التكافؤ</b><input id="e1" placeholder="تعبير 1" value="(x+1)^2"><input id="e2" placeholder="تعبير 2" value="x^2+2x+1"><button class="go" onclick="doEquiv()">هل متكافئان؟</button><div id="out_eq"></div></div>
 </div>
 
@@ -737,6 +750,52 @@ function libShow(){var s=$('ls').value.toLowerCase(),o=$('lib');o.innerHTML='';v
 var PR=null;
 function prac(t){call('practice',t+':'+($('plv')?$('plv').value:'2'),'','','',function(r){PR=r;$('pq').classList.remove('hide');probTex($('pq'),r.problem);pvw('pa');$('pa').classList.remove('hide');$('pc').classList.remove('hide');$('pa').value='';$('pr').innerHTML=''})}
 function pracCheck(){call('check',PR.topic,PR.expr,$('pa').value,'',function(r){$('pr').innerHTML='<div class="res '+(r.correct?'':'bad')+'">'+esc(r.result)+'</div>'})}
+// ---------- امتحان موقوت ----------
+var EX=null,EXI=0,EXSCORE=0,EXTIMER=null,EXEND=0,EXROWS=[];
+function examStart(){
+ if(!$('ext'))return;
+ var n=$('exn').value,m=$('exm').value,tp=$('ext').value;
+ $('exres').innerHTML='';$('exbar').textContent='⏳';$('exbar').classList.remove('hide');
+ call('exam',tp+':'+n,'','','',function(r){
+  if(!r||!r.questions||!r.questions.length){$('exbar').textContent='';$('exres').innerHTML='<div class="res bad">مش قادر أبدأ الامتحان دلوقتي</div>';return}
+  EX=r;EXI=0;EXSCORE=0;EXROWS=[];EXEND=Date.now()+parseInt(m,10)*60000;
+  $('exq').classList.remove('hide');$('exa').classList.remove('hide');$('exa').value='';$('exnext').classList.remove('hide');
+  clearInterval(EXTIMER);EXTIMER=setInterval(examTick,1000);
+  examShow();
+ });
+}
+function examTick(){
+ if(!EX)return;
+ var left=Math.max(0,EXEND-Date.now()),s=Math.floor(left/1000);
+ var mm=('0'+Math.floor(s/60)).slice(-2),ss=('0'+(s%60)).slice(-2);
+ $('exbar').textContent='⏱ '+mm+':'+ss+' · '+(EXI+1)+'/'+EX.questions.length+' · ✓ '+EXSCORE;
+ if(left<=0)examFinish();
+}
+function examShow(){if(!EX)return;probTex($('exq'),EX.questions[EXI].q);$('exa').value='';examTick();}
+function examNext(){
+ if(!EX)return;
+ var ans=$('exa').value;
+ call('examcheck',EX.session,String(EXI),ans,'',function(r){
+  if(r&&r.correct)EXSCORE++;
+  EXROWS.push({ask:EX.questions[EXI].ask,ok:!!(r&&r.correct),exp:(r&&r.expected)||'',got:ans});
+  EXI++;
+  if(EXI>=EX.questions.length){examFinish();return}
+  examShow();
+ });
+}
+function examFinish(){
+ if(!EX)return;
+ clearInterval(EXTIMER);
+ var tot=EX.questions.length,done=EXROWS.length;
+ var h='<div class="res">✓ '+EXSCORE+'/'+tot+(done<tot?' · الوقت خلص':'')+'</div><div class="tb">';
+ for(var i=0;i<EXROWS.length;i++){var r=EXROWS[i];
+  h+='<div class="row wrap"><span>'+(i+1)+'. '+esc(r.ask)+'</span><span>'+(r.ok?'✓':'✗'+(r.got?(' — إجابتك: '+esc(r.got)+' — الصح: '+esc(r.exp)):''))+'</span></div>';}
+ h+='</div>';
+ $('exres').innerHTML=h;
+ $('exq').classList.add('hide');$('exa').classList.add('hide');$('exnext').classList.add('hide');
+ $('exbar').textContent='خلص الامتحان · ✓ '+EXSCORE+'/'+tot;
+ EX=null;
+}
 setTimeout(function(){pvw('e1');pvw('e2');pvw('pa');pvw('mf');pvw('pf');pvw('zf');pvw('plo');pvw('phi');pvw('zr');pvw('sa',1);pvw('sb',1);pvw('q');if(typeof mkTool=='function'){}},0);
 function doEquiv(){call('equiv',$('e1').value,$('e2').value,'','',function(r){show(r,'out_eq','')})}
 // ---------- تشغيل ----------
@@ -744,7 +803,7 @@ function boot(){applySet();call('defs',localStorage.getItem('DEFS')||'[]','','',
 document.addEventListener('contextmenu',function(e){if(e.target.closest&&e.target.closest('#pad,.opch,.ind'))e.preventDefault()});document.addEventListener('selectstart',function(e){var t=e.target.nodeType==1?e.target:e.target.parentNode;if(t&&t.closest&&t.closest('#pad,.opch,.ind'))e.preventDefault()});
 window.addEventListener('load',function(){setTimeout(boot,50)});
 $('mr+').onclick=function(){DR=Math.min(6,DR+1);$('mrv').textContent=DR};$('mr-').onclick=function(){DR=Math.max(1,DR-1);$('mrv').textContent=DR};$('mc+').onclick=function(){DC=Math.min(6,DC+1);$('mcv').textContent=DC};$('mc-').onclick=function(){DC=Math.max(1,DC-1);$('mcv').textContent=DC};$('mx').onclick=function(){$('mdlg').classList.add('hide')};$('mok').onclick=function(){matIns(DR,DC,false)};$('mvec').onclick=function(){DR=3;DC=1;matDlg()};$('mid').onclick=function(){matIns(DR,DR,true)};
-</script><script src="scanui.js"></script><script>window.APPVER="0.42.2-beta.1"</script>
+</script><script src="scanui.js"></script><script>window.APPVER="0.42.3-beta.1"</script>
 <script src="ai.js"></script>
 <script src="upd.js"></script>
 <script src="fb.js"></script>
