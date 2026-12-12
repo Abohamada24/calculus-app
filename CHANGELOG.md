@@ -1,3 +1,11 @@
+## v0.42.5-beta.1
+Speed (ranked list #7) and an exam-card polish.
+- Hard definite integrals no longer hang. Profiling showed the integration stages were fast and the time went into the presentation layer: add_how simplified the antiderivative at the bounds to build micro-steps, and on a 496-character result with nested logs that simplify ran for minutes. Micro-steps are now skipped when the result is long or heavy (three sites in add_how guarded the same way).
+- Measured: x^9*ln(x^2+1)^3/(x^2+1)^5 on [2,3] returns the exact answer in 4 s (was 25 s); ordinary integrals are unchanged (0 to 1 x^2 in 0 s, 1 to 2 1/x in 1 s).
+- The definite-integral path now shares one 18 s budget with its first symbolic attempt capped, so a hard integrand cannot grind through the whole allowance.
+- Exam card: option labels are consistently capitalised in English (Mixed, Differentiation, Integral, Limits, Equations, Definite integral) through their own keys, without touching the shared labels used elsewhere in the app.
+Tests: exam suite 15 checks (label language, capitalisation, values surviving a finished exam), plot suite 8, campaign 388.
+
 ## v0.42.4-beta.1
 New feature (ranked list #6): Lagrange multipliers. Plus fixes for the exam card and the plot.
 - "lagrange x^2+y^2 subject to x+y=1" (also maximize/minimize ... subject to ..., and the Arabic form "أمثلية ... تحت القيد ...") builds the Lagrange system, solves it with the constraint, and reports the critical points with f at each, the largest and smallest value, a numeric classification on the constraint curve, and a constraint check. Complex solutions are filtered out; a single critical point is reported as one point.
