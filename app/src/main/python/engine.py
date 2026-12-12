@@ -1351,7 +1351,24 @@ def _numeric_definite(f, x, A, B):
     trig = f.has(sp.sin) or f.has(sp.cos)
     if trig and (hi == _mp.inf or lo == -_mp.inf) and len(pts) == 2:
         if hi == _mp.inf and lo != -_mp.inf:
-            v = _mp.quadosc(fn, [lo, _mp.inf], omega=1); err = 0
+            # quadosc بيسقط في حالات كتير (تلاشي سريع زي e^(-x^2)): بنحدد له وقت، ولو اتأخر
+            # بنقصّ عند R بعيد ونتأكد إن الباقي مهمل، وده أدق وأسرع في الحالة دي
+            v = None; err = 0
+            _vq, _eq = _run_capped(lambda: _mp.quadosc(fn, [lo, _mp.inf], omega=1), 2.5)
+            if _eq is None and _vq is not None:
+                v = _vq
+            else:
+                for _R in (10, 20, 40, 80):
+                    try:
+                        _vt = _mp.quad(fn, [lo, _mp.mpf(_R)])
+                        _tail = abs(fn(_mp.mpf(_R)))
+                    except Exception:
+                        break
+                    if _tail < 1e-9:
+                        v = _vt
+                        break
+                if v is None:
+                    raise ValueError('oscillatory integral too slow')
         else:
             v, err = _mp.quad(fn, pts, error=True)
     else:
