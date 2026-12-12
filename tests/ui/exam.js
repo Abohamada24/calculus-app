@@ -8,11 +8,14 @@ function H(id){var e=document.getElementById(id);return e?e.classList.contains('
   await W(700);
   showTab('prac');
   out.push(['exam-card', !!document.getElementById('exstart')]);
+  var card=document.getElementById('exstart').closest('.card');
+  out.push(['labels-lang', /questions/.test(document.getElementById('exn').options[1].textContent) && /minutes/.test(document.getElementById('exm').options[1].textContent)]);
+  out.push(['card-no-arabic', !/[\u0600-\u06FF]/.test(card.innerText)]);
   out.push(['exam-bar-hidden', H('exbar')]);
   out.push(['exam-input-hidden', H('exa')]);
   document.getElementById('ext').value='derivative';
   document.getElementById('exn').value='5';
-  document.getElementById('exm').value='5';
+  document.getElementById('exm').value='10';
   examStart();
   await W(2500);
   out.push(['exam-timer', /⏱ \d\d:\d\d · \d\/5 · ✓ \d/.test(T('exbar'))]);
@@ -28,6 +31,7 @@ function H(id){var e=document.getElementById(id);return e?e.classList.contains('
   out.push(['exam-finished', /(خلص الامتحان|Exam finished)/.test(T('exbar'))]);
   out.push(['exam-hides-input', H('exa')]);
   out.push(['exam-rows', (T('exres').match(/✗/g)||[]).length===5]);
+  out.push(['selects-survive', document.getElementById('exn').value==='5' && document.getElementById('exm').value==='10']);
  }catch(e){out.push(['FATAL',String(e)])}
  var p=document.createElement('pre');p.id='out';p.textContent=JSON.stringify(out);document.body.appendChild(p);
 })();
