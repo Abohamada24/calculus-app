@@ -2418,3 +2418,163 @@ def numeric_integral(expr, a, b, n=4, rule=None):
         return dict(ok=True, title="تكامل عددي", steps=st, result=res, latex=_ltx, check="تحقق: قارن مع القيمة المضبوطة")
     except Exception:
         return None
+
+
+def convergence(expr, var='n', lo='1'):
+    """تقارب/تباعد متسلسلة باختبارات مسمّاة: الحد النوني، p، هندسية، نسبة، جذر، متعاقبة (لايبنتز)، مقارنة، وتقارب مطلق/شرطي.
+    أي حكم عددي بيتبنى على مجموع جزئي عددي وبيتقال صريح إنه عددي."""
+    try:
+        a0 = P(expr)
+    except Exception:
+        return None
+    n = sp.Symbol('n', integer=True, positive=True)
+    vs = sp.Symbol(var) if re.match(r'^[A-Za-z]$', (var or 'n').strip()) else sp.Symbol('n')
+    if not a0.has(vs):
+        _fs = list(a0.free_symbols)
+        if len(_fs) == 1:
+            vs = _fs[0]
+    a = a0.subs(vs, n)
+    st = []
+
+    def _done(res, chk=''):
+        return dict(ok=True, title="تقارب المتسلسلة", steps=st, result=res, check=chk)
+
+    if a.has(sp.oo) or a.has(sp.nan):
+        return None
+    # 1) اختبار الحد النوني
+    L = None
+    try:
+        L = sp.limit(a, n, sp.oo)
+    except Exception:
+        L = None
+    if L is not None and not L.free_symbols and L != 0:
+        st.append("اختبار الحد النوني: lim aₙ = %s ≠ 0 فالمتسلسلة تتباعد" % S(L))
+        return _done("تتباعد")
+    if L == 0:
+        st.append("اختبار الحد النوني: lim aₙ = 0 ، الاختبار غير حاسم فبنكمل")
+    # 2) متسلسلة p
+    try:
+        pw = sp.simplify(1 / a)
+        pp = sp.Poly(pw, n) if pw.is_polynomial(n) else None
+        if pp is not None and pp.is_monomial and pp.degree() >= 1 and pp.LC() == 1:
+            p_ = pp.degree()
+            st.append("متسلسلة p: Σ 1/n^p تتقارب لو p > 1 وتتباعد لو p ≤ 1 ، هنا p = %d " % p_ + ("فتتقارب" if p_ > 1 else "فتتباعد"))
+            return _done("تتقارب" if p_ > 1 else "تتباعد")
+    except Exception:
+        pass
+    # 3) هندسية
+    try:
+        rr = sp.simplify(a.subs(n, n + 1) / a)
+        if not rr.free_symbols and rr != 1:
+            st.append("متسلسلة هندسية: r = %s ، " % S(rr) + ("|r| < 1 فتتقارب" if abs(rr) < 1 else "|r| ≥ 1 فتتباعد"))
+            return _done("تتقارب" if abs(rr) < 1 else "تتباعد")
+    except Exception:
+        pass
+    # 4) متعاقبة (لايبنتز): a = (-1)^n · b
+    alt = None
+    if a.has((-1) ** n) or a.has(sp.cos(sp.pi * n)) or a.has((-1) ** (n + 1)):
+        try:
+            _b = sp.simplify(a / (-1) ** n)
+            if not (_b.has((-1) ** n) or _b.has((-1) ** (-n)) or _b.has(sp.cos(sp.pi * n))):
+                alt = sp.simplify(sp.Abs(_b))
+        except Exception:
+            alt = None
+    if alt is not None and not alt.has((-1) ** n):
+        try:
+            Lb = sp.limit(alt, n, sp.oo)
+            dec = sp.simplify(alt.subs(n, n + 1) - alt)
+            try:
+                dec_ok = bool(sp.simplify(dec).is_nonpositive)
+            except Exception:
+                dec_ok = False
+            if Lb == 0:
+                st.append("متسلسلة متعاقبة (لايبنتز): الحد bₙ = %s ، bₙ → 0 و bₙ متناقصة، فتتقارب" % S(alt))
+                if dec_ok:
+                    st.append("تناقص bₙ: b(n+1) − b(n) = %s ≤ 0" % S(dec))
+                # مطلق أم شرطي: نختبر Σ bₙ
+                absres = None
+                try:
+                    pw2 = sp.simplify(1 / alt)
+                    pp2 = sp.Poly(pw2, n) if pw2.is_polynomial(n) else None
+                    if pp2 is not None and pp2.is_monomial and pp2.degree() >= 1 and pp2.LC() == 1:
+                        absres = 'conv' if pp2.degree() > 1 else 'div'
+                        st.append("تقارب مطلق؟ Σ bₙ متسلسلة p بـ p = %d " % pp2.degree() + ("فتتقارب، يعني التقارب مطلق" if pp2.degree() > 1 else "فتتباعد، يعني التقارب شرطي"))
+                    else:
+                        for p2 in (sp.Rational(1, 2), 1, sp.Rational(3, 2), 2, 3, 4):
+                            c2 = sp.limit(alt * n ** p2, n, sp.oo)
+                            if c2 is not None and not c2.free_symbols and c2 != 0 and c2 != sp.oo:
+                                absres = 'conv' if p2 > 1 else 'div'
+                                st.append("تقارب مطلق؟ بمقارنة النهاية Σ bₙ ≈ %s / n^%s بـ p = %s " % (S(c2), S(p2), S(p2))
+                                          + ("فتتقارب، يعني التقارب مطلق" if p2 > 1 else "فتتباعد، يعني التقارب شرطي"))
+                                break
+                except Exception:
+                    absres = None
+                if absres == 'conv':
+                    return _done("تتقارب تقاربًا مطلقًا")
+                if absres == 'div':
+                    return _done("تتقارب شرطيًا")
+                return _done("تتقارب")
+        except Exception:
+            pass
+    # 5) اختبار النسبة
+    ratio = None
+    try:
+        _pz = {sy: sp.Symbol(sy.name, positive=True) for sy in a.free_symbols if sy != n}
+        ratio = sp.limit(sp.Abs(sp.simplify(a.subs(n, n + 1) / a)).subs(_pz), n, sp.oo)
+    except Exception:
+        ratio = None
+    if ratio is not None and not ratio.free_symbols and ratio != 1:
+        if ratio < 1:
+            st.append("اختبار النسبة: lim |a(n+1)/a(n)| = %s < 1 فتتقارب تقاربًا مطلقًا" % S(ratio))
+            return _done("تتقارب تقاربًا مطلقًا")
+        st.append("اختبار النسبة: lim |a(n+1)/a(n)| = %s > 1 فتتباعد" % S(ratio))
+        return _done("تتباعد")
+    if ratio == 1:
+        st.append("اختبار النسبة: lim |a(n+1)/a(n)| = 1 ، غير حاسم")
+    # 6) اختبار الجذر
+    root = None
+    try:
+        root = sp.limit(sp.Abs(a) ** (1 / n), n, sp.oo)
+    except Exception:
+        root = None
+    if root is not None and not root.free_symbols and root != 1:
+        if root < 1:
+            st.append("اختبار الجذر: lim |aₙ|^(1/n) = %s < 1 فتتقارب تقاربًا مطلقًا" % S(root))
+            return _done("تتقارب تقاربًا مطلقًا")
+        st.append("اختبار الجذر: lim |aₙ|^(1/n) = %s > 1 فتتباعد" % S(root))
+        return _done("تتباعد")
+    if root == 1:
+        st.append("اختبار الجذر: lim |aₙ|^(1/n) = 1 ، غير حاسم")
+    # 7) مقارنة بالنهاية: a ≈ c/n^p
+    try:
+        for p_ in (sp.Rational(1, 2), 1, sp.Rational(3, 2), 2, 3, 4):
+            c_ = sp.limit(sp.Abs(a) * n ** p_, n, sp.oo)
+            if c_ is not None and not c_.free_symbols and c_ != 0 and c_ != sp.oo:
+                if p_ > 1:
+                    st.append("اختبار المقارنة بالنهاية: |aₙ| ≈ %s / n^%s عند n كبير، و p = %s أكبر من 1 ، ومتسلسلة p دي بتتقارب فالمتسلسلة بتتقارب" % (S(c_), S(p_), S(p_)))
+                    return _done("تتقارب تقاربًا مطلقًا")
+                st.append("اختبار المقارنة بالنهاية: |aₙ| ≈ %s / n^%s عند n كبير، و p = %s أصغر من أو يساوي 1 ، ومتسلسلة p دي بتتباعد فالمتسلسلة بتتباعد" % (S(c_), S(p_), S(p_)))
+                return _done("تتباعد")
+    except Exception:
+        pass
+    # 8) دليل عددي صريح
+    try:
+        import math as _m
+        fn = sp.lambdify(n, a, 'mpmath')
+        import mpmath as _mp
+        _mp.mp.dps = 30
+        s = _mp.mpf(0); marks = {}
+        for k in range(1, 4001):
+            s += _mp.mpf(fn(k))
+            if k in (1000, 2000, 4000):
+                marks[k] = s
+        d1 = abs(marks[2000] - marks[1000]); d2 = abs(marks[4000] - marks[2000])
+        st.append("مفيش اختبار مسمّى حاسم، فبنحسب المجاميع الجزئية عددياً: عند n = 1000 المجموع ≈ %s ، عند n = 2000 ≈ %s ، عند n = 4000 ≈ %s"
+                  % (_numfmt(float(marks[1000])), _numfmt(float(marks[2000])), _numfmt(float(marks[4000]))))
+        if d2 < d1 * 0.9:
+            st.append("الزيادة بتقل مع n (من %s لـ %s)، وده مؤشر على التقارب" % (_numfmt(float(d1)), _numfmt(float(d2))))
+            return _done("الأرجح تتقارب (دليل عددي)", "حكم عددي مش برهان")
+        st.append("الزيادة مش بتقل مع n (من %s لـ %s)، وده مؤشر على التباعد" % (_numfmt(float(d1)), _numfmt(float(d2))))
+        return _done("الأرجح تتباعد (دليل عددي)", "حكم عددي مش برهان")
+    except Exception:
+        return None

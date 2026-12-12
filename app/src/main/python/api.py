@@ -44,6 +44,8 @@ RULES = [
     ('Jacobian', 'معامل التحويل', 'Jacobian'), ('نكامل بالنسبة', 'تكامل متكرر', 'Iterated integral'),
     ('تقاطع', 'نقط التقاطع', 'Intersection points'), ('فحص الأبعاد', 'فحص الأبعاد', 'Dimension check'),
     ('نحوّل كل وحدة', 'تحويل الوحدات', 'Unit conversion'), ('ننقل كل الحدود', 'نقل الحدود', 'Move terms'),
+    ('متسلسلة متعاقبة', 'متسلسلة متعاقبة (لايبنتز)', 'Alternating series (Leibniz)'), ('اختبار الجذر', 'اختبار الجذر', 'Root test'),
+    ('اختبار المقارنة', 'اختبار المقارنة', 'Comparison test'), ('مفيش اختبار مسمّى', 'دليل عددي', 'Numerical evidence'),
     ('التكامل العددي', 'التكامل العددي', 'Numerical integration'), ('جدول القيم', 'جدول القيم', 'Table of values'),
     ('قاعدة شبه المنحرف', 'قاعدة شبه المنحرف', 'Trapezoid rule'), ('قاعدة سمبسون', 'قاعدة سمبسون', "Simpson's rule"),
     ('القيمة المضبوطة', 'القيمة المضبوطة', 'Exact value'),
@@ -174,7 +176,7 @@ GIVEN = {
     'solve': ("{a}", "قيم المجهول"), 'taylor': ("f(x) = {a} ، حول x = {b}", "متسلسلة تايلور"), 'ode': ("{a}", "الحل y(x)"),
     'matrix': ("A = {a}", "العملية المطلوبة"), 'laplace': ("f(t) = {a}", "L{f(t)}"), 'ilaplace': ("F(s) = {a}", "L⁻¹{F(s)}"),
     'ztrans': ("x[n] = {a}", "Z{x[n]}"), 'iztrans': ("X(z) = {a}", "Z⁻¹{X(z)}"), 'ftrans': ("f(t) = {a}", "F{f}(ω)"), 'iftrans': ("F(ω) = {a}", "F⁻¹{F}(t)"),
-    'units': ("{a}", "الناتج بالوحدة الصحيحة"), 'multi': ("f = {a}", "قيمة التكامل المتعدد"),
+    'converge': ("Σ {a}", "تتقارب ولا تتباعد؟"), 'units': ("{a}", "الناتج بالوحدة الصحيحة"), 'multi': ("f = {a}", "قيمة التكامل المتعدد"),
 }
 
 def textbook(r, kind, a, b):
@@ -643,6 +645,14 @@ def smart(text, opts=None):
     if _nf: return dict(route='numfacts', args=(_nf[0], str(_nf[1])))
     _pr = _routine_route(raw) or _partial_route(raw)
     if _pr: return _pr
+    if re.search(r'(?i)(?:converg|تقارب|تتقارب|تتباعد)', raw):
+        _kw = re.compile(r'(?i)\b(does|do|the|series|test|check|convergence|converge|converges|diverge|diverges|of|sum|summation|is|it|whether)\b')
+        _bd = _kw.sub(' ', raw)
+        _bd = re.sub(r'(متسلسلة|المتسلسلة|تقارب|تتقارب|تتباعد|هل)', ' ', _bd)
+        _bd = _bd.replace('؟', ' ').replace('?', ' ').replace('Σ', ' ').strip(' ,،')
+        _bd = re.sub(r'\s+', ' ', _bd).strip()
+        if _bd:
+            return dict(route='converge', args=(_bd, 'n', '1'))
     raw = E.natwords(E.natlang(raw))
     E._check_words(raw)
     if '=' not in raw and re.fullmatch(r'\s*\(?\s*d\d?\^?\d?[xyzt]\s*\)?\s*/\s*\(?\s*d[xyzt]\^?\d?\s*\)?\s*', raw): raise InputError("⚠ dy/dx من غير معادلة")
@@ -1143,6 +1153,12 @@ def exec_route(route, args, kind_hint=None):
         return E.derivative_at(args[0], args[1]), 'diff', args[0]
     if route == 'diff':
         return E.derivative(args[0], int(args[1])), 'diff', args[0]
+    if route == 'converge':
+        expr, var, lo = args
+        r = E.convergence(expr, var, lo)
+        if not r:
+            raise InputError("مش قادر أحدد تقارب المتسلسلة دي.")
+        return r, 'converge', expr
     if route == 'numint':
         body, lo, hi, n_, rule_ = args
         r = E.numeric_integral(body, lo, hi, n_, rule_)
