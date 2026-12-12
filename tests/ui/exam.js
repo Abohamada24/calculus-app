@@ -10,6 +10,9 @@ function H(id){var e=document.getElementById(id);return e?e.classList.contains('
   out.push(['exam-card', !!document.getElementById('exstart')]);
   var card=document.getElementById('exstart').closest('.card');
   out.push(['labels-lang', /questions/.test(document.getElementById('exn').options[1].textContent) && /minutes/.test(document.getElementById('exm').options[1].textContent)]);
+  var allOpts=[].slice.call(document.getElementById('ext').options).map(function(o){return o.textContent});
+  out.push(['labels-capitalised', allOpts.every(function(t){return /^[A-Z]/.test(t.trim())})]);
+  out.push(['labels-list', allOpts.join('|')]);
   out.push(['card-no-arabic', !/[\u0600-\u06FF]/.test(card.innerText)]);
   out.push(['exam-bar-hidden', H('exbar')]);
   out.push(['exam-input-hidden', H('exa')]);
