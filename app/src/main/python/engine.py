@@ -1619,7 +1619,14 @@ def _integral_impl(expr, a=None, b=None):
         except Exception:
             pass
         return None
-    _rt = _tricks_try(f, x, A, B)
+    import time as _tmd
+    _td0 = _tmd.time()
+    def _remD(cap):
+        # ميزانية مشتركة للمسار المحدد: منخليش محاولة رمزية واحدة تاخد الوقت كله
+        return max(0.5, min(cap, 18.0 - (_tmd.time() - _td0)))
+    _rt, _ert = _run_capped(lambda: _tricks_try(f, x, A, B), _remD(9))
+    if _ert is not None:
+        _rt = None
     if _rt is None:
         try:
             import tricks as _tk
@@ -1655,15 +1662,23 @@ def _integral_impl(expr, a=None, b=None):
             r['result'] = 'التكامل متباعد'
         return r
     if r is not None and r.get('ok'):
+        _okv = False
         try:
             if num is not None and 'نهاية' not in str(r.get('result')):
-                sv = complex(sp.N(PR(r['result'].replace('·', '*').replace('∞', 'oo').replace('≈', '').strip())))
-                if abs(sv - complex(num)) <= 1e-6 * (1 + abs(sv)) or abs(sv) == float('inf'):
-                    return r
+                # التحقق العددي من الصيغة الرمزية بيتقّصر بوقت: تقييم صيغة ضخمة عند الحدود
+                # ممكن ياخد دقايق لوحده (ده اللي كان بيخلّي تكاملات صعبة تعلّق)
+                _sv, _esv = _run_capped(lambda: complex(sp.N(PR(r['result'].replace('·', '*').replace('∞', 'oo').replace('≈', '').strip()))), 3)
+                if _esv is None and _sv is not None:
+                    if abs(_sv - complex(num)) <= 1e-6 * (1 + abs(_sv)) or abs(_sv) == float('inf'):
+                        _okv = True
             else:
                 return r
         except Exception:
-            if num is None: return r
+            pass
+        if _okv:
+            return r
+        if num is None:
+            return r
     if num is not None and abs(num) < 1e12:
         import mpmath as _mp
         if f.has(sp.Abs) or f.has(sp.Piecewise):

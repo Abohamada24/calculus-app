@@ -113,6 +113,9 @@ def add_how(steps):
                 Fprev = m.group(1); continue
             how = None
             m = re.search(r'u = (.+?) (?:\(نشتقها\) و|،) ?dv = (.+?) d([a-z])', tx)
+            if m and len(tx) > 240:
+                # نص الخطوة نفسه ضخم: بناء خطوات صغيرة هنا معناه تكامل/تبسيط ضخم في طبقة العرض
+                continue
             if m and ('تجزيء' in tx or 'بالتجزيء' in tx):
                 v = m.group(3); xs = sp.Symbol(v)
                 u, dv = P(m.group(1)), P(m.group(2))
@@ -126,6 +129,8 @@ def add_how(steps):
                            (f'نعوض في $uv - \\int v\\,du$: $\\left({a}\\right)\\left({d}\\right) - \\int \\left({d}\\right)\\left({c}\\right)d{v}$',
                             f'Plug into $uv - \\int v\\,du$: $\\left({a}\\right)\\left({d}\\right) - \\int \\left({d}\\right)\\left({c}\\right)d{v}$')]
             m = re.match(r'^بالتعويض: u = (.+?) ، du = ', tx)
+            if m and len(m.group(1)) > 160:
+                continue
             if m and not how:
                 U = P(m.group(1)); xs = autov_of(U); du = sp.simplify(sp.diff(U, xs))
                 a, c = _lxe(U), _lxe(du)
@@ -136,6 +141,14 @@ def add_how(steps):
             m = re.match(r'^نعوض الحدود: F\((.+?)\) − F\((.+?)\) = ', tx)
             if m and Fprev and not how:
                 B, A = P(m.group(1)), P(m.group(2)); F = P(Fprev); xs = autov_of(F)
+                # صيغة ضخمة: تبسيطها عند الحدود ممكن ياخد دقايق، والخطوات الصغيرة مش مستاهلة
+                if len(str(Fprev)) > 200:
+                    continue
+                try:
+                    if sp.count_ops(F) > 200:
+                        continue
+                except Exception:
+                    pass
                 fb, fa = sp.simplify(F.subs(xs, B)), sp.simplify(F.subs(xs, A))
                 Fl, Bl, Al, fbl, fal = _lxe(F), _lxe(B), _lxe(A), _lxe(fb), _lxe(fa)
                 if all((Fl, Bl, Al, fbl, fal)):
@@ -143,7 +156,13 @@ def add_how(steps):
                            (f'الحد الأدنى: نعوض $ {xs} = {Al} $ فيطلع $F\\left({Al}\\right) = {fal}$', f'Lower bound: put ${xs} = {Al}$, giving $F\\left({Al}\\right) = {fal}$'),
                            (f'نطرح: $F\\left({Bl}\\right) - F\\left({Al}\\right) = {fbl} - \\left({fal}\\right) = {_lxe(sp.simplify(fb - fa))}$', f'Subtract: $F\\left({Bl}\\right) - F\\left({Al}\\right) = {fbl} - \\left({fal}\\right) = {_lxe(sp.simplify(fb - fa))}$')]
             if tx.startswith('تحقق: نشتق الناتج') and Fprev and not how:
-                F = P(Fprev); xs = autov_of(F); d0 = sp.diff(F, xs); d1 = sp.simplify(d0)
+                F = P(Fprev); xs = autov_of(F)
+                try:
+                    if sp.count_ops(F) > 200:
+                        continue
+                except Exception:
+                    pass
+                d0 = sp.diff(F, xs); d1 = sp.simplify(d0)
                 Fl, d0l, d1l = _lxe(F), _lxe(d0), _lxe(d1)
                 if all((Fl, d0l, d1l)):
                     how = [(f'نشتق الناتج حد حد: $\\frac{{d}}{{d{xs}}}\\left({Fl}\\right) = {d0l}$', f'Differentiate the result term by term: $\\frac{{d}}{{d{xs}}}\\left({Fl}\\right) = {d0l}$'),
