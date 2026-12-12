@@ -10,7 +10,8 @@ want = {'exam-card': [True], 'exam-bar-hidden': [True], 'exam-input-hidden': [Tr
         'exam-timer': [True], 'exam-q1': [True], 'exam-input-shown': [True],
         'exam-advanced': [True], 'exam-score': [True], 'exam-finished': [True],
         'exam-hides-input': [True], 'exam-rows': [True],
-        'labels-lang': [True], 'card-no-arabic': [True], 'selects-survive': [True]}
+        'labels-lang': [True], 'card-no-arabic': [True], 'selects-survive': [True],
+        'labels-capitalised': [True]}
 bad = [(k, rows.get(k), v) for k, v in want.items() if rows.get(k) != v]
 for b in bad: print('FAIL', b)
 print('exam_suite %d/%d' % (len(want) - len(bad), len(want)))
