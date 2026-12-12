@@ -1,3 +1,11 @@
+## v0.42.4-beta.1
+New feature (ranked list #6): Lagrange multipliers. Plus fixes for the exam card and the plot.
+- "lagrange x^2+y^2 subject to x+y=1" (also maximize/minimize ... subject to ..., and the Arabic form "أمثلية ... تحت القيد ...") builds the Lagrange system, solves it with the constraint, and reports the critical points with f at each, the largest and smallest value, a numeric classification on the constraint curve, and a constraint check. Complex solutions are filtered out; a single critical point is reported as one point.
+- Exam card: the selector labels now follow the UI language. The i18n lookup matches runs of Arabic words, so "5 أسئلة" never matched a phrase key; the counts and durations are now single-word keys and the card renders fully in English (and the other six languages).
+- Exam card: the chosen count and duration are kept and restored when an exam finishes, so the selectors no longer reset.
+- Plot: a one-line hint under the graph ("drag to pan · pinch to zoom · trace to read points"), translated. The plot was already interactive; a new suite now pins zoom, wheel zoom, pan, trace, critical points and reset.
+Tests: campaign +8 (lagrange class), tests/plot_suite.py (8 checks), exam suite grown to 14 checks.
+
 ## v0.42.3-beta.1
 New feature (ranked list #4): timed practice exam.
 - New card on the practice tab: pick a type (mixed, derivatives, integrals, limits, equations, definite integrals), a count (5 or 10) and a duration (5, 10 or 15 minutes), then start.
