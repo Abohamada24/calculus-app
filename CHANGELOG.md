@@ -1,3 +1,12 @@
+## v0.42.1-beta.1
+New feature (ranked list #2): series convergence tests.
+- "does sum 1/n^2 converge" (also "does the series ... converge", "convergence of sum ...", and the Arabic form) now picks a named test and gives a verdict, with the reasoning in the steps.
+- Tests used: nth-term, p-series, geometric, ratio, root, alternating (Leibniz) with the decreasing check, and limit comparison against a p-series.
+- Alternating series are labelled absolutely or conditionally convergent, decided by the same comparison machinery.
+- When no named test decides, the app shows partial sums at n = 1000, 2000 and 4000 and says plainly that the verdict is numerical evidence, not a proof.
+- Plain "sum(...)" answers are unchanged.
+Tests: campaign +13 cases (series-converge class), all green.
+
 ## v0.42.0-beta.1
 New feature (ranked list #1): numerical integration with steps.
 - "integral 0 to 1 x^2 dx n=4" (also "from a to b of f(x) dx with n = 4", "trapezoid", "simpson", "numerical", and the Arabic form) now shows the whole exam answer: h, a table of values, the trapezoid sum with the numbers substituted, the Simpson sum with the numbers substituted, and the exact value with both errors when a closed form exists.
