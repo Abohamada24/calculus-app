@@ -570,6 +570,33 @@ case('series-converge', 'conv arabic', 'تقارب متسلسلة 1/n^2',
 case('series-converge', 'conv sum unchanged', 'sum(1/n^2,n,1,oo)',
      lambda r: r['ok'] and 'pi^2/6' in r['result'].replace(' ', ''))
 
+
+# --- جدول قيم لدالة
+def _tsteps(r):
+    out = []
+    for s in (r.get('steps') or []):
+        out.append(s.get('t', '') if isinstance(s, dict) else str(s))
+    return '\n'.join(out)
+
+case('value-table', 'table x^2 step 1', 'table of values for x^2 from -3 to 3 step 1',
+     lambda r: r['ok'] and '(7 صفوف)' in r['result'] and 'f(-3) = 9' in _tsteps(r))
+case('value-table', 'table step 0.25', 'table x^2 from 0 to 1 step 0.25',
+     lambda r: r['ok'] and '(5 صفوف)' in r['result'] and 'f(0.75) = 0.5625' in _tsteps(r))
+case('value-table', 'table arabic', 'جدول قيم x^2 من 0 إلى 1 بخطوة 0.5',
+     lambda r: r['ok'] and '(3 صفوف)' in r['result'] and 'f(0.5) = 0.25' in _tsteps(r))
+case('value-table', 'table sin pi', 'table of values for sin(x) from 0 to pi step 0.5',
+     lambda r: r['ok'] and '(7 صفوف)' in r['result'] and 'إلى pi' in _tsteps(r))
+case('value-table', 'table undefined point', 'table of values for 1/x from -1 to 1 step 0.5',
+     lambda r: r['ok'] and 'غير معرّفة' in _tsteps(r) and 'f(0.5) = 2' in _tsteps(r))
+case('value-table', 'table n points', 'table x^2 from 0 to 1 n=5',
+     lambda r: r['ok'] and '(5 صفوف)' in r['result'] and 'بخطوة 0.25' in r['result'])
+case('value-table', 'table sqrt', 'table of values for sqrt(x) from 0 to 4 step 1',
+     lambda r: r['ok'] and 'f(4) = 2' in _tsteps(r))
+case('value-table', 'table default step', 'table of values for x^2 from -3 to 3',
+     lambda r: r['ok'] and '(7 صفوف)' in r['result'])
+case('value-table', 'table not hijacking', 'x^2',
+     lambda r: r['ok'] and r['result'] == 'x^2')
+
 only = sys.argv[1].split(',') if len(sys.argv) > 1 else None
 rows = []; stats = {}
 import os as _os
