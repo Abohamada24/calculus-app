@@ -1,3 +1,12 @@
+## v0.42.2-beta.1
+New feature (ranked list #3): table of values for a function.
+- "table of values for x^2 from -3 to 3 step 1", "table x^2 from 0 to 1 step 0.25", "table x^2 from 0 to 1 n=5" and the Arabic form ("جدول قيم x^2 من 0 إلى 1 بخطوة 0.5") now return the step and one row per point, six rows per line, plus the row count.
+- Bounds can be negative or contain pi, and the header keeps pi symbolic.
+- A point where the function is undefined is marked as such instead of showing a broken value.
+- Default step is 1; points are capped at 60.
+- A plain "x^2" still simplifies as before.
+Tests: campaign +9 cases (value-table class), all green.
+
 ## v0.42.1-beta.1
 New feature (ranked list #2): series convergence tests.
 - "does sum 1/n^2 converge" (also "does the series ... converge", "convergence of sum ...", and the Arabic form) now picks a named test and gives a verdict, with the reasoning in the steps.
