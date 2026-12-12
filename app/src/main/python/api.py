@@ -11,6 +11,7 @@ import units as U
 from engine import x, y, z, t, P, PR, S, same, InputError, norm, SESSION, DEFS
 
 _CACHE = {}
+_EXAM = {}        # امتحان موقوت: معرّف الجلسة -> أسئلة بإجاباتها (الإجابات مش بتتبعت للواجهة)
 _FAILCACHE = {}   # نفس مدخل فشل: نرجّع نفس الرسالة فوراً بدل ما نعيد نفس المحاولة
 _LOCK = threading.Lock()
 
@@ -652,7 +653,7 @@ def smart(text, opts=None):
         _tb = re.sub(r'(?i)\bvalues?\s+of\s+', ' ', _tb)
         _tb = re.sub(r'(جدول\s*القيم|جدول\s*قيم|جدول|قيم)', ' ', _tb)
         _step, _npts = None, None
-        _ms = re.search(r'(?i)(?:step\s*(?:size)?\s*=?\s*|بخطوة\s*|خطوة\s*|h\s*=\s*)([\d.]+(?:/[\d.]+)?)', _tb)
+        _ms = re.search(r'(?i)(?:step\s*(?:size)?\s*=?\s*|بخطوة\s*|خطوة\s*|h\s*=\s*)([^\s,،]+)', _tb)
         if _ms:
             _step = _ms.group(1); _tb = _tb[:_ms.start()] + ' ' + _tb[_ms.end():]
         else:
@@ -666,10 +667,10 @@ def smart(text, opts=None):
             _body = re.sub(r'\s+', ' ', _body).strip()
             if _body and re.match(r'^-?[\w.]+$', _lo) and re.match(r'^-?[\w.]+$', _hi):
                 return dict(route='table', args=(_body, _lo, _hi, _step, _npts))
-    if re.search(r'(?i)(?:converg|تقارب|تتقارب|تتباعد)', raw):
+    if re.search(r'(?i)(?:converg|(?:يت|ت|ي|ن)?تقارب|(?:يت|ت|ي|ن)?تباعد)', raw):
         _kw = re.compile(r'(?i)\b(does|do|the|series|test|check|convergence|converge|converges|diverge|diverges|of|sum|summation|is|it|whether)\b')
         _bd = _kw.sub(' ', raw)
-        _bd = re.sub(r'(متسلسلة|المتسلسلة|تقارب|تتقارب|تتباعد|هل)', ' ', _bd)
+        _bd = re.sub(r'(متسلسلة|المتسلسلة|مجموع|مجموعة|هل|(?:يت|ت|ي|ن)?تقارب|(?:يت|ت|ي|ن)?تباعد)', ' ', _bd)
         _bd = _bd.replace('؟', ' ').replace('?', ' ').replace('Σ', ' ').strip(' ,،')
         _bd = re.sub(r'\s+', ' ', _bd).strip()
         if _bd:
@@ -1169,6 +1170,43 @@ def _la_route(op, a, b=''):
     return la.run(op, t)
 
 
+def _exam_start(spec):
+    """يبدأ امتحان بالشكل topic:count"""
+    spec = str(spec or 'mixed:5')
+    parts = spec.split(':')
+    topic = (parts[0] or 'mixed').strip()
+    try:
+        count = int(parts[1]) if len(parts) > 1 else 5
+    except Exception:
+        count = 5
+    count = max(1, min(count, 20))
+    items = E.practice_gen(topic, count)
+    if not items:
+        raise InputError("مش قادر أولّد أسئلة للامتحان ده. جرّب نوع تاني.")
+    sid = 'ex%d' % int(time.time() * 1000)
+    _EXAM.clear(); _EXAM[sid] = items
+    return dict(ok=True, session=sid, count=len(items), topic=topic,
+                questions=[{'ask': it['ask'], 'q': it['q']} for it in items])
+
+
+def _exam_check(sid, idx, ans):
+    items = _EXAM.get(str(sid))
+    if not items:
+        raise InputError("الامتحان ده مش موجود، ابدأ امتحان جديد.")
+    try:
+        i = int(idx)
+    except Exception:
+        i = 0
+    if i < 0 or i >= len(items):
+        raise InputError("رقم السؤال غلط.")
+    g = E.practice_grade(items[i], ans)
+    g['idx'] = i
+    g['ask'] = items[i]['ask']
+    g['expected'] = items[i]['answer']
+    g['total'] = len(items)
+    return g
+
+
 def exec_route(route, args, kind_hint=None):
     if route == 'diffat':
         return E.derivative_at(args[0], args[1]), 'diff', args[0]
@@ -1463,6 +1501,8 @@ def _run(kind, a, b, c, d):
     elif kind == 'suvat': r, k, aa = A.suvat(a), 'suvat', a
     elif kind == 'proj': r, k, aa = A.projectile(a), 'proj', a
     elif kind == 'equiv': r, k, aa = A.equiv(a, b), 'equiv', a
+    elif kind == 'exam': return _exam_start(a)
+    elif kind == 'examcheck': return _exam_check(a, b, c)
     elif kind == 'practice': return finalize(A.practice(a), 'practice', a)
     elif kind == 'check': return A.check_answer(a, b, c)
     else:

@@ -2641,8 +2641,16 @@ def value_table(expr, lo, hi, step=None, npts=None):
                 pass
             return _numfmt(float(sp.N(q, 20)))
         _loD, _hiD = _bd(A), _bd(B)
+        _hD = _numfmt(h)
+        try:
+            if step is not None:
+                _hp = P(str(step))
+                if _hp.has(sp.pi):
+                    _hD = S(_hp)
+        except Exception:
+            pass
         st = []
-        st.append("جدول القيم: f(x) = %s ، من %s إلى %s بخطوة %s" % (S(f), _loD, _hiD, _numfmt(h)))
+        st.append("جدول القيم: f(x) = %s ، من %s إلى %s بخطوة %s" % (S(f), _loD, _hiD, _hD))
         seg = []
         for xx, yv in rows:
             if yv is None:
@@ -2655,7 +2663,134 @@ def value_table(expr, lo, hi, step=None, npts=None):
         if bad:
             st.append("في %d نقطة الدالة مش معرّفة أو مش حقيقية" % bad)
         st.append("عدد الصفوف: %d ، الخطوة ثابتة: %s" % (len(rows), _numfmt(h)))
-        res = "جدول قيم من %s إلى %s بخطوة %s (%d صفوف)" % (_loD, _hiD, _numfmt(h), len(rows))
+        res = "جدول قيم من %s إلى %s بخطوة %s (%d صفوف)" % (_loD, _hiD, _hD, len(rows))
         return dict(ok=True, title="جدول قيم", steps=st, result=res, check="")
     except Exception:
         return None
+
+
+def _practice_ok_deriv(f, v, d):
+    """تحقق إن المشتقة صح: مقارنة عددية مع مشتقة عددية"""
+    try:
+        import random as _r
+        fn = sp.lambdify(v, f, 'math')
+        dn = sp.lambdify(v, d, 'math')
+        for _ in range(6):
+            t0 = _r.uniform(0.3, 1.7) * _r.choice([1, -1])
+            h = 1e-6
+            num = (fn(t0 + h) - fn(t0 - h)) / (2 * h)
+            ana = dn(t0)
+            if abs(num - ana) > 1e-4 * (1 + abs(num)):
+                return False
+        return True
+    except Exception:
+        return False
+
+
+def practice_gen(topic='mixed', count=5, seed=None, level=1):
+    """مولّد تمارين للامتحان الموقوت: بيرجّع أسئلة بإجاباتها بعد التحقق منها بنفس المحرك.
+    الأنواع: derivative / integral / limit / solve / definite / mixed"""
+    import random as _rnd
+    rng = _rnd.Random(seed)
+    x = sp.Symbol('x')
+    topics = ['derivative', 'integral', 'limit', 'solve', 'definite'] if topic in (None, '', 'mixed') else [topic]
+    out = []
+    seen = set()
+    tries = 0
+    while len(out) < count and tries < count * 40:
+        tries += 1
+        tp = rng.choice(topics)
+        a = rng.randint(2, 6); b = rng.randint(1, 5); c = rng.randint(1, 4)
+        try:
+            if tp == 'derivative':
+                forms = [a * x ** b + c, sp.sin(a * x + b), sp.exp(a * x), sp.log(a * x + b), x * sp.exp(a * x), sp.cos(a * x) / (x + b)]
+                f = forms[rng.randrange(len(forms))]
+                d = sp.simplify(sp.diff(f, x))
+                if not _practice_ok_deriv(f, x, d):
+                    continue
+                out.append(dict(topic='derivative', q='diff %s' % S(f), ask='اشتق ' + S(f),
+                                answer=S(d), ans_expr=d, kind='symbolic'))
+            elif tp == 'integral':
+                forms = [a * x ** b, sp.sin(a * x + b), sp.exp(a * x), 1 / (a * x + b), x * sp.cos(a * x), sp.cos(a * x)]
+                f = forms[rng.randrange(len(forms))]
+                F = sp.integrate(f, x)
+                if F.has(sp.Integral):
+                    continue
+                if not _practice_ok_deriv(x, F, sp.simplify(sp.diff(F, x) - f)) if False else False:
+                    pass
+                d0 = sp.simplify(sp.diff(F, x) - f)
+                if sp.simplify(d0) != 0:
+                    continue
+                out.append(dict(topic='integral', q='integral %s dx' % S(f), ask='احسب التكامل ' + S(f) + ' dx',
+                                answer=S(F) + ' + C', ans_expr=F, kind='symbolic'))
+            elif tp == 'limit':
+                forms = [(sp.sin(a * x) / x, 0, a), ((1 - sp.cos(a * x)) / x ** 2, 0, sp.Rational(a * a, 2)),
+                         ((x ** 2 - a ** 2) / (x - a), a, 2 * a), ((sp.exp(a * x) - 1) / x, 0, a),
+                         (sp.tan(a * x) / x, 0, a), (sp.sin(a * x) / (b * x), 0, sp.Rational(a, b)),
+                         ((x + a) / (x ** 2 - a ** 2), a, sp.Rational(1, 2 * a)), ((1 + a * x) ** (1 / x), 0, sp.exp(a))]
+                f, pt, Lexp = forms[rng.randrange(len(forms))]
+                L = sp.limit(f, x, pt)
+                if L.has(sp.nan) or L.has(sp.zoo):
+                    continue
+                if sp.simplify(L - Lexp) != 0:
+                    continue
+                out.append(dict(topic='limit', q='limit %s as x->%s' % (S(f), S(pt)), ask='احسب النهاية عند ' + S(pt) + ' لـ ' + S(f),
+                                answer=S(L), ans_expr=L, kind='symbolic'))
+            elif tp == 'solve':
+                r1 = rng.randint(-5, 5); r2 = rng.randint(-5, 5)
+                if r1 == r2:
+                    continue
+                poly = sp.expand((x - r1) * (x - r2))
+                sol = sp.solve(sp.Eq(poly, 0), x)
+                if sorted(sol) != sorted([sp.Integer(r1), sp.Integer(r2)]):
+                    continue
+                out.append(dict(topic='solve', q='solve %s = 0' % S(poly), ask='حل المعادلة ' + S(poly) + ' = 0',
+                                answer=' ، '.join('x = ' + S(v) for v in sol), ans_expr=sol, kind='roots'))
+            else:
+                forms = [(x ** 2, 0, 1), (sp.sin(x), 0, sp.pi), (sp.exp(x), 0, 1), (1 / (x + 1), 0, 1),
+                         (x ** 3, 0, 2), (sp.cos(x), 0, sp.pi / 2), (1 / x, 1, 2), (sp.exp(-x), 0, 1), (sp.sqrt(x), 0, 4)]
+                f, lo, hi = forms[rng.randrange(len(forms))]
+                val = sp.integrate(f, (x, lo, hi))
+                if val.has(sp.Integral):
+                    continue
+                out.append(dict(topic='definite', q='integral %s from %s to %s' % (S(f), S(lo), S(hi)),
+                                ask='احسب التكامل المحدد لـ ' + S(f) + ' من ' + S(lo) + ' إلى ' + S(hi),
+                                answer=S(val), ans_expr=val, kind='value'))
+        except Exception:
+            continue
+    _uniq = []
+    for it in out:
+        if it['ask'] in seen:
+            continue
+        seen.add(it['ask'])
+        _uniq.append(it)
+    if len(_uniq) < count:
+        extra = practice_gen(topic, count - len(_uniq), None if seed is None else seed + 1000, level) if topic not in (None, '', 'mixed') else []
+        for it in extra:
+            if it['ask'] not in seen and len(_uniq) < count:
+                seen.add(it['ask'])
+                _uniq.append(it)
+    return _uniq[:count]
+
+
+def practice_grade(item, ans):
+    """تصحيح إجابة: نفس منطق التكافؤ اللي التطبيق بيستخدمه في باقي الأجوبة"""
+    try:
+        if not (ans or '').strip():
+            return dict(ok=False, verdict='empty', correct=False)
+        got = P(ans)
+        if item.get('kind') == 'roots':
+            want = item.get('ans_expr') or []
+            try:
+                gs = sorted([sp.nsimplify(v) for v in got]) if isinstance(got, (list, tuple)) else None
+            except Exception:
+                gs = None
+            if gs is not None and len(gs) == len(want) and all(any(sp.simplify(g - w) == 0 for w in want) for g in gs):
+                return dict(ok=True, verdict='correct', correct=True)
+            return dict(ok=True, verdict='wrong', correct=False, expected=item.get('answer'))
+        want = item.get('ans_expr')
+        if same(got, want):
+            return dict(ok=True, verdict='correct', correct=True)
+        return dict(ok=True, verdict='wrong', correct=False, expected=item.get('answer'))
+    except Exception:
+        return dict(ok=False, verdict='unparsed', correct=False, expected=item.get('answer'))
