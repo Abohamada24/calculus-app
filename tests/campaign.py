@@ -608,6 +608,25 @@ case('value-table', 'table step pi/4', 'table sin(x) from 0 to pi step pi/4',
 case('value-table', 'table step pi/4 arabic', 'جدول قيم sin(x) من 0 إلى pi بخطوة pi/4',
      lambda r: r['ok'] and '(5 صفوف)' in r['result'])
 
+
+# --- أمثلية بمضاعفات لاجرانج
+case('lagrange', 'lag single point', 'lagrange x^2+y^2 subject to x+y=1',
+     lambda r: r['ok'] and '1/2' in r['result'] and 'نقطة حرجة واحدة' in r['result'])
+case('lagrange', 'lag max product', 'maximize x*y subject to x+y=2',
+     lambda r: r['ok'] and 'f = 1' in r['result'] and '(1 ، 1)' in r['result'])
+case('lagrange', 'lag two symmetric', 'minimize x^2+y^2 subject to x*y=1',
+     lambda r: r['ok'] and '(-1 ، -1)' in r['result'] and '(1 ، 1)' in r['result'] and 'القيمة 2' in r['result'])
+case('lagrange', 'lag no complex', 'minimize x^2+y^2 subject to x*y=1',
+     lambda r: r['ok'] and '(-i' not in r['result'] and 'i ،' not in r['result'])
+case('lagrange', 'lag circle', 'أمثلية x+y تحت القيد x^2+y^2=1',
+     lambda r: r['ok'] and 'sqrt(2)' in r['result'] and '-sqrt(2)' in r['result'])
+case('lagrange', 'lag cubic', 'lagrange x^2*y subject to x+y=3',
+     lambda r: r['ok'] and '4' in r['result'] and '(2 ، 1)' in r['result'])
+case('lagrange', 'lag constraint verified', 'lagrange x^2+y^2 subject to x+y=1',
+     lambda r: r['ok'] and '✓' in (r.get('check') or ''))
+case('lagrange', 'lag not hijacking', 'x^2+y^2',
+     lambda r: r['ok'] and 'y^2' in r['result'])
+
 only = sys.argv[1].split(',') if len(sys.argv) > 1 else None
 rows = []; stats = {}
 import os as _os
