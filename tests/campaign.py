@@ -597,6 +597,17 @@ case('value-table', 'table default step', 'table of values for x^2 from -3 to 3'
 case('value-table', 'table not hijacking', 'x^2',
      lambda r: r['ok'] and r['result'] == 'x^2')
 
+
+# --- إصلاحات من مراجعة المسار المكتبي (كلاس: صياغة عربية شائعة + خطوة رمزية)
+case('series-converge', 'conv arabic colloquial sum', 'هل مجموع 1/n^2 يتقارب',
+     lambda r: r['ok'] and r['result'] == 'تتقارب')
+case('series-converge', 'conv arabic colloquial diverges', 'هل مجموع 1/n يتقارب',
+     lambda r: r['ok'] and r['result'] == 'تتباعد')
+case('value-table', 'table step pi/4', 'table sin(x) from 0 to pi step pi/4',
+     lambda r: r['ok'] and '(5 صفوف)' in r['result'] and 'pi/4' in r['result'])
+case('value-table', 'table step pi/4 arabic', 'جدول قيم sin(x) من 0 إلى pi بخطوة pi/4',
+     lambda r: r['ok'] and '(5 صفوف)' in r['result'])
+
 only = sys.argv[1].split(',') if len(sys.argv) > 1 else None
 rows = []; stats = {}
 import os as _os
