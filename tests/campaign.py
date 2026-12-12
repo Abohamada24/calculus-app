@@ -535,6 +535,41 @@ case('integral-numeric', 'num plain definite unchanged', 'integral 0 to 1 x^2 dx
 case('integral-numeric', 'num cubic exact by simpson', 'integral 0 to 2 x^3 dx n=4',
      lambda r: r['ok'] and '4.25' in r['result'] and 'سمبسون ≈ 4' in r['result'])
 
+
+# --- تقارب المتسلسلات باختبارات مسمّاة
+def _csteps(r):
+    out = []
+    for s in (r.get('steps') or []):
+        out.append(s.get('t', '') if isinstance(s, dict) else str(s))
+    return '\n'.join(out)
+
+case('series-converge', 'conv p=2', 'does sum 1/n^2 converge',
+     lambda r: r['ok'] and r['result'] == 'تتقارب' and 'متسلسلة p' in _csteps(r))
+case('series-converge', 'conv p=1', 'does the series 1/n converge',
+     lambda r: r['ok'] and r['result'] == 'تتباعد' and 'p = 1' in _csteps(r))
+case('series-converge', 'conv nth-term', 'does sum n/(n+1) converge',
+     lambda r: r['ok'] and r['result'] == 'تتباعد' and 'اختبار الحد النوني' in _csteps(r) and '≠ 0' in _csteps(r))
+case('series-converge', 'conv ratio half', 'does sum n/(2^n) converge',
+     lambda r: r['ok'] and 'مطلقًا' in r['result'] and 'اختبار النسبة' in _csteps(r) and '1/2' in _csteps(r))
+case('series-converge', 'conv ratio factorial', 'does sum (3^n)/(n!) converge',
+     lambda r: r['ok'] and 'مطلقًا' in r['result'] and 'اختبار النسبة' in _csteps(r))
+case('series-converge', 'conv compare sqrt', 'does sum 1/sqrt(n) converge',
+     lambda r: r['ok'] and r['result'] == 'تتباعد' and 'اختبار المقارنة بالنهاية' in _csteps(r))
+case('series-converge', 'conv conditional', 'does sum (-1)^n/n converge',
+     lambda r: r['ok'] and r['result'] == 'تتقارب شرطيًا' and 'لايبنتز' in _csteps(r))
+case('series-converge', 'conv absolute', 'does sum (-1)^n/n^2 converge',
+     lambda r: r['ok'] and 'مطلقًا' in r['result'])
+case('series-converge', 'conv conditional sqrt', 'does sum (-1)^n/sqrt(n) converge',
+     lambda r: r['ok'] and r['result'] == 'تتقارب شرطيًا')
+case('series-converge', 'conv compare n^2', 'does sum 1/(n*(n+1)) converge',
+     lambda r: r['ok'] and 'مطلقًا' in r['result'] and 'p = 2' in _csteps(r))
+case('series-converge', 'conv sin 1/n', 'does sum sin(1/n) converge',
+     lambda r: r['ok'] and r['result'] == 'تتباعد')
+case('series-converge', 'conv arabic', 'تقارب متسلسلة 1/n^2',
+     lambda r: r['ok'] and r['result'] == 'تتقارب')
+case('series-converge', 'conv sum unchanged', 'sum(1/n^2,n,1,oo)',
+     lambda r: r['ok'] and 'pi^2/6' in r['result'].replace(' ', ''))
+
 only = sys.argv[1].split(',') if len(sys.argv) > 1 else None
 rows = []; stats = {}
 import os as _os
