@@ -1,3 +1,10 @@
+## v0.42.6-beta.1
+Speed, second pass: the oscillatory infinite-range integrals.
+- An integral with an infinite upper bound and a trig integrand used to hand the whole job to mpmath's quadosc, which on e^(-x^2)*cos(x^3) ran about 20 s before answering. quadosc now gets a 2.5 s allowance; if it does not finish, the app truncates at a far bound (10, 20, 40, 80) and accepts that value only when the integrand at the cut is below 1e-9, so a slowly decaying oscillatory integrand keeps the exact or quadosc answer instead of being silently truncated.
+- Measured: e^(-x^2)*cos(x^3) on [0,inf) 7 s, ≈ 0.694054 (was 22 s); cos(x^2) on [0,inf) 4 s, exact sqrt(2)*sqrt(pi)/4; sin(x)/x on [0,inf) 2 s, exact pi/2; 0 to 1 x^2 1 s. Nothing else moved.
+- With this, the two slowest cases in the benchmark went from 25 s and 22 s to 4 s and 7 s.
+Tests: full battery green, campaign 388.
+
 ## v0.42.5-beta.1
 Speed (ranked list #7) and an exam-card polish.
 - Hard definite integrals no longer hang. Profiling showed the integration stages were fast and the time went into the presentation layer: add_how simplified the antiderivative at the bounds to build micro-steps, and on a 496-character result with nested logs that simplify ran for minutes. Micro-steps are now skipped when the result is long or heavy (three sites in add_how guarded the same way).
