@@ -177,7 +177,7 @@ GIVEN = {
     'solve': ("{a}", "قيم المجهول"), 'taylor': ("f(x) = {a} ، حول x = {b}", "متسلسلة تايلور"), 'ode': ("{a}", "الحل y(x)"),
     'matrix': ("A = {a}", "العملية المطلوبة"), 'laplace': ("f(t) = {a}", "L{f(t)}"), 'ilaplace': ("F(s) = {a}", "L⁻¹{F(s)}"),
     'ztrans': ("x[n] = {a}", "Z{x[n]}"), 'iztrans': ("X(z) = {a}", "Z⁻¹{X(z)}"), 'ftrans': ("f(t) = {a}", "F{f}(ω)"), 'iftrans': ("F(ω) = {a}", "F⁻¹{F}(t)"),
-    'table': ("f(x) = {a}", "جدول القيم"), 'converge': ("Σ {a}", "تتقارب ولا تتباعد؟"), 'units': ("{a}", "الناتج بالوحدة الصحيحة"), 'multi': ("f = {a}", "قيمة التكامل المتعدد"),
+    'lagrange': ("f = {a} ، القيد {b}", "القيم العظمى والصغرى"), 'table': ("f(x) = {a}", "جدول القيم"), 'converge': ("Σ {a}", "تتقارب ولا تتباعد؟"), 'units': ("{a}", "الناتج بالوحدة الصحيحة"), 'multi': ("f = {a}", "قيمة التكامل المتعدد"),
 }
 
 def textbook(r, kind, a, b):
@@ -646,6 +646,10 @@ def smart(text, opts=None):
     if _nf: return dict(route='numfacts', args=(_nf[0], str(_nf[1])))
     _pr = _routine_route(raw) or _partial_route(raw)
     if _pr: return _pr
+    if re.search(r'(?i)(?:lagrange|maximi[sz]e|minimi[sz]e|أمثلية|أقصى|اقصى)', raw) and re.search(r'(?i)subject\s*to|تحت\s*القيد|بشرط|قيد', raw):
+        _mg = re.search(r'(?i)^\s*(?:lagrange|maximi[sz]e|minimi[sz]e|أمثلية|أوجد|احسب|اوجد)?\s*(.+?)\s*(?:subject\s*to|تحت\s*القيد|بشرط|قيد)\s*(.+)$', raw)
+        if _mg:
+            return dict(route='lagrange', args=(_mg.group(1).strip(), _mg.group(2).strip()))
     if re.search(r'(?i)\btable\b|جدول', raw):
         _tb = raw
         _tb = re.sub(r'(?i)\btable\s+of\s+values\s*(?:for|of)?\s*', ' ', _tb)
@@ -1212,6 +1216,12 @@ def exec_route(route, args, kind_hint=None):
         return E.derivative_at(args[0], args[1]), 'diff', args[0]
     if route == 'diff':
         return E.derivative(args[0], int(args[1])), 'diff', args[0]
+    if route == 'lagrange':
+        fx, gx = args
+        r = E.lagrange(fx, gx)
+        if not r:
+            raise InputError("مش قادر أحل الأمثلية دي. اكتب الشكل: lagrange x^2+y^2 subject to x+y=1")
+        return r, 'lagrange', fx
     if route == 'table':
         expr, lo, hi, step_, npts_ = args
         r = E.value_table(expr, lo, hi, step_, npts_)

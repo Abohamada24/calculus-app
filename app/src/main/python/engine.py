@@ -2794,3 +2794,108 @@ def practice_grade(item, ans):
         return dict(ok=True, verdict='wrong', correct=False, expected=item.get('answer'))
     except Exception:
         return dict(ok=False, verdict='unparsed', correct=False, expected=item.get('answer'))
+
+
+def lagrange(fexpr, cexpr, var='x'):
+    """أمثلية مقيّدة بمضاعفات لاجرانج: max/min لـ f تحت القيد g = 0.
+    بترجع النقط الحرجة وقيمة f عندها وتصنيف (عظمى/صغرى/سرج) بفحص عددي على منحنى القيد."""
+    try:
+        f = P(fexpr)
+        _cs = str(cexpr)
+        if '=' in _cs:
+            _l, _r = _cs.split('=', 1)
+            gc = sp.simplify(P(_l) - P(_r))
+        else:
+            gc = sp.simplify(P(_cs))
+        fs = [s for s in sorted(f.free_symbols | gc.free_symbols, key=lambda q: q.name) if s.is_Symbol]
+        if len(fs) < 2:
+            return None
+        if len(fs) > 3:
+            fs = fs[:3]
+        vs = fs
+        lam = sp.Symbol('lambda', real=True)
+        eqs = [sp.diff(f, v) - lam * sp.diff(gc, v) for v in vs] + [gc]
+        sol = sp.solve(eqs, list(vs) + [lam], dict=True)
+        if not sol:
+            return None
+        pts = []
+        seen = set()
+        for s0 in sol:
+            if any(v not in s0 for v in vs):
+                continue
+            pt = tuple(sp.nsimplify(s0[v]) for v in vs)
+            if pt in seen:
+                continue
+            seen.add(pt)
+            try:
+                if any(complex(sp.N(v, 20)).imag != 0 for v in pt):
+                    continue
+            except Exception:
+                continue
+            fv = sp.simplify(f.subs(s0))
+            try:
+                if sp.simplify(gc.subs(s0)) != 0:
+                    continue
+            except Exception:
+                pass
+            kind = ''
+            try:
+                gradf = [sp.diff(f, v) for v in vs]
+                gradg = [sp.diff(gc, v) for v in vs]
+                p0 = [sp.N(s0[v], 20) for v in vs]
+                tang = None
+                if len(vs) == 2:
+                    gg = [complex(sp.N(gradg[0].subs(s0))), complex(sp.N(gradg[1].subs(s0)))]
+                    nrm = (abs(gg[0]) ** 2 + abs(gg[1]) ** 2) ** .5
+                    if nrm > 1e-12:
+                        tang = [-gg[1] / nrm, gg[0] / nrm]
+                vals = []
+                if tang:
+                    fn = sp.lambdify(vs, f, 'math')
+                    for t_ in (-1e-3, -1e-4, 1e-4, 1e-3):
+                        q_ = [float(p0[0]) + tang[0] * t_, float(p0[1]) + tang[1] * t_]
+                        vals.append(float(fn(*q_)))
+                    f0 = float(sp.N(f.subs(s0), 20))
+                    if all(v_ < f0 for v_ in vals):
+                        kind = 'عظمى محلية'
+                    elif all(v_ > f0 for v_ in vals):
+                        kind = 'صغرى محلية'
+                    else:
+                        kind = 'نقطة سرج'
+            except Exception:
+                kind = ''
+            pts.append(dict(vals=[s0[v] for v in vs], f=fv, kind=kind))
+        if not pts:
+            return None
+        st = []
+        vn = ' ، '.join(str(v) for v in vs)
+        st.append("المطلوب: أمثلية f = %s تحت القيد %s = 0 في %s" % (S(f), S(gc), vn))
+        st.append("نظام لاجرانج: ∇f = λ·∇g مع القيد ، يعني %d معادلة في %s و λ" % (len(eqs), vn))
+        for p_ in pts:
+            st.append("نقطة حرجة: %s = (%s) ، f = %s" % (vn, ' ، '.join(S(v) for v in p_['vals']), S(p_['f'])))
+        mx = mn = pts[0]
+        if len(pts) > 1:
+            try:
+                mx = max(pts, key=lambda q: float(sp.N(q['f'], 20)))
+                mn = min(pts, key=lambda q: float(sp.N(q['f'], 20)))
+                st.append("أكبر قيمة: f = %s عند (%s)" % (S(mx['f']), ' ، '.join(S(v) for v in mx['vals'])))
+                st.append("أصغر قيمة: f = %s عند (%s)" % (S(mn['f']), ' ، '.join(S(v) for v in mn['vals'])))
+            except Exception:
+                pass
+        kinds = [p_['kind'] for p_ in pts if p_['kind']]
+        if kinds:
+            st.append("تصنيف عددي على منحنى القيد: " + " ، ".join(kinds))
+        if len(pts) == 1:
+            res = "نقطة حرجة واحدة: f = %s عند (%s)" % (S(pts[0]['f']), ' ، '.join(S(v) for v in pts[0]['vals']))
+            if pts[0]['kind']:
+                res += " — " + pts[0]['kind']
+        elif sp.simplify(mx['f'] - mn['f']) == 0:
+            _pp = ' و '.join('(%s)' % ' ، '.join(S(v) for v in q['vals']) for q in pts)
+            res = "القيمة %s عند النقط: %s" % (S(mx['f']), _pp)
+        else:
+            res = "أكبر قيمة %s عند (%s) ، أصغر قيمة %s عند (%s)" % (
+                S(mx['f']), ' ، '.join(S(v) for v in mx['vals']), S(mn['f']), ' ، '.join(S(v) for v in mn['vals']))
+        return dict(ok=True, title="أمثلية بمضاعفات لاجرانج", steps=st, result=res,
+                    check="تحقق: كل نقطة تحقق القيد ✓")
+    except Exception:
+        return None
