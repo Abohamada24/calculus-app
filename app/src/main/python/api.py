@@ -176,7 +176,7 @@ GIVEN = {
     'solve': ("{a}", "قيم المجهول"), 'taylor': ("f(x) = {a} ، حول x = {b}", "متسلسلة تايلور"), 'ode': ("{a}", "الحل y(x)"),
     'matrix': ("A = {a}", "العملية المطلوبة"), 'laplace': ("f(t) = {a}", "L{f(t)}"), 'ilaplace': ("F(s) = {a}", "L⁻¹{F(s)}"),
     'ztrans': ("x[n] = {a}", "Z{x[n]}"), 'iztrans': ("X(z) = {a}", "Z⁻¹{X(z)}"), 'ftrans': ("f(t) = {a}", "F{f}(ω)"), 'iftrans': ("F(ω) = {a}", "F⁻¹{F}(t)"),
-    'converge': ("Σ {a}", "تتقارب ولا تتباعد؟"), 'units': ("{a}", "الناتج بالوحدة الصحيحة"), 'multi': ("f = {a}", "قيمة التكامل المتعدد"),
+    'table': ("f(x) = {a}", "جدول القيم"), 'converge': ("Σ {a}", "تتقارب ولا تتباعد؟"), 'units': ("{a}", "الناتج بالوحدة الصحيحة"), 'multi': ("f = {a}", "قيمة التكامل المتعدد"),
 }
 
 def textbook(r, kind, a, b):
@@ -645,6 +645,27 @@ def smart(text, opts=None):
     if _nf: return dict(route='numfacts', args=(_nf[0], str(_nf[1])))
     _pr = _routine_route(raw) or _partial_route(raw)
     if _pr: return _pr
+    if re.search(r'(?i)\btable\b|جدول', raw):
+        _tb = raw
+        _tb = re.sub(r'(?i)\btable\s+of\s+values\s*(?:for|of)?\s*', ' ', _tb)
+        _tb = re.sub(r'(?i)\btable\s*(?:for|of)?\s*', ' ', _tb)
+        _tb = re.sub(r'(?i)\bvalues?\s+of\s+', ' ', _tb)
+        _tb = re.sub(r'(جدول\s*القيم|جدول\s*قيم|جدول|قيم)', ' ', _tb)
+        _step, _npts = None, None
+        _ms = re.search(r'(?i)(?:step\s*(?:size)?\s*=?\s*|بخطوة\s*|خطوة\s*|h\s*=\s*)([\d.]+(?:/[\d.]+)?)', _tb)
+        if _ms:
+            _step = _ms.group(1); _tb = _tb[:_ms.start()] + ' ' + _tb[_ms.end():]
+        else:
+            _mn = re.search(r'(?i)(?:\bn\s*=\s*|في\s*)(\d{1,3})(?:\s*(?:نقطة|نقاط|points?))?', _tb)
+            if _mn:
+                _npts = _mn.group(1); _tb = _tb[:_mn.start()] + ' ' + _tb[_mn.end():]
+        _mr = re.search(r'(?:from|من)\s*(.+?)\s*(?:to|الى|إلى)\s*([^\s,،]+)', _tb)
+        if _mr:
+            _lo = _mr.group(1).strip(); _hi = _mr.group(2).strip()
+            _body = (_tb[:_mr.start()] + ' ' + _tb[_mr.end():]).strip(' ,،')
+            _body = re.sub(r'\s+', ' ', _body).strip()
+            if _body and re.match(r'^-?[\w.]+$', _lo) and re.match(r'^-?[\w.]+$', _hi):
+                return dict(route='table', args=(_body, _lo, _hi, _step, _npts))
     if re.search(r'(?i)(?:converg|تقارب|تتقارب|تتباعد)', raw):
         _kw = re.compile(r'(?i)\b(does|do|the|series|test|check|convergence|converge|converges|diverge|diverges|of|sum|summation|is|it|whether)\b')
         _bd = _kw.sub(' ', raw)
@@ -1153,6 +1174,12 @@ def exec_route(route, args, kind_hint=None):
         return E.derivative_at(args[0], args[1]), 'diff', args[0]
     if route == 'diff':
         return E.derivative(args[0], int(args[1])), 'diff', args[0]
+    if route == 'table':
+        expr, lo, hi, step_, npts_ = args
+        r = E.value_table(expr, lo, hi, step_, npts_)
+        if not r:
+            raise InputError("مش قادر أعمل جدول القيم ده. اتأكد من الدالة والمدى والخطوة.")
+        return r, 'table', expr
     if route == 'converge':
         expr, var, lo = args
         r = E.convergence(expr, var, lo)

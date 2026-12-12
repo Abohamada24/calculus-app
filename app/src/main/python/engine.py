@@ -2578,3 +2578,84 @@ def convergence(expr, var='n', lo='1'):
         return _done("الأرجح تتباعد (دليل عددي)", "حكم عددي مش برهان")
     except Exception:
         return None
+
+
+def value_table(expr, lo, hi, step=None, npts=None):
+    """جدول قيم لدالة: صفوف x و f(x) من a لـ b بخطوة معينة (أو بعدد نقاط)."""
+    try:
+        f = P(expr)
+        v = autovar(f)
+        A, B = P(lo), P(hi)
+        if A.free_symbols or B.free_symbols:
+            return None
+        af, bf = float(sp.N(A, 20)), float(sp.N(B, 20))
+        if af == bf:
+            return None
+        if af > bf:
+            return None
+        if npts:
+            try:
+                npts = int(npts)
+            except Exception:
+                return None
+            if npts < 2:
+                return None
+            if npts > 60:
+                npts = 60
+            h = (bf - af) / (npts - 1)
+        else:
+            try:
+                h = abs(float(P(str(step if step is not None else '1'))))
+            except Exception:
+                h = 1.0
+            if h <= 0:
+                h = 1.0
+            npts = int(round((bf - af) / h)) + 1
+            if npts > 60:
+                return None
+            if npts < 2:
+                npts = 2
+        try:
+            fn = sp.lambdify(v, f, 'math')
+        except Exception:
+            return None
+        rows, bad = [], 0
+        for i in range(npts):
+            xx = round(af + i * h, 12)
+            try:
+                yv = float(fn(xx))
+                if yv != yv or yv in (float('inf'), float('-inf')):
+                    rows.append((xx, None)); bad += 1
+                    continue
+            except Exception:
+                rows.append((xx, None)); bad += 1
+                continue
+            rows.append((xx, yv))
+        if bad == npts:
+            return None
+        def _bd(q):
+            try:
+                if q.has(sp.pi):
+                    return S(q)
+            except Exception:
+                pass
+            return _numfmt(float(sp.N(q, 20)))
+        _loD, _hiD = _bd(A), _bd(B)
+        st = []
+        st.append("جدول القيم: f(x) = %s ، من %s إلى %s بخطوة %s" % (S(f), _loD, _hiD, _numfmt(h)))
+        seg = []
+        for xx, yv in rows:
+            if yv is None:
+                seg.append("f(%s) غير معرّفة" % _numfmt(xx))
+            else:
+                seg.append("f(%s) = %s" % (_numfmt(xx), _numfmt(yv)))
+        chunk = 6
+        for i in range(0, len(seg), chunk):
+            st.append(" ، ".join(seg[i:i + chunk]))
+        if bad:
+            st.append("في %d نقطة الدالة مش معرّفة أو مش حقيقية" % bad)
+        st.append("عدد الصفوف: %d ، الخطوة ثابتة: %s" % (len(rows), _numfmt(h)))
+        res = "جدول قيم من %s إلى %s بخطوة %s (%d صفوف)" % (_loD, _hiD, _numfmt(h), len(rows))
+        return dict(ok=True, title="جدول قيم", steps=st, result=res, check="")
+    except Exception:
+        return None
