@@ -10,7 +10,12 @@ def chk(name, got, exp):
     if got != exp:
         bad += 1; print('FAIL', name, repr(got), '!=', repr(exp))
 fx = [('l2', '12'), ('1o0', '100'), ('sln(x)', 'sin(x)'), ('6÷3', '6/3'), ('1l1', '111'), ('ln(x)', 'ln(x)'),
-      ('lo', 'lo'), ('3o5', '305'), ('12o', '120'), ('l00', '100'), ('sln x', 'sin x'), ('x÷2', 'x/2')]
+      ('lo', 'lo'), ('3o5', '305'), ('12o', '120'), ('l00', '100'), ('sln x', 'sin x'), ('x÷2', 'x/2'),
+      # الأس لما بيتقرا A أو = (خطوط الرياضيات)
+      ('xA2-5x+6=0', 'x^2-5x+6=0'), ('xA3-8', 'x^3-8'), ('yA(x+1)', 'y^(x+1)'),
+      ('x=2-5x+6=0', 'x^2-5x+6=0'), ('x+y=4,x-y=2', 'x+y=4,x-y=2'),
+      # قوس فاتح ضايع
+      ('fx)=x+1', 'f(x)=x+1'), ('g2)', 'g(2)'), ('sinx)', 'sinx)')]
 for a, b in fx:
     chk('fixup ' + a, scanlib.fixup(a), b)
 for f in ('scan.js', 'scan2d.js', 'scanui.js', 'scanbank.js'):

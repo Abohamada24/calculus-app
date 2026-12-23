@@ -66,6 +66,21 @@ const asyncT = (name, p, check) => p.then(r => { check(r); ok(true, name) }).cat
   eq(F.pending(), 1, 'pending counts unsent failures');
   eq(F.summary(), { ok: 1, fail: 1, fixed: 0, wrong: 0 }, 'summary counts');
 }
+/* duplicate failures collapse: the retry that lands 1-4 s later is the same failure, not a second one */
+{
+  const env = mkenv('0.43.0'); const F = load(env);
+  const realNow = Date.now; let t = 1000000; Date.now = () => t;
+  F.op('fail', 'calc', 'int(sec(x)^2,x)', 'stuck', '');
+  t += 2000; F.op('fail', 'calc', 'int(sec(x)^2,x)', 'stuck', '');
+  eq(F._buf().length, 1, 'retry within the window is counted once');
+  t += 2000; F.op('fail', 'calc', 'int(tan(x)^3,x)', 'stuck', '');
+  eq(F._buf().length, 2, 'a different failure is still recorded');
+  t += 20000; F.op('fail', 'calc', 'int(sec(x)^2,x)', 'stuck', '');
+  eq(F._buf().length, 3, 'the same failure after the window counts as a new attempt');
+  F.op('ok', 'calc', 'diff(x^2,x)', '', ''); F.op('ok', 'calc', 'diff(x^2,x)', '', '');
+  eq(F._buf().length, 5, 'successes are not collapsed');
+  Date.now = realNow;
+}
 /* truncation */
 {
   const env = mkenv('0.35.0'); const F = load(env);
