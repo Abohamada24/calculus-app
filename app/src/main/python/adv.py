@@ -1092,7 +1092,9 @@ def suvat(text):
 
 def projectile(text):
     vals = {}
-    for p_ in re.split(r'[;\n,]', text):
+    _t = re.sub(r'\\begin\{[a-zA-Z*]+\}|\\end\{[a-zA-Z*]+\}', ' ', str(text)).replace('$', '')
+    _t = re.sub(r'(?i)begincases|endcases', ' ', _t)   # الصيغة المشوّهة القديمة اللي كانت بتوصل من نسخة سابقة   # صيغة cases أو أي بيئة لاتك: نشيل الغلاف ونقسم على \\ و &
+    for p_ in re.split(r'[;\n,]|\\\\|\\|&', _t):
         if '=' in p_:
             k, v = p_.split('=')
             vals[k.strip()] = P(v)

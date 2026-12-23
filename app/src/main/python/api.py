@@ -485,7 +485,12 @@ def strip_kw(text):
     for kind, words in KW:
         for w in sorted(words, key=len, reverse=True):
             if low.startswith(w.lower()) and (len(s) == len(w) or not s[len(w)].isalpha() or ARABIC.match(w[0]) or w in ('∫', 'd/dx')):
-                return kind, re.sub(r'(?i)^of\s+(?=\S)', '', s[len(w):].strip(' :'))
+                rest = re.sub(r'(?i)^of\s+(?=\S)', '', s[len(w):].strip(' :'))
+                # أمر متراكب: "ارسم integral of …" أو "ارسم diff …" المفروض ينفّذ الأمر الداخلي نفسه
+                if rest and rest.strip() and rest.strip() != s:
+                    k2, r2 = strip_kw(rest)
+                    if k2 is not None and k2 != kind: return k2, r2
+                return kind, rest
     return None, s
 
 def suggestions(expr_text):
@@ -1336,6 +1341,8 @@ def _label(msg):
     if re.search(r'وقت طويل|اتوقفت|أخد وقت|أخدت وقت', m): return '⏱ وقت طويل'
     if re.search(r'مقدرتش ألاقي دالة أولية', m): return '∄ مفيش دالة أولية'
     if 'مفيش صيغة مغلقة للمجموع' in m: return '∄ مفيش صيغة مغلقة للمجموع'
+    if 'مش قابلة للفرد' in m: return '∄ مفيش مفكوك عند النقطة دي'
+    if 'رتبة المشتقة' in m: return '⚠ الرتبة لازم عدد صحيح'
     if re.search(r'مقدرتش أحسب التكامل|مفيش صيغة مغلقة', m): return '∄ مفيش دالة أولية'
     if 'وحدات' in m or 'وحدة' in m: return '⚠ وحدات'
     if 'متباعد' in m: return 'متباعد'
@@ -1492,7 +1499,10 @@ def _run(kind, a, b, c, d):
         return r
     # أنواع مباشرة من النماذج
     if kind == 'diff':
-        r, k, aa = exec_route('diff', (a, int(b or 1)))
+        _ob = str(b or 1).strip()
+        if not re.fullmatch(r'\d+', _ob):
+            raise InputError("رتبة المشتقة لازم تكون عدد صحيح: %s" % _ob)
+        r, k, aa = exec_route('diff', (a, int(_ob)))
     elif kind == 'limit': r, k, aa = exec_route('limit', (a, b, c))
     elif kind == 'int': r, k, aa = exec_route('int', (a, b, c))
     elif kind == 'multi':

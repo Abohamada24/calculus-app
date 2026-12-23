@@ -1952,6 +1952,8 @@ def taylor(expr, a='0', n=5):
     cur = f; terms = []
     for k in range(n + 1):
         val = sp.simplify(cur.subs(x, A))
+        if val.has(sp.zoo, sp.nan, sp.oo, -sp.oo) or val in (sp.zoo, sp.nan, sp.oo, -sp.oo) or not val.is_finite:
+            raise InputError("الدالة مش قابلة للفرد حول x = %s: المشتقة بتتباعد عند النقطة دي، فمفيش مفكوك تايلور هناك" % S(A))
         st.append(f"f^({k})(x) = {S(cur)} ، عند x = {S(A)} القيمة = {S(val)}")
         terms.append(val / sp.factorial(k) * (x - A) ** k)
         if val != 0 and k >= 2: st.append(f"الحد {k}: f^({k})({S(A)})/{k}!·" + (f"x^{k}" if A == 0 else f"(x−{S(A)})^{k}") + f" = {S(terms[-1])}")

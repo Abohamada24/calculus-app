@@ -400,20 +400,63 @@ def _fam_ok(F, Ys, v, fams):
     makes it real at >=2 sample points of its domain, with ODE residual ~0 at all real points (120-digit evaluation).
     Corroboration, not a proof."""
     xs = [sp.Rational(a, 100) for a in (37, 71, 10, 20, 50, -30, 150, 300, -500, -800)]
+    CVS = (sp.Rational(3, 10), 2, 5, -2, -5, 20, -20, 60, 100, -100, sp.Rational(-1, 2), sp.Rational(1, 2), sp.Rational(-3, 10), sp.Rational(-7, 10), sp.Rational(-1, 10), sp.Rational(-9, 10), sp.Rational(7, 10), sp.Rational(13, 10), sp.Rational(-13, 10), sp.Rational(3, 2), sp.Rational(-3, 2))
     for e_ in fams:
         try:
             rs0 = F.subs({Ys[0]: e_, Ys[1]: sp.diff(e_, v)})
             cl = [c_ for c_ in (rs0.free_symbols | e_.free_symbols) if str(c_).startswith('C')]
         except Exception: return False
+        # a family carrying a symbol that is neither the variable nor a constant cannot be evaluated at a sample
+        # point, so it can never pass: settle it here instead of burning the cap on doomed evaluations.
+        try:
+            _extra = (e_.free_symbols | rs0.free_symbols) - set(cl) - {v}
+            if _extra:
+                _es = sp.simplify(e_)
+                if (_es.free_symbols - set(cl) - {v}): return False
+                e_ = _es; rs0 = F.subs({Ys[0]: e_, Ys[1]: sp.diff(e_, v)})
+        except Exception: pass
+        ok_c = False
+        # fast path: lambdify into mpmath at the same 120-digit precision as evalf. Any exception falls back to the
+        # subs+evalf path below for the whole family, so the verdict can never differ because of the fast path.
+        try:
+            import mpmath as _mpm
+            fe = sp.lambdify([v] + cl, e_, modules='mpmath')
+            fr = sp.lambdify([v] + cl, rs0, modules='mpmath')
+        except Exception:
+            fe = fr = None
+        if fe is not None:
+            old_dps = _mpm.mp.dps
+            try:
+                _mpm.mp.dps = 120
+                for cv in CVS:
+                    real_pts = 0; bad_pt = False
+                    cargs = [_mpm.mpf(cv.p) / cv.q if hasattr(cv, 'p') else _mpm.mpf(cv) for _c in cl]
+                    for xv_ in xs:
+                        xa = _mpm.mpf(xv_.p) / xv_.q
+                        yv_ = fe(xa, *cargs)
+                        if _mpm.im(yv_) != 0 or yv_ != yv_: continue
+                        val = fr(xa, *cargs)
+                        if abs(val) < 1e-8 and val == val: real_pts += 1
+                        else: bad_pt = True; break
+                    if real_pts >= 2 and not bad_pt: ok_c = True; break
+            except Exception:
+                ok_c = None      # fast path unusable here: redo this family with the evalf path
+            finally:
+                _mpm.mp.dps = old_dps
+            if ok_c is not None:
+                if not ok_c: return False
+                continue
         ok_c = False
         # include interior fractions: a family can be real only for a narrow window of the constant (e.g. C in (-1,0))
-        for cv in (sp.Rational(3, 10), 2, 5, -2, -5, 20, -20, 60, 100, -100, sp.Rational(-1, 2), sp.Rational(1, 2), sp.Rational(-3, 10), sp.Rational(-7, 10), sp.Rational(-1, 10), sp.Rational(-9, 10), sp.Rational(7, 10), sp.Rational(13, 10), sp.Rational(-13, 10), sp.Rational(3, 2), sp.Rational(-3, 2)):
+        for cv in CVS:
             cs_ = {c_: cv for c_ in cl}; real_pts = 0; bad_pt = False
+            try: e_c = e_.subs(cs_); rs_c = rs0.subs(cs_)
+            except Exception: continue
             for xv_ in xs:
                 try:
-                    yv_ = complex(sp.N(e_.subs(cs_).subs(v, xv_), 120))
+                    yv_ = complex(sp.N(e_c.subs(v, xv_), 120))
                     if abs(yv_.imag) != 0.0 or yv_ != yv_: continue
-                    val = complex(sp.N(rs0.subs(cs_).subs(v, xv_), 120))
+                    val = complex(sp.N(rs_c.subs(v, xv_), 120))
                     if abs(val) < 1e-8 and val == val: real_pts += 1
                     else: bad_pt = True; break
                 except Exception: continue
