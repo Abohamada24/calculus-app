@@ -1,3 +1,13 @@
+## v0.42.7-beta.1
+Language and direction fix for the app's own messages.
+- The "no Ans" error read `⚠ there is no Ans لسه, Compute حاجة first`: messages were translated word by word, and the words the dictionary did not have stayed Arabic inside an English sentence. It now reads `⚠ No Ans yet. Compute something first.`
+- New message table (`assets/msgs.js`): every message the app can show — the engine's errors, the terse error labels, the notices — is translated as a whole sentence, not word by word. 153 sentences plus 21 patterns for messages that carry a value (a name, a step number, a bracket count). English is written for all of them; es/fr/de/pt/tr/zh use the English sentence instead of mixed text until they get their own.
+- Safety net: if a message ever comes out with Arabic still in it, the app shows one plain sentence ("⚠ Could not read that input") instead of a half-translated line. `tests/i18n/msgcover.js` fails the build if any message needs that net, so the gap shows up as a test failure rather than on the phone.
+- Direction: `.perr`, `.res.bad`, `.rs`, `.aerr`, the step lines, the result blocks and the menu tiles no longer hardcode `direction:rtl`; they follow the UI language, and message text uses `unicode-bidi:plaintext`. English results no longer come out with their words in reverse order inside an RTL line.
+- Untranslated words now stay as they were written instead of coming back stripped of their hamza and ta marbuta (the old fallback returned the normalised token).
+- Arabic UI unchanged: the same sentences, in the same order, right to left.
+Tests: `tests/i18n/msgcover.js` 540 message strings, 0 mixed in all seven languages; `tests/i18n_suite.py` green; desktop render checked in English and Arabic.
+
 ## v0.42.6-beta.1
 Speed, second pass: the oscillatory infinite-range integrals.
 - An integral with an infinite upper bound and a trig integrand used to hand the whole job to mpmath's quadosc, which on e^(-x^2)*cos(x^3) ran about 20 s before answering. quadosc now gets a 2.5 s allowance; if it does not finish, the app truncates at a far bound (10, 20, 40, 80) and accepts that value only when the integrand at the cut is below 1e-9, so a slowly decaying oscillatory integrand keeps the exact or quadosc answer instead of being silently truncated.
