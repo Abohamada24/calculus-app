@@ -1,12 +1,31 @@
-## v0.42.7-beta.1
-Language and direction fix for the app's own messages.
-- The "no Ans" error read `⚠ there is no Ans لسه, Compute حاجة first`: messages were translated word by word, and the words the dictionary did not have stayed Arabic inside an English sentence. It now reads `⚠ No Ans yet. Compute something first.`
-- New message table (`assets/msgs.js`): every message the app can show — the engine's errors, the terse error labels, the notices — is translated as a whole sentence, not word by word. 153 sentences plus 21 patterns for messages that carry a value (a name, a step number, a bracket count). English is written for all of them; es/fr/de/pt/tr/zh use the English sentence instead of mixed text until they get their own.
-- Safety net: if a message ever comes out with Arabic still in it, the app shows one plain sentence ("⚠ Could not read that input") instead of a half-translated line. `tests/i18n/msgcover.js` fails the build if any message needs that net, so the gap shows up as a test failure rather than on the phone.
-- Direction: `.perr`, `.res.bad`, `.rs`, `.aerr`, the step lines, the result blocks and the menu tiles no longer hardcode `direction:rtl`; they follow the UI language, and message text uses `unicode-bidi:plaintext`. English results no longer come out with their words in reverse order inside an RTL line.
-- Untranslated words now stay as they were written instead of coming back stripped of their hamza and ta marbuta (the old fallback returned the normalised token).
-- Arabic UI unchanged: the same sentences, in the same order, right to left.
-Tests: `tests/i18n/msgcover.js` 540 message strings, 0 mixed in all seven languages; `tests/i18n_suite.py` green; desktop render checked in English and Arabic.
+## v0.43.2-beta.1
+The message-language fix, rebuilt on the 0.43.1 line, and a build that carries SymPy again.
+- The "no Ans" error read `⚠ there is no Ans لسه, Compute حاجة first`: messages were translated word by word, and words the dictionary did not have stayed Arabic inside an English sentence. It now reads `⚠ No Ans yet. Compute something first.`
+- New message table (`assets/msgs.js`): every message the app can show is translated as a whole sentence, not word by word - 153 sentences plus 23 patterns for messages that carry a value (a name, a step number, a bracket count, a Taylor point). Messages are looked up whole before anything word-level runs.
+- Safety net: if a message ever comes out with Arabic still in it, the app shows one plain sentence instead of a half-translated line, and `tests/i18n/msgcover.js` fails if any message needs that net.
+- Direction: the error line, the result blocks, the step lines and the menu tiles no longer hardcode `direction:rtl`; they follow the UI language, and message text uses `unicode-bidi:plaintext`, so English results are no longer laid out right to left.
+- Untranslated words keep their original spelling instead of coming back with the hamza stripped.
+- Built on the v0.43.1 source, so the five Arabic-path fixes of Dec 17 are in: the command-word handover, the projectile data forms, the cases block reader, Taylor at a non-analytic point, function analysis of a plain polynomial, the fractional derivative order message, and the failure-report collapse. Arabic UI unchanged.
+- Build config: `app/build.gradle` now declares SymPy 1.12 and mpmath 1.3.0 in the Chaquopy pip block, so a build from a clean checkout carries the engine. The 0.42.x line on main had an empty block, which is why a build from it produced an app that opened and could not compute.
+Tests: message coverage 542 strings across all seven languages, 0 mixed; i18n_suite, tools_fix_suite, exam_suite green. Install: ddx-0.43.2-beta.1-arm64.apk (arm64-v8a, versionCode 116, versionName 0.43.2-beta.1). Source: calculus-source.zip.
+
+## v0.43.1-beta.1
+The five failures from the first all-Arabic session (feedback review, Dec 10-16), fixed as classes.
+- Command words no longer fight each other. "ارسم integral of ((1)/(x^2+1)) from 0 to oo dx" used to fail with "unknown word: of" because the draw keyword was stripped and the rest was read as a plot expression. A stacked command now hands over to the inner one, so that line answers pi/2, "ارسم diff x^2" answers 2x, and "ارسم sin(x)" still plots.
+- The projectile tool accepts the data however it arrives: plain "v0=20; angle=73", a LaTeX cases block, or the mangled form older builds produced. Same H, T and R for all three.
+- The LaTeX reader no longer flattens a cases block into "begincasesv0=20\ angle=73endcases". A cases block with conditions becomes Piecewise; a data block becomes one statement per row. That was the template that broke the projectile tool for every user.
+- Taylor at a point where the function is not analytic (sqrt(x), ln(x), 1/x, abs(x) at 0) now says "no expansion at this point" instead of a generic compute failure. Points where it does expand are unchanged.
+- Function analysis answers a plain polynomial again with the full analysis (domain, range, extrema, concavity, asymptotes); the old "unknown type" message is gone.
+- A fractional derivative order is refused with its own message ("the order has to be a whole number") instead of a generic failure; whole orders are unchanged.
+- Failure reports are counted once: an identical failure retried within 15 seconds is the same event, not a new one, so the weekly counts stay honest. Different problems and successes are still recorded.
+Tests: new tools_fix_suite (25 checks) and texcases_suite (11 checks) in the battery; fb_suite grown to 71 checks with the retry-collapsing cases.
+
+## v0.43.0
+Scan accuracy and speed, the two items left on the ranked list.
+- Scan handoff: the reader repairs three mis-read classes before the app solves anything. A capital A read for the power sign before a digit or a bracket (xA2-5x+6=0 becomes x^2-5x+6=0). The power sign read as "=" when a line carries exactly two "=" and no comma or semicolon (x=2-5x+6=0 becomes x^2-5x+6=0). A missing opening bracket after a function letter (fx)=x+1 becomes f(x)=x+1).
+- Measured on the same rendered lines with the app's own solver as the oracle, so a mis-read that still solves to the same answer counts as correct: printed fonts 92.6% -> 99.4% (sans 98.8%, serif 100%, mono 100%, math-italic 99.1%), all classes including handwriting 79.8% -> 85.7%. Handwriting stays at 3.6%: the glyph bank holds no handwriting glyphs, and the app targets printed text. One printed case is left alone on purpose: x^3-8 read as x=3-8, because a single "=" after one letter is a valid equation.
+- Speed: the ODE family check behind the green tick no longer grinds through sample points on a family that carries a symbol which is not the variable or a constant; such a family is settled up front. The check also compiles each expression once and evaluates it at the same 120-digit precision, keeping the old path as an automatic fallback. A mis-typed first-order ODE went from 3.5 s to 0.64 s; ordinary answers run 3-260 ms (equation 20 ms, limit 30 ms, Laplace 250 ms, hardest integrals 0.6-0.9 s).
+Tests: full battery green, campaign 388, scan suite 40, exam 15, plot 8, dxocr sync green on library 0.0.8.
 
 ## v0.42.6-beta.1
 Speed, second pass: the oscillatory infinite-range integrals.
