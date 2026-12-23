@@ -10,7 +10,8 @@ const fs = require('fs');
 const path = require('path');
 global.window = global;
 global.document = { documentElement: {}, createTreeWalker() {} };
-const A = path.join(__dirname, '..', '..', 'app', 'src', 'main', 'assets');
+/* second argument (optional): an assets folder to test, e.g. one extracted from a built APK */
+const A = process.argv[3] || path.join(__dirname, '..', '..', 'app', 'src', 'main', 'assets');
 eval(fs.readFileSync(path.join(A, 'msgs.js'), 'utf8'));
 eval(fs.readFileSync(path.join(A, 'i18n_data.js'), 'utf8'));
 eval(fs.readFileSync(path.join(A, 'i18n.js'), 'utf8'));
