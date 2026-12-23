@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Printed-expression recognizer (reference implementation; scan.js is its twin)."""
+import re
 import numpy as np
 from scipy import ndimage as ndi
 
@@ -149,4 +150,14 @@ def fixup(s):
             out[i] = '1'
         elif c in 'oO' and p.isdigit() and (q.isdigit() or q in ('', '.', ')', '+', '-', '*', '/', '=')):
             out[i] = '0'
-    return ''.join(out)
+    r = ''.join(out)
+    # علامة الأس بتتقرا A أو = في بعض الخطوط: xA2 و x=2
+    r = re.sub(r'(?<=[A-Za-z0-9)])A(?=[0-9(])', '^', r)
+    if r.count('=') >= 2 and ',' not in r and ';' not in r:
+        i = r.find('=')
+        if i > 0 and re.match(r'[A-Za-z0-9)]$', r[i - 1]) and i + 1 < len(r) and re.match(r'[0-9(-]', r[i + 1]):
+            r = r[:i] + '^' + r[i + 1:]
+    # قوس فاتح ضايع: f(x) بتيجي fx)
+    if r.count(')') > r.count('('):
+        r = re.sub(r'\b([fgh])([a-zA-Z0-9])\)', r'\1(\2)', r)
+    return r
