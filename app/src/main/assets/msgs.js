@@ -178,6 +178,8 @@ tpl:[
 ["⚠ كلمة مش معروفة: {}","⚠ Unknown word: {}"],
 ["الكلمة ({}) مش مسموحة في المدخل.","The word ({}) is not allowed in the input."],
 ["مش فاهم الكلمة ({}). هل تقصد {}(…)؟","I do not understand the word ({}). Did you mean {}(…)?"],
+["رتبة المشتقة لازم تكون عدد صحيح: {}","The derivative order must be a whole number: {}"],
+["الدالة مش قابلة للفرد حول x = {}: المشتقة بتتباعد عند النقطة دي، فمفيش مفكوك تايلور هناك","The function cannot be expanded about x = {}: the derivative blows up at that point, so there is no Taylor expansion there"],
 ["⚠ {} مش مفهومة","⚠ {} is not understood"],
 ["حقيقي = {} ، مركب = {}","real = {} , complex = {}"],
 ["∄  (بتتذبذب بين {} و {})","∄  (oscillates between {} and {})"]

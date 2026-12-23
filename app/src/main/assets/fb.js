@@ -33,8 +33,12 @@ function trunc(s,n){return String(s||'').slice(0,n)}
 function enabled(){return lsGet('fb.on')==='1'}
 function op(kind,area,input,err,detail){
  try{
-  var a=buf();
-  a.push({k:trunc(kind,8),a:trunc(area,24),in:trunc(input,240),er:trunc(err,160),d:trunc(detail,300),t:Date.now(),v:String(window.APPVER||'0'),s:kind=='ok'?1:0});
+  var a=buf(), now=Date.now();
+  if(kind!='ok'){   // نفس الفشل بيتسجل تاني لو المستخدم جرّب يعيد بنفس المدخل: نحسبه مرة واحدة
+   var _k=trunc(kind,8)+'|'+trunc(area,24)+'|'+trunc(input,240)+'|'+trunc(err,160);
+   for(var q=a.length-1;q>=0&&q>=a.length-8;q--){var r0=a[q];
+    if((r0.k+'|'+r0.a+'|'+r0.in+'|'+r0.er)===_k&&now-(r0.t||0)<=15000)return}}
+  a.push({k:trunc(kind,8),a:trunc(area,24),in:trunc(input,240),er:trunc(err,160),d:trunc(detail,300),t:now,v:String(window.APPVER||'0'),s:kind=='ok'?1:0});
   if(a.length>MAX){var over=a.length-MAX;
    for(var i=0;i<a.length&&over>0;){if(a[i].s){a.splice(i,1);over--}else i++}
    while(a.length>MAX)a.shift()}
