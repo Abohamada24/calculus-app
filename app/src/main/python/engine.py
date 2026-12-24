@@ -1183,6 +1183,222 @@ def _logabs(F, x):
         return F
 
 
+# ---------------------------------------------------------------- الدوال الخاصة
+# التكاملات اللي ناتجها دالة خاصة (Ei، li، Si، Ci، erf، فرينل، بيسل...) ملهاش دالة أولية،
+# وسيمبي بيرجعها في سطر واحد من غير أي اشتقاق. القاعدة هنا: ممنوع خطوة بتعيد كتابة التكامل
+# من غير ما تشتق حاجة. إما تعويض حقيقي بيوصّل التكامل لصورة تعريف الدالة، وإما سطر واحد
+# صريح: التكامل ملوش دالة أولية، واسم الدالة، وتعريفها.
+_ELEM_FNS = (sp.exp, sp.log, sp.sin, sp.cos, sp.tan, sp.cot, sp.sec, sp.csc,
+             sp.asin, sp.acos, sp.atan, sp.acot, sp.asec, sp.acsc,
+             sp.sinh, sp.cosh, sp.tanh, sp.coth, sp.sech, sp.csch,
+             sp.asinh, sp.acosh, sp.atanh, sp.acoth,
+             sp.Abs, sp.sign, sp.re, sp.im, sp.arg, sp.conjugate,
+             sp.floor, sp.ceiling, sp.gamma, sp.factorial, sp.binomial,
+             sp.Max, sp.Min, sp.Mod)
+
+# (class, اسم الدالة, تعريفها, صورة التكامل اللي بتعرّفها في المتغير u)
+_SPEC_INFO = [
+    (sp.Ei, "التكامل الأسّي Ei",
+     "Ei(u) = ∫ e^t/t dt من −∞ إلى u (قيمة رئيسية عند 0)",
+     lambda u: sp.exp(u) / u),
+    (sp.li, "اللوغاريتم التكاملي li",
+     "li(u) = ∫ dt/ln t من 0 إلى u (قيمة رئيسية)",
+     lambda u: 1 / sp.log(u)),
+    (sp.Si, "الجيب التكاملي Si",
+     "Si(u) = ∫ sin t/t dt من 0 إلى u",
+     lambda u: sp.sin(u) / u),
+    (sp.Ci, "جيب التمام التكاملي Ci",
+     "Ci(u) = −∫ cos t/t dt من u إلى ∞",
+     lambda u: sp.cos(u) / u),
+    (sp.Shi, "الجيب الزائدي التكاملي Shi",
+     "Shi(u) = ∫ sinh t/t dt من 0 إلى u",
+     lambda u: sp.sinh(u) / u),
+    (sp.Chi, "جيب التمام الزائدي التكاملي Chi",
+     "Chi(u) = γ + ln u + ∫ (cosh t − 1)/t dt من 0 إلى u",
+     lambda u: sp.cosh(u) / u),
+    (sp.erf, "الخطأ erf",
+     "erf(u) = (2/√π) ∫ e^(−t²) dt من 0 إلى u",
+     lambda u: sp.exp(-u ** 2)),
+    (sp.erfc, "الخطأ المتممة erfc",
+     "erfc(u) = 1 − erf(u) = (2/√π) ∫ e^(−t²) dt من u إلى ∞",
+     lambda u: sp.exp(-u ** 2)),
+    (sp.erfi, "الخطأ التخيلية erfi",
+     "erfi(u) = (2/√π) ∫ e^(t²) dt من 0 إلى u",
+     lambda u: sp.exp(u ** 2)),
+    (sp.fresnels, "فرينل S",
+     "S(u) = ∫ sin(π t²/2) dt من 0 إلى u",
+     lambda u: sp.sin(sp.pi * u ** 2 / 2)),
+    (sp.fresnelc, "فرينل C",
+     "C(u) = ∫ cos(π t²/2) dt من 0 إلى u",
+     lambda u: sp.cos(sp.pi * u ** 2 / 2)),
+    (sp.polylog, "بوليلوغاريتم Li",
+     "Li_s(u) = Σ u^k/k^s من k = 1 إلى ∞",
+     None),
+    (sp.besselj, "بيسل من النوع الأول J",
+     "J_n(u) حل معادلة بيسل u²y″ + u y′ + (u² − n²) y = 0",
+     None),
+    (sp.bessely, "بيسل من النوع الثاني Y",
+     "Y_n(u) الحل المستقل عن J_n في معادلة بيسل",
+     None),
+    (sp.besseli, "بيسل المعدّلة I",
+     "I_n(u) حل معادلة بيسل المعدّلة u²y″ + u y′ − (u² + n²) y = 0",
+     None),
+    (sp.besselk, "بيسل المعدّلة K",
+     "K_n(u) الحل الثاني لمعادلة بيسل المعدّلة",
+     None),
+    (sp.uppergamma, "جاما العليا Γ",
+     "Γ(a,u) = ∫ t^(a−1) e^(−t) dt من u إلى ∞",
+     None),
+    (sp.lowergamma, "جاما السفلى γ",
+     "γ(a,u) = ∫ t^(a−1) e^(−t) dt من 0 إلى u",
+     None),
+    (sp.expint, "التكامل الأسّي E",
+     "E_n(u) = ∫ e^(−u t)/t^n dt من 1 إلى ∞",
+     None),
+    (sp.zeta, "زيتا ζ",
+     "ζ(s) = Σ 1/k^s من k = 1 إلى ∞",
+     None),
+    (sp.hyper, "الهندسية العامة pFq",
+     "pFq(a1…ap؛ b1…bq؛ u) = Σ (a1)_k…(ap)_k/((b1)_k…(bq)_k) · u^k/k! من k = 0 إلى ∞",
+     None),
+]
+
+_FAKE_STEP = re.compile(r'(بقاعدة جاهزة|بالطريقة الرمزية|نحسبها مباشرة)')
+
+def spec_sentence(cls):
+    """السطر الوحيد اللي بيتقال لما التكامل ملوش دالة أولية: الاسم + التعريف."""
+    name, dfn, _ = _spec_info(cls)
+    return f"التكامل ده ملوش دالة أولية: الناتج بيتكتب بدالة {name}" + (f"، وتعريفها: {dfn}" if dfn else "")
+
+def _spec_info(cls):
+    for c, name, dfn, canon in _SPEC_INFO:
+        if cls is c: return name, dfn, canon
+    return cls.__name__ + "()", None, None
+
+def _has_fake_step(st):
+    """هل فيه خطوة بتعيد التكامل نفسه من غير أي اشتقاق؟"""
+    return any(isinstance(s, str) and _FAKE_STEP.search(s) for s in st[1:])
+
+def _spec_fns(F, x):
+    """الدوال غير الأولية اللي فيها المتغير — هي اللي بتخلي التكامل ملوش دالة أولية."""
+    out = []
+    try:
+        for a in F.atoms(sp.Function):
+            if not a.args: continue
+            if isinstance(a, _ELEM_FNS): continue
+            if not any(isinstance(g, sp.Basic) and g.has(x) for g in a.args): continue
+            if type(a) not in out: out.append(type(a))
+    except Exception:
+        return []
+    return out
+
+def _special_sub(f, x, F, cls, canon):
+    """تعويض خطي حقيقي u = g(x) بيحوّل التكامل لصورة تعريف الدالة. None لو مفيش تعويض كده."""
+    if canon is None: return None
+    u = sp.Symbol('u')
+    try:
+        atoms = list(F.atoms(cls))
+    except Exception:
+        return None
+    for atom in atoms:
+        if not atom.args: continue
+        g = atom.args[0]
+        if not isinstance(g, sp.Basic) or not g.has(x): continue
+        try:
+            dg = sp.diff(g, x)
+            if dg == 0 or dg.has(x): continue
+            sol = sp.solve(sp.Eq(g, u), x)
+        except Exception:
+            continue
+        if len(sol) != 1: continue
+        try:
+            if g == x: continue   # u = x: مفيش تعويض حقيقي
+            fu = sp.simplify(f.subs(x, sol[0]) / dg.subs(x, sol[0]))
+        except Exception:
+            continue
+        if fu.has(x): continue
+        ok = None
+        try:
+            ok = (sp.simplify(fu - canon(u)) == 0)
+        except Exception:
+            ok = None
+        if ok is not True:
+            ok = (_num_same(fu, canon(u), u) is True)
+        if ok:
+            return g, dg, fu
+    return None
+
+def _def_step(cls):
+    """سطر التعريف كخطوة نصّية واحدة: بيتعرض كجملة كاملة، ومش بيتقطّع لمقاطع رياضية."""
+    s_ = spec_sentence(cls)
+    return dict(t=s_, ar=s_, en=s_, segs=[])
+
+def _special_steps(f, x, F, classes):
+    """خطوات حقيقية لتكامل ناتجه دالة خاصة: تعويض بيوصل لصورة التعريف، وسطر التعريف نفسه."""
+    out = []
+    for cls in classes:
+        name, dfn, canon = _spec_info(cls)
+        sub = _special_sub(f, x, F, cls, canon)
+        if sub is not None:
+            g, dg, fu = sub
+            out.append(f"نعوّض u = {S(g)} ، du = {S(dg)} d{x} ، فيبقى ∫ {S(fu)} du")
+        out.append(_def_step(cls))
+    return out
+
+def _num_same_pos(a, b, v):
+    """فحص رقمي على النقط الموجبة بس (دوال زي Ci وChi معرّفة هناك)."""
+    import mpmath as _mp
+    try:
+        fa = sp.lambdify(v, a, 'mpmath'); fb = sp.lambdify(v, b, 'mpmath')
+    except Exception:
+        return None
+    good = 0
+    for p in (0.37, 0.9, 1.7, 2.6, 4.1, 7.3):
+        try:
+            x1 = complex(fa(p)); x2 = complex(fb(p))
+        except Exception:
+            continue
+        if any(q != q or abs(q) > 1e12 for q in (x1.real, x1.imag, x2.real, x2.imag)): continue
+        if abs(x1 - x2) > 1e-7 * (1 + abs(x1)): return False
+        good += 1
+    return True if good else None
+
+def _spec_clean(F, f, x):
+    """أبسط صورة للناتج اللي فيه دالة خاصة: ln(x²)/2 − ln(x) لازم تروح (زي ∫cos x/x = Ci(x))."""
+    if F.has(sp.I) and not f.has(sp.I):
+        # شكل فيه i أو sqrt(−x²) من غير لازمة: نرجع لصيغة sympy الحقيقية لو هي أنضف
+        try:
+            _F0, _e0 = _run_capped(lambda: sp.integrate(f, x), 6)
+            if _e0 is None and _F0 is not None and not _F0.has(sp.Integral) and not _F0.has(sp.I):
+                if _num_same(sp.diff(_F0, x), f, x) is True:
+                    F = _F0
+        except Exception:
+            pass
+    best = F
+    try:
+        best_ops = sp.count_ops(F)
+    except Exception:
+        return F
+    for _cand in (lambda: sp.simplify(F),
+                  lambda: sp.simplify(sp.expand_log(F, force=True)),
+                  lambda: sp.powsimp(sp.expand_log(F, force=True), force=True)):
+        try:
+            _F2, _e2 = _run_capped(_cand, 3)
+            if _e2 is not None or _F2 is None or _F2.has(sp.Integral): continue
+            # ممنوع شكل فيه i أو جذر سالب مالوش لازمة: الناتج الحقيقي يفضل حقيقي
+            if _F2.has(sp.I) and not F.has(sp.I): continue
+            _n = sp.count_ops(_F2)
+            if _n >= best_ops: continue
+            if _num_same_pos(sp.diff(_F2, x), f, x) is not True: continue
+            best, best_ops = _F2, _n
+        except Exception:
+            continue
+    return best
+
+def _special_defs(classes):
+    """سطر التعريف لوحده — لما تكون الخطوات اللي قبلها حقيقية أصلاً."""
+    return [_def_step(cls) for cls in classes]
+
 def _integral_sym(expr, a=None, b=None):
     from sympy.integrals import manualintegrate as mi
     f = P(expr); st = []
@@ -1204,6 +1420,19 @@ def _integral_sym(expr, a=None, b=None):
         except BaseException:
             st.append(f"مفيش قاعدة مباشرة تنطبق على ∫ {S(f)} d{x}، فبنحسبها بالطريقة الرمزية ونتحقق منها بالاشتقاق")
         F = sp.integrate(f, x)
+    # تكامل ناتجه دالة خاصة: الخطوات لازم تكون اشتقاق حقيقي أو سطر تعريف صريح،
+    # مش إعادة كتابة للتكامل نفسه
+    _spec = _spec_fns(F, x)
+    if _spec:
+        F = _spec_clean(F, f, x)
+        if _has_fake_step(st):
+            st = [st[0]] + _special_steps(f, x, F, _spec)
+        else:
+            st = [s_ for s_ in st if not (isinstance(s_, str) and s_.startswith("التكامل ده ملوش دالة أولية"))]
+            st = st + _special_defs(_spec)
+    elif _has_fake_step(st):
+        # مفيش دالة خاصة: الخطوة اللي بتعيد التكامل من غير أي اشتقاق بتتشال
+        st = [s_ for i_, s_ in enumerate(st) if not (i_ and isinstance(s_, str) and _FAKE_STEP.search(s_))]
     if F.has(sp.Piecewise) or F.has(sp.meijerg):
         try:
             F2, _e2 = _run_capped(lambda: mi.manualintegrate(f, x), 6)
