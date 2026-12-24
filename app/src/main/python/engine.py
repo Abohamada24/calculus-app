@@ -2555,7 +2555,7 @@ def run(kind, a="", b="", c="", d=""):
         elif kind == 'series': r = series_sum(a, b or '1', c or 'oo')
         elif kind == 'solve': r = solve_eq(a)
         elif kind == 'area': r = area(a, b, c, d)
-        else: r = dict(ok=False, steps=[], result="نوع غير معروف", title="")
+        else: r = dict(ok=False, steps=[], result="⚠ نوع الحساب مش معروف", title="")
     except Exception as e:
         r = dict(ok=False, title="خطأ", steps=[], result="مقدرتش أفهم المسألة: راجع الكتابة (مثال: x^2*sin(x))", check=str(e)[:80])
     return json.dumps(r, ensure_ascii=False)

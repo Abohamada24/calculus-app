@@ -172,7 +172,7 @@ def _prep(text):
         if re.match(r"^[a-z]('*)\s*\(\s*[^)]*\)\s*=", p_.replace(' ', '')) and re.match(r"^[a-z]'*\s*\(\s*[-+0-9a-z.*/^()]+\)\s*=", p_.replace(' ', '')) and not re.match(r"^[a-z]\s*\(\s*[xt]\s*\)\s*=", p_.replace(' ', '')) :
             ics.append(p_)
         elif '=' in p_: eqs.append(p_)
-        else: raise InputError("⚠ ناقص")
+        else: raise InputError("⚠ الشرط أو المعادلة ناقصة. اكتب: y''+3y'+2y=0, y(0)=1, y'(0)=0")
     return eqs, ics
 
 def _varof(text):
@@ -286,7 +286,29 @@ def preview_tex(text):
         out.append(ic)
     return r' \;;\; '.join(out)
 
+_DERIV_HINT = re.compile(r"(?:[xyzt]\s*'{1,4}|d\s*[xyzt]\s*/\s*d\s*[xyzt]|d\^?\d?\s*[xyzt]\s*/\s*d)")
+_COND_SPLIT = re.compile(r"(?<=[^\s,;])\s+(?=[xyzt]\s*'{0,4}\s*\([^)]{0,12}\)\s*=)")
+_AT_COND = re.compile(r"(?i)(?<![A-Za-z])([xyzt])\s*=\s*([^,\s]+)\s+at\s+([xyzt])\s*=\s*([^,\s]+)")
+
+def _norm_ode_text(text):
+    """شروط ابتدائية ملزوقة بالمعادلة من غير فاصلة، وY كبيرة، وشرط بصيغة y=1 at t=0.
+    y''+3y'+2y=0 y(0)=1 y'(0)=0  ->  y''+3y'+2y=0, y(0)=1, y'(0)=0"""
+    t = str(text)
+    if not _DERIV_HINT.search(t):
+        return t
+    t = re.sub(r"(?<![A-Za-z])Y(?=\s*')", 'y', t)
+    def _at(m):
+        lhs, val, pt = m.group(1), m.group(2), m.group(4)
+        if pt.strip() in ('0', '0.0'): return '%s(0)=%s' % (lhs, val)
+        return m.group(0)
+    t = _AT_COND.sub(_at, t)
+    t = _COND_SPLIT.sub(', ', t)
+    t = re.sub(r'(?i)\b(?:with|where|given|and)\s*,', ',', t)   # "... with y(0)=1"
+    t = re.sub(r'(?i)\b(?:with|where|given)\s+(?=[xyzt]\s*\()', '', t)
+    return t
+
 def solve_ode(text):
+    text = _norm_ode_text(text)
     key = diffnorm(text)
     bk = _BACK.get(key)
     _CURBK.clear(); _CURBK.update(bk or {})
@@ -643,7 +665,7 @@ def _solve_ode(text):
     eq = eqs[0]
     v = _varof(' , '.join(eqs + ics))
     order = _order(eq)
-    if order == 0: raise InputError("⚠ ناقص")
+    if order == 0: raise InputError("⚠ دي مش معادلة تفاضلية: مفيش مشتقة فيها")
     if order > 4: raise InputError("⚠ رتبة")
     F, Ys = _build(eq, v, order)
     yf = sp.Function('y'); yv = yf(v)
@@ -1045,8 +1067,8 @@ def solve_system(text):
         m2 = re.fullmatch(r"([a-z])\((.+?)\)=(.+)", pp)
         if m: names.append(m.group(1)); rhs.append(m.group(2))
         elif m2: ics.append((m2.group(1), PR(m2.group(2)), PR(m2.group(3))))
-        else: raise InputError("⚠ نظام")
-    if len(names) < 2: raise InputError("⚠ ناقص")
+        else: raise InputError("⚠ الشرط ده مش مفهوم كشرط للنظام")
+    if len(names) < 2: raise InputError("⚠ النظام لازم فيه معادلتين على الأقل")
     tt = E.t
     fn = {n: sp.Function(n) for n in names}
     loc = dict(E._defs_locals())

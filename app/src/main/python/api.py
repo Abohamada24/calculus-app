@@ -633,10 +633,21 @@ def _temp_conv(v, a, b):
     res = '%s %s' % (S(r), nm[b])
     return dict(ok=True, title='تحويل حرارة', steps=['%s %s → %s' % (S(v), nm[a], nm[b])], result=res, check='', kind='units')
 
+def _prime_words(t):
+    """y prime / y double prime = y' / y''. الكلمة prime مش رمز، ورقم قبلها (is 17 prime) مبيتلمسش."""
+    t = re.sub(r'(?i)\b(double|second)\s+prime\b', "''", t)
+    t = re.sub(r'(?i)\b(triple|third)\s+prime\b', "'''", t)
+    t = re.sub(r"(?<=[A-Za-z)'\u2019])\s*prime\b", "'", t)
+    t = re.sub(r"([A-Za-z])\s+('+)", r'\1\2', t)   # y '' -> y''
+    return t
+
 def smart(text, opts=None):
     opts = opts or {}
     raw = text.strip()
     raw = re.sub(r'(?i)\s+as\s+([A-Za-z]\s*(?:->|→))', r' \1', raw)
+    raw = _prime_words(raw)
+    if re.search(r"(?<![A-Za-z])Y(?=\s*')", raw):
+        raw = re.sub(r'(?<![A-Za-z])Y(?![A-Za-z])', 'y', raw)   # Y'' + Y = 0 يعني نفس y
     if '=' in raw and 'd' in raw: raw = ODS.canon_deriv(raw, partial=False)
     _o, _c = raw.count('('), raw.count(')')
     if _o != _c: raise InputError("⚠ الأقواس مش متساوية: %d فتح و %d قفل" % (_o, _c))
@@ -1329,13 +1340,38 @@ def exec_route(route, args, kind_hint=None):
         return plot_ext(args[0], args[1] if len(args) > 1 and args[1] else -10, args[2] if len(args) > 2 and args[2] else 10, json.loads(args[3]) if len(args) > 3 and args[3] else {}), 'plot', args[0]
     raise InputError("عملية غير معروفة")
 
+_CODE_LABEL = {
+    '⚠ نظام': '⚠ دي معادلة واحدة، مش نظام معادلات',
+    '⚠ ناقص': '⚠ المعادلة أو الشروط ناقصة',
+    '⚠ شرط': '⚠ الشرط الابتدائي مش مفهوم',
+    '⚠ رتبة': '⚠ الرتبة أعلى من اللي بتحلها الآلة',
+    '∄ حل': '∄ مفيش حل',
+    '∄ تحقق': '∄ الحل مش بيتحقق بالتعويض',
+    '∄ شروط': '∄ الشروط مش متوافقة مع المعادلة',
+    '⚠ متجه صفري': '⚠ المتجه ده صفر، العملية مش معرّفة',
+    '⚠ مفيش مقام': '⚠ مفيش مقام نفككه لكسر جزئي',
+    '⚠ ما اتفككتش': '⚠ مش قادر أفككها لعوامل',
+    '⚠ عملية غير معروفة': '⚠ العملية دي مش معروفة',
+    'عملية غير معروفة': '⚠ العملية دي مش معروفة',
+    'عملية مصفوفات غير معروفة': '⚠ عملية المصفوفات دي مش معروفة',
+    'عملية متجهات غير معروفة': '⚠ عملية المتجهات دي مش معروفة',
+    'نوع غير معروف': '⚠ نوع الحساب مش معروف',
+    '⚠ نوع الحساب مش معروف': '⚠ نوع الحساب مش معروف',
+    '⚠ الأس كبير': '⚠ الأس كبير جداً على الحساب',
+    '⚠ det = 0': '⚠ محدد المصفوفة = 0 (مفيش معكوس)',
+}
+
 def _label(msg):
     m = str(msg or '')
+    if m.strip() in _CODE_LABEL: return _CODE_LABEL[m.strip()]
     if re.search(r'خانة|□', m): return '□ خانة فاضية'
     if 'الأقواس' in m and 'فاضية' not in m: return '⚠ الأقواس'
     if re.search(r'محتاجة قيمة', m): return '⚠ ( ) فاضية'
-    if 'ناقصة' in m: return '⚠ ناقص'
-    if 'علامتين' in m: return '⚠ علامتين'
+    if 'ناقصة' in m:
+        _op = re.search(r'علامة \((.+?)\)', m)
+        if _op: return '⚠ آخر المسألة ناقص بعد (%s)' % _op.group(1)
+        return '⚠ المعادلة أو الشروط ناقصة'
+    if 'علامتين' in m: return '⚠ علامتين ورا بعض في المدخل'
     mm = re.search(r'تقصد\s+([A-Za-z0-9_]+)', m)
     if mm: return '؟ ' + mm.group(1) + '(…)'
     if re.search(r'وقت طويل|اتوقفت|أخد وقت|أخدت وقت', m): return '⏱ وقت طويل'
@@ -1359,6 +1395,7 @@ def _label(msg):
     if 'det = 0' in m or 'det=0' in m: return '⚠ det = 0 (مفيش معكوس)'
     if 'التقطير' in m or 'not diagonalizable' in m: return '⚠ مش قابلة للتقطير'
     if 'مفيش حل' in m: return '∄ مفيش حل'
+    if len(m.split()) <= 1 and len(m) <= 14: return '⚠ حصل خطأ في الحساب، جرّب تكتب المسألة بطريقة تانية'
     return '⚠ تعذّر الحساب'
 
 def _terse(out):
