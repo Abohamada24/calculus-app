@@ -1,3 +1,12 @@
+## v0.43.3-beta.1
+No placeholder steps when an antiderivative lands on a special function.
+- The integral of e^(3x)/x answered Ei(3x) (correct) with two steps that just wrote the same integral again. Now every antiderivative that lands on a special function gets either a real derivation or one honest line: a genuine substitution when one reduces the integral to the function's own defining form (`u = 3x` turns it into `∫ e^u/u du`), then that function's definition - or, when no substitution exists, a single line saying the integral has no elementary antiderivative, naming the function and giving its definition.
+- Covered: Ei, li, Si, Ci, Shi, Chi, erf, erfc, erfi, Fresnel S and C, polylog, Bessel J/Y/I/K, the incomplete gamma functions, the exponential integral E, zeta and the generalized hypergeometric pFq. Any other non-elementary function still gets the one-line statement with its name, never a restated integral.
+- Results come out in their cleanest real form: `∫cos x/x` reads `Ci(x)`, not `-ln(x) + ln(x^2)/2 + Ci(x)`.
+- Ordinary integrals keep their real steps (power rule, substitution, by parts, standard forms). New `tests/specialfn_suite.py` (26 checks) covers the special-function class, the ordinary cases, a definite integral and the definition rows; i18n_suite, steps_clarity_suite, exam_suite, equiv_suite, valid_suite, rep_suite, fb_suite, upd_suite all green.
+- 21 English rows added to `assets/msgs.js` for the definition sentences, so the new steps read as one language in the English UI.
+Install: ddx-0.43.3-beta.1-arm64.apk (arm64-v8a, versionCode 117, versionName 0.43.3-beta.1). Source: calculus-source.zip.
+
 ## v0.43.2-beta.1
 The message-language fix, rebuilt on the 0.43.1 line, and a build that carries SymPy again.
 - The "no Ans" error read `⚠ there is no Ans لسه, Compute حاجة first`: messages were translated word by word, and words the dictionary did not have stayed Arabic inside an English sentence. It now reads `⚠ No Ans yet. Compute something first.`
